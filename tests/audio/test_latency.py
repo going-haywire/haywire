@@ -8,6 +8,7 @@ import re
 import sys
 import threading
 import time
+from collections.abc import Callable
 
 import pytest
 
@@ -743,13 +744,77 @@ def test_the_log_tells_each_growth_once_and_when_the_buffer_is_back(no_watch, ca
         now[0] += 1.0
         log.look(out)
     assert out.grown
-    _play(out, 15.0, clock)  # drains at 20 ms a second
+    _play(out, 30.0, clock)  # drains at 20 ms a second, then lands within a period of its least
     assert not out.grown
     now[0] += 1.0
     log.look(out)
-    infos = [r.getMessage() for r in caplog.records if r.name == mod.__name__ and r.levelno == logging.INFO]
+    infos = _infos(caplog, mod)
     assert len(infos) == 3, "playing, grown once, back"
     assert all(line.startswith("Device Out 'Speakers'") for line in infos), "naming the node"
+    out.close()
+
+
+def _infos(caplog, mod) -> list[str]:
+    records = [r for r in caplog.records if r.name == mod.__name__]
+    return [r.getMessage() for r in records if r.levelno == logging.INFO]
+
+
+def _hovering(mod, caplog) -> tuple[DeviceOutput, Callable[[int], None]]:
+    """A Device Out at its least latency, its log at INFO having said that it plays.
+
+    Returns the output and a function that moves the fill by ``blocks``
+    (written without a delay, or played without a write) and lets the log look.
+    """
+    out, stream = _playing(FakeBackend(), latency=0.03)
+    _play(out, 0.5)
+    now = [0.0]
+    log = _log(mod, now)
+    caplog.set_level(logging.INFO, logger=mod.__name__)
+    log.look(out)
+
+    def move(blocks: int) -> None:
+        for _ in range(abs(blocks)):
+            if blocks > 0:
+                out.write(_block(0.5))
+            else:
+                stream.period(BLOCK)
+        _look(out)
+        now[0] += 0.5
+        log.look(out)
+
+    return out, move
+
+
+def test_a_fill_hovering_at_the_grown_line_logs_its_growth_once(no_watch, caplog):
+    """#492: a buffer held at the line where it counts as grown logged "drains" and "back at its
+    least latency" at each crossing, every second or two.
+    """
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    out, move = _hovering(mod, caplog)
+    move(3)  # 16 ms more: past the margin of 10 ms and a period of 5.3 ms
+    assert out.grown
+    crossings = 0
+    for _ in range(4):  # a block either side of the line
+        move(-1)
+        crossings += not out.grown
+        move(1)
+        crossings += out.grown
+    assert crossings == 8, "the fill crossed the line each time"
+    assert len(_infos(caplog, mod)) == 2, "playing, grown once"
+    out.close()
+
+
+def test_a_grown_buffer_is_back_once_its_fill_is_within_a_period_of_its_least(no_watch, caplog):
+    """The log leaves the grown state 10 ms below the line where it enters it (``BACK_MARGIN_S``)."""
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    out, move = _hovering(mod, caplog)
+    move(3)
+    move(-2)  # a block more than at the start, which held just over the least: over a period
+    assert out.queue_ms - out.target_ms > 1000 * out.period_frames / RATE, "above the line to leave"
+    assert len(_infos(caplog, mod)) == 2, "playing, grown; not back yet"
+    move(-1)
+    assert out.queue_ms - out.target_ms <= 1000 * out.period_frames / RATE, "within a period"
+    assert len(_infos(caplog, mod)) == 3, "back, once"
     out.close()
 
 
