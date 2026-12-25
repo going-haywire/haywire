@@ -21,6 +21,7 @@ from haywire.api import (
     bag,
     node,
     setting,
+    subscribe,
 )
 
 
@@ -82,7 +83,7 @@ class RunButtonNode(BaseNode):
         self._lock = threading.Lock()
         self._context: ExecutionContext | None = None
         self._last_emit: float | None = None
-        self._settings._subscribe_field("run", self._on_run_changed)
+        subscribe(self._settings, "run", self._on_run_changed)
 
     @property
     def _settings(self) -> Any:

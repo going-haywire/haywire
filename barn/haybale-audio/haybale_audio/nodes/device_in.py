@@ -55,6 +55,7 @@ from haywire.api import (
     node,
     report_failure,
     setting,
+    subscribe,
 )
 
 logger = logging.getLogger(__name__)
@@ -280,7 +281,7 @@ class DeviceInNode(BaseNode):
             counters=self.hb_counters,
         )
         self.hb_badge.start()
-        self.recording._subscribe_field("device", self.hb_device_changed)
+        subscribe(self.recording, "device", self.hb_device_changed)
 
     def on_assembly(self) -> tuple[bool, str | None]:
         self.hb_badge.refresh()

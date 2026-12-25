@@ -29,7 +29,7 @@ it can compute again ([`cache`](../../reference/api/BaseNode.md#cache)).
 | a library's bag | a class registered with the decorator | [`LibrarySettings`](../../reference/api/LibrarySettings.md), [`@settings`](../../reference/api/settings-function.md) |
 | a field | its type, default, label, widget, range, promotion | [`setting`](../../reference/api/setting.md), [`Promotable`](../../reference/api/Promotable.md), [`UiState`](../../reference/api/UiState.md) |
 | a mirror | a node field that follows a library field until set | [`shadow`](../../reference/api/shadow.md), [`watch`](../../reference/api/watch.md) |
-| reactions | code that runs when a field changes | the `_subscribe_*` methods on [`Settings`](../../reference/api/Settings.md) |
+| reactions | code that runs when a field changes | [`subscribe`](../../reference/api/subscribe.md), [`unsubscribe`](../../reference/api/unsubscribe.md) |
 | a port from a field | the field shown as an inlet, outlet or config port | [`promote_setting`](../../reference/api/promote_setting.md), [`demote_setting`](../../reference/api/demote_setting.md) |
 
 A field set on a node is saved; one at its default is not, and keeps following its
@@ -80,9 +80,10 @@ the Barns surface of the Properties editor with
   then reads its fields as descriptors inside an annotated method, so `value *
   self.scale.factor` fails the type check; [`bag()`](../../reference/api/bag.md) types
   the attribute as the bag instance it is.
-- **React with `_subscribe_field()` in `post_init()`.** It hears every writer: the
-  panel, a reset, an edge into the promoted port. Keep the bag on the node, so the
-  subscription lives as long as it.
+- **React with [`subscribe()`](../../reference/api/subscribe.md) in `post_init()`.** It
+  hears every writer: the panel, a reset, an edge into the promoted port. A node's
+  subscriptions end when the node is removed; anything else that subscribes, an editor
+  or a state, calls [`unsubscribe()`](../../reference/api/unsubscribe.md) when it is done.
 - **A settings write makes no data node run.** It dirties no port, whoever writes it, the
   widget of a promoted inlet included; only an edge into a promoted inlet does. A data node
   whose worker reads a field subscribes to it and calls

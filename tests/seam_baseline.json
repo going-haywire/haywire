@@ -594,7 +594,7 @@
   "private": 1
  },
  "tests/core/test_settings/test_cell_subscription.py": {
-  "private": 20
+  "private": 11
  },
  "tests/core/test_settings/test_descriptor_map_cache.py": {
   "private": 8

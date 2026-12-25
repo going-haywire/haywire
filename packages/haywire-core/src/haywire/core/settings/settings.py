@@ -13,10 +13,9 @@ ADR 0013.
 
 Supports:
 - Direct attribute access (``obj.setting = value``)
-- Change notification (``obj._subscribe(callback)`` for the whole bag,
-  ``obj._subscribe_field(field, callback)`` for one field — both ride the cell
-  event, so every writer notifies: descriptor sets, registry write-through,
-  edge drives)
+- Change notification (``subscribe(obj, field, callback)`` for one field,
+  ``obj._subscribe(callback)`` for the whole bag — both ride the cell event, so
+  every writer notifies: descriptor sets, registry write-through, edge drives)
 - Serialization (``_to_dict()`` / ``_from_dict()``)
 - Reset (``_reset(name)`` / ``_reset_all()``)
 - Cleanup of subscriptions (``_cleanup()``)
@@ -87,10 +86,9 @@ class Settings:
     definition raises ``TypeError`` otherwise. Every framework operation on a bag
     is therefore ``_``-prefixed:
 
-    - ``_subscribe_field(field, callback)`` calls ``callback(value, old)`` on every
-      write to one field, from any writer (the panel, a reset, an edge into its
-      promoted port); ``_subscribe(callback)`` calls ``callback(name, value, old)``
-      for every field. ``_unsubscribe(callback)`` and ``_cleanup()`` detach them.
+    - :func:`subscribe` and :func:`unsubscribe`, module functions, follow one
+      field's changes. ``_subscribe(callback)`` calls ``callback(name, value, old)``
+      for every field; ``_unsubscribe(callback)`` and ``_cleanup()`` detach it.
     - ``_reset(name)`` and ``_reset_all()`` drop local values, so the fields track
       the tier below again; ``_is_locally_set(name)`` says whether one holds a value
       of its own.
@@ -106,7 +104,7 @@ class Settings:
     Example::
 
         def post_init(self):
-            self.filter._subscribe_field("scale", self._on_scale)
+            subscribe(self.filter, "scale", self._on_scale)
 
         def _on_scale(self, value, old):
             self.cache.scaled = value * 2
@@ -572,7 +570,7 @@ class Settings:
         self._subscribe_settings()
 
     def _subscribe_field(self, field: str, callback: Callable) -> None:
-        """Register ``callback(value, old)`` for changes to one field.
+        """Register ``callback(value, old)`` for changes to one field; public as :func:`subscribe`.
 
         A single adapter on the field's cell, so it hears every writer —
         descriptor sets, resets, registry write-through, edge drives.
@@ -989,3 +987,47 @@ def settings_fields(bag_or_cls: Settings | type[Settings]) -> Mapping[str, setti
     """
     cls = bag_or_cls if isinstance(bag_or_cls, type) else type(bag_or_cls)
     return cls._settings_descriptors()
+
+
+def subscribe(bag: Settings, field: str, callback: Callable[[Any, Any], object]) -> None:
+    """Call ``callback(value, old)`` each time one field of a settings bag changes.
+
+    Every change reaches it, whoever makes it: the panel, a reset, code that
+    assigns the field, an edge into the field's promoted port, a change of the
+    library setting a ``shadow()`` or ``watch()`` field follows. Subscribing
+    the same callback to the same field again does nothing; one callback may
+    follow several fields. A callback that raises is logged and does not stop
+    the others. The subscription lasts until :func:`unsubscribe`, or until the
+    node that holds the bag is removed.
+
+    Args:
+        bag: The settings bag, such as a node's ``self.style``.
+        field: The name of one of the bag's fields.
+        callback: Called with the field's new value and the value it had before.
+
+    Raises:
+        KeyError: ``field`` is not a field of ``bag``.
+
+    Example::
+
+        def post_init(self):
+            subscribe(self.style, "scale", self.hb_on_scale_changed)
+
+        def hb_on_scale_changed(self, value, old):
+            self.run_again()
+    """
+    bag._subscribe_field(field, callback)
+
+
+def unsubscribe(bag: Settings, callback: Callable[[Any, Any], object]) -> None:
+    """Stop calling ``callback`` for changes to ``bag``, on every field it was subscribed to.
+
+    A callback that is not subscribed is ignored.
+
+    Example::
+
+        subscribe(self.style, "scale", self.hb_on_scale_changed)
+        subscribe(self.style, "mode", self.hb_on_scale_changed)
+        unsubscribe(self.style, self.hb_on_scale_changed)   # neither field calls it now
+    """
+    bag._unsubscribe(callback)

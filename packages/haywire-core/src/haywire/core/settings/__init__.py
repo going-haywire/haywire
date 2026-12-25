@@ -17,7 +17,7 @@ Framework / library internals:
 
 from __future__ import annotations
 
-from .settings import Settings, bag, settings_fields
+from .settings import Settings, bag, settings_fields, subscribe, unsubscribe
 from .settings_node import NodeSettings
 from .settings_graph import GraphSettings
 from .settings_edge import EdgeSettings
@@ -45,6 +45,8 @@ __all__ = [
     "SettingDescriptor",
     "bag",
     "settings_fields",
+    "subscribe",
+    "unsubscribe",
     "Color",
     "Icon",
     "Vec2i",

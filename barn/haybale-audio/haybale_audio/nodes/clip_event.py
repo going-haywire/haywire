@@ -18,6 +18,7 @@ from haywire.api import (
     bag,
     node,
     setting,
+    subscribe,
 )
 
 _QUEUE_MODES = {"Block (every clip)": QueueMode.BLOCK, "Drop (newest only)": QueueMode.DROP}
@@ -97,9 +98,9 @@ class ClipEventNode(BaseNode):
         # A copy or a loaded graph restores the saved id; the listener publishes the id it listens on.
         self.out("listen_callback", CLIP_CALLBACK(name=self.node_id))
         self._subscribe()
-        self.dispatch._subscribe_field("queue_mode", self._on_setting)
-        self.dispatch._subscribe_field("max_queue_size", self._on_setting)
-        self.delivery._subscribe_field("mode", self._on_setting)
+        subscribe(self.dispatch, "queue_mode", self._on_setting)
+        subscribe(self.dispatch, "max_queue_size", self._on_setting)
+        subscribe(self.delivery, "mode", self._on_setting)
 
     def _on_setting(self, _value: object, _old: object) -> None:
         self._subscribe()

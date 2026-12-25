@@ -34,7 +34,7 @@ from haybale_graph_editor.protocols import GraphContainer, SubgraphContainer
 from haybale_graph_editor.signals import ActiveNodeRedrawn, SearchNodes
 from haybale_graph_editor.states.edit_state import EditState
 from haybale_graph_editor.states.graph_app_state import GraphAppState
-from haywire.api import MacroRegistry
+from haywire.api import MacroRegistry, subscribe, unsubscribe
 from haywire.api.workbench import (
     AccessTier,
     ActiveGraphMoved,
@@ -392,7 +392,7 @@ class GraphEditor(BaseEditor):
         if props is None:
             return
         try:
-            props._subscribe_field("label", self._on_level_renamed)
+            subscribe(props, "label", self._on_level_renamed)
         except Exception as exc:
             logger.warning(f"GraphEditor: could not watch the name of level '{level.key}': {exc}")
             return
@@ -403,7 +403,7 @@ class GraphEditor(BaseEditor):
         if level.watched_props is None:
             return
         try:
-            level.watched_props._unsubscribe(self._on_level_renamed)
+            unsubscribe(level.watched_props, self._on_level_renamed)
         except Exception as exc:
             logger.warning(f"GraphEditor: could not unwatch the name of level '{level.key}': {exc}")
         level.watched_props = None

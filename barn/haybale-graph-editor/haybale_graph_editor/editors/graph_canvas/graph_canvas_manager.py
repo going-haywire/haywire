@@ -33,7 +33,7 @@ from haybale_graph_editor.editors.graph_canvas.handlers.selection_toolbar import
 )
 from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import VisualLayerHandlers
 from haybale_graph_editor.states.edit_state import EditState
-from haywire.api import report_failure
+from haywire.api import report_failure, subscribe, unsubscribe
 from haywire.api.workbench import LevelMode, SelectionMoved
 from haywire.core.graph.edit_route import EditRoute
 from haywire.core.graph.types import ValidationResult
@@ -282,13 +282,13 @@ class GraphCanvasManager:
         # Graph-tier node theme: written once onto the canvas element, which is
         # an ancestor of every node card, so no per-node work is involved.
         self._apply_graph_node_theme()
-        self.graph.props._subscribe_field("node_theme", self._on_node_theme_changed)
+        subscribe(self.graph.props, "node_theme", self._on_node_theme_changed)
 
         # Computed-edge defaults: pushed as canvas props; canvas.vue turns them
         # into CSS vars and path insets, so a change costs one push per canvas.
         self._apply_edge_defaults()
         for field in ("edge_arrow", "edge_arrow_size", "edge_width"):
-            self.graph.props._subscribe_field(field, self._on_edge_default_changed)
+            subscribe(self.graph.props, field, self._on_edge_default_changed)
 
     def _on_node_theme_changed(self, _value, _old) -> None:
         self._apply_graph_node_theme()
@@ -671,7 +671,7 @@ class GraphCanvasManager:
 
         for callback in (self._on_node_theme_changed, self._on_edge_default_changed):
             try:
-                self.graph.props._unsubscribe(callback)
+                unsubscribe(self.graph.props, callback)
             except Exception as exc:
                 logger.warning(f"GraphCanvasManager: props unsubscribe error: {exc}")
 

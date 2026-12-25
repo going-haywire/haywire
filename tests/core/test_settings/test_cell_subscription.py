@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import pytest
 
+from haywire.api import subscribe, unsubscribe
 from haywire.barn.builtin.types import FLOAT
 from haywire.core.settings.descriptor import setting
 from haywire.core.settings.registry import SettingsRegistry
@@ -111,7 +112,7 @@ def test_on_change_and_stored_params_are_gone():
 
 
 # ---------------------------------------------------------------------------
-# subscribe_field — per-field subscription (one adapter on one cell)
+# subscribe() / unsubscribe() — one field's changes, the Author API (#424)
 # ---------------------------------------------------------------------------
 
 
@@ -120,41 +121,61 @@ class _TwoFieldBag(Settings):
     gain = setting[FLOAT](1.0)
 
 
-def test_subscribe_field_hears_only_its_field():
+def test_subscribe_passes_the_new_and_the_old_value():
     bag = _TwoFieldBag()
     seen: list[tuple] = []
-    bag._subscribe_field("threshold", lambda value, old: seen.append((value, old)))
-
-    bag.gain = 2.0  # other field — silent
-    bag.threshold = 0.75
-
-    assert seen == [(0.75, 0.5)]
-
-
-def test_subscribe_field_unknown_field_raises():
-    bag = _TwoFieldBag()
-    with pytest.raises(KeyError):
-        bag._subscribe_field("no_such_field", lambda value, old: None)
-
-
-def test_subscribe_field_is_idempotent_per_field():
-    bag = _TwoFieldBag()
-    seen: list[tuple] = []
-    cb = lambda value, old: seen.append((value, old))  # noqa: E731
-    bag._subscribe_field("threshold", cb)
-    bag._subscribe_field("threshold", cb)  # duplicate — must not double-fire
+    subscribe(bag, "threshold", lambda value, old: seen.append((value, old)))
 
     bag.threshold = 0.75
 
     assert seen == [(0.75, 0.5)]
 
 
-def test_subscribe_field_same_callback_on_two_fields():
+def test_subscribe_does_not_hear_another_field():
+    bag = _TwoFieldBag()
+    seen: list[tuple] = []
+    subscribe(bag, "threshold", lambda value, old: seen.append((value, old)))
+
+    bag.gain = 2.0
+
+    assert seen == []
+
+
+def test_subscribe_hears_a_library_setting_write(registry):
+    """A write through the settings registry, as the panel makes for a library setting, reaches it."""
+    bag = _SubSchema()
+    seen: list[tuple] = []
+    subscribe(bag, "threshold", lambda value, old: seen.append((value, old)))
+
+    registry.set_global(KEY, 4.0, tier="workspace")
+
+    assert seen == [(4.0, 1.5)]
+
+
+def test_subscribe_to_an_unknown_field_raises():
+    bag = _TwoFieldBag()
+    with pytest.raises(KeyError, match="no_such_field"):
+        subscribe(bag, "no_such_field", lambda value, old: None)
+
+
+def test_subscribing_twice_calls_once():
     bag = _TwoFieldBag()
     seen: list[tuple] = []
     cb = lambda value, old: seen.append((value, old))  # noqa: E731
-    bag._subscribe_field("threshold", cb)
-    bag._subscribe_field("gain", cb)
+    subscribe(bag, "threshold", cb)
+    subscribe(bag, "threshold", cb)
+
+    bag.threshold = 0.75
+
+    assert seen == [(0.75, 0.5)]
+
+
+def test_one_callback_follows_two_fields():
+    bag = _TwoFieldBag()
+    seen: list[tuple] = []
+    cb = lambda value, old: seen.append((value, old))  # noqa: E731
+    subscribe(bag, "threshold", cb)
+    subscribe(bag, "gain", cb)
 
     bag.threshold = 0.75
     bag.gain = 2.0
@@ -162,23 +183,37 @@ def test_subscribe_field_same_callback_on_two_fields():
     assert seen == [(0.75, 0.5), (2.0, 1.0)]
 
 
-def test_unsubscribe_detaches_field_subscription():
+def test_after_unsubscribe_no_field_calls_it():
     bag = _TwoFieldBag()
     seen: list[tuple] = []
     cb = lambda value, old: seen.append((value, old))  # noqa: E731
-    bag._subscribe_field("threshold", cb)
-    bag._unsubscribe(cb)
+    subscribe(bag, "threshold", cb)
+    subscribe(bag, "gain", cb)
+    unsubscribe(bag, cb)
 
     bag.threshold = 0.75
+    bag.gain = 2.0
 
     assert seen == []
 
 
+def test_unsubscribe_of_a_callback_never_subscribed_is_ignored():
+    bag = _TwoFieldBag()
+    seen: list[tuple] = []
+    subscribe(bag, "threshold", lambda value, old: seen.append((value, old)))
+
+    unsubscribe(bag, lambda value, old: None)
+    bag.threshold = 0.75
+
+    assert seen == [(0.75, 0.5)]
+
+
 def test_cleanup_detaches_field_adapters_from_registry_cell(registry):
+    """A registry-owned cell outlives the bag: cleanup must detach what subscribe attached."""
     bag = _SubSchema()
     cell = registry.cell_for(KEY)
     before = cell.on_changed.handler_size
-    bag._subscribe_field("threshold", lambda value, old: None)
+    subscribe(bag, "threshold", lambda value, old: None)
     assert cell.on_changed.handler_size == before + 1
 
     bag._cleanup()
