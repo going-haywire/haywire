@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | planned 2026-12-25 |
+| Status | planned 2026-12-25; decision 1 answered (a), 2 asked |
 | Issue | [#683](https://github.com/going-haywire/haywire/issues/683) (S1 of its slices; the last slice closes it) |
 | Design | [2026-12-16-docs-review-editor.md](2026-12-16-docs-review-editor.md), *Slices* S1; round 1, 3 a and 4 a; round 2, 17.1 a, 17.2 a, 18.1 a, 18.2 a and 21 a |
 | Branch | going-haywire/haybale-docs-review `feat/s1-read` (the code); core `docs/review-s1` (this plan and the design's table) |
@@ -208,8 +208,16 @@ the round is recorded.
    contract is the marketplace's. b) Not until a slice imports from it; the optionality test then
    leaves that check out.
    Recommended: a, the design's contract as written.
+   **Decided 2026-12-25: a**, the owner adding "it also depends on haybale-agents": asked as 2.
+2. **haybale-agents as a dependency, from when.** 22.2 a decided it with S7, the first slice that
+   imports it (*Send to agent*); nothing in S1–S6 uses it.
+   a) With S7, as 22.2 a: S1's optionality test checks `haybale-studio` only; S7 adds
+   `haybale-agents` and its check. b) From S1 (22.2 b): `haybale-agents>=0.0.12` listed now and
+   checked by the optionality test; every install and the library's CI then pull it and what it
+   needs (`haybale-image`, `agent-client-protocol`, …) from PyPI, since CI checks out core only.
+   Recommended: a, as the design decided it.
 
-Recommended: 1 a.
+Recommended: 1 a. Answered by the owner 2026-12-25: **1 a**; 2 asked the same day.
 
 ## Tasks
 
