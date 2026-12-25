@@ -35,7 +35,7 @@ haybale-image/                the distribution: a git repository, a pip package
 └── haybale_image/            the module
     ├── __init__.py           the Library class
     ├── haybale.toml          everything that describes the library
-    ├── NOTES.md              written by you
+    ├── NOTES.md              written by you; introduces README.md and OVERVIEW.md
     ├── OVERVIEW.md, QUICKREF.md, docs/   generated
     └── nodes/, types/, widgets/, …       one folder per kind of component
 ```
@@ -141,6 +141,11 @@ which concerns installed libraries, not saved graphs.
 - **Recommended:** a `description`, `tags` and URLs, a `NOTES.md`, docs generated with
   [`haywire docs`](../reference/cli/docs.md), versions by SemVer. The library manager
   points out what is missing and installs the library anyway.
+- **`NOTES.md` is the library's introduction:** what it is about, what it adds, how to
+  start. `haywire docs` copies the page `haybale.toml` names in
+  [`notes`](../reference/files/haybale-toml.md#notes) (`NOTES.md` when it names none) into
+  `README.md`, after the title, and into `OVERVIEW.md`, between the description and the
+  component catalog, so the Library Detail's *Overview* tab opens with it.
 - **Some fields are written for you.** `version` (by publishing, or by the monorepo's
   release, then synced into `pyproject.toml`) and `origin`; the
   `[project]` fields of `pyproject.toml` that `haybale.toml` describes are generated, and

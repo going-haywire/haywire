@@ -8,6 +8,7 @@ from typing import Any
 import toml
 
 from haywire.core.di.config import create_library_system_service
+from haywire.core.library.haybale_toml import read_raw
 from haywire.core.library.index import INDEX_FILE
 from haywire.core.library.registry import LibraryRegistry
 from haywire_studio.packaging.docs.extract import extract_library
@@ -110,6 +111,17 @@ def _pyproject_version(module_dir: Path) -> str | None:
     return match.group(1) if match else None
 
 
+def _notes_page(module_dir: Path) -> str:
+    """The text of the notes page ``haybale.toml`` names in ``notes``, else of ``NOTES.md``.
+
+    Returns ``""`` when the page does not exist.
+    """
+    declared = read_raw(module_dir).get("notes")
+    name = declared if isinstance(declared, str) and declared else "NOTES.md"
+    path = module_dir / name
+    return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+
 def _coverage_exempt(root: Path) -> frozenset[str]:
     """Library ids listed in ``<root>/pyproject.toml``'s ``[tool.haywire.docs].coverage_exempt``.
 
@@ -149,7 +161,8 @@ def _generate_one(
     if resolved is not None and resolved != doc.version:
         doc = replace(doc, version=resolved)
 
-    (module_dir / "OVERVIEW.md").write_text(render_overview(doc), encoding="utf-8")
+    notes = _notes_page(module_dir)
+    (module_dir / "OVERVIEW.md").write_text(render_overview(doc, notes), encoding="utf-8")
     (module_dir / "QUICKREF.md").write_text(render_quickref(doc), encoding="utf-8")
 
     docs_dir = module_dir / "docs"
@@ -173,8 +186,6 @@ def _generate_one(
 
     # README lives at the package root and is skipped for libraries without one.
     if package_root is not None:
-        notes_path = module_dir / "NOTES.md"
-        notes = notes_path.read_text(encoding="utf-8") if notes_path.exists() else ""
         readme_path = package_root / "README.md"
         existing = readme_path.read_text(encoding="utf-8") if readme_path.exists() else None
         readme_path.write_text(render_readme(doc, notes, existing), encoding="utf-8")

@@ -74,6 +74,33 @@ def test_generate_writes_expected_files(haybale_testing_copy):
     assert (haybale_testing_copy / "README.md").exists()
 
 
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("declared", "page"),
+    [('notes = "OTHER.md"\n', "OTHER.md"), ("", "NOTES.md")],
+    ids=["declared", "undeclared"],
+)
+def test_the_notes_page_haybale_toml_names_reaches_the_overview_and_the_readme(
+    haybale_testing_copy, declared, page
+):
+    """``notes`` in ``haybale.toml`` names the notes page; without it the page is ``NOTES.md`` (#331)."""
+    module_dir = haybale_testing_copy / "haybale_testing"
+    toml_path = module_dir / "haybale.toml"
+    toml_path.write_text(declared + toml_path.read_text(encoding="utf-8"), encoding="utf-8")
+    (module_dir / "OTHER.md").write_text("Intro from OTHER.\n", encoding="utf-8")
+    (module_dir / "NOTES.md").write_text("Intro from NOTES.\n", encoding="utf-8")
+    unused = "NOTES.md" if page == "OTHER.md" else "OTHER.md"
+    used_text = (module_dir / page).read_text(encoding="utf-8").strip()
+    unused_text = (module_dir / unused).read_text(encoding="utf-8").strip()
+
+    _haywire_docs(haybale_testing_copy, str(haybale_testing_copy))
+
+    for generated in (module_dir / "OVERVIEW.md", haybale_testing_copy / "README.md"):
+        text = generated.read_text(encoding="utf-8")
+        assert used_text in text, generated.name
+        assert unused_text not in text, generated.name
+
+
 def test_package_root_package_layout(tmp_path):
     lib = tmp_path / "haybale-x"
     module = lib / "haybale_x"
