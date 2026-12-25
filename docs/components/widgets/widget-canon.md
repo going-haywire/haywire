@@ -58,6 +58,17 @@ that the knob follows the port, and that turning the knob writes the port.
   state it does not bind (a device list, the models on disk) reads it in `build()` and
   subscribes to nothing. When that state changes, the node redraws, which builds the
   widget again wherever it is shown ([nodes](../nodes/node-canon.md)).
+- **Ask your node through `self.port.node`.** A port's widget reaches the
+  [`NodeWrapper`](../../reference/api/NodeWrapper.md) of the port's node as
+  `self.port.node` ([`DataPort.node`](../../reference/api/DataPort.md#node)), and the node
+  itself as its `.node`. A setting's widget, and a port no node holds, get `None`. A node
+  that has been cleaned up is still returned: check `is_cleaned_up` first.
+
+  ```python
+  wrapper = self.port.node
+  if wrapper is not None and not wrapper.is_cleaned_up:
+      node = wrapper.node  # the node instance: its settings, its methods
+  ```
 - **Call `super().on_model_changed(value)` when you also `bind()`.** Without it, an
   override stops refreshing the bound elements.
 - **A control that is dragged keeps the value it shows.** NiceGUI's loopback sends

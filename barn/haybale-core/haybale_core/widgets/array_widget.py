@@ -7,13 +7,16 @@ talks to the list through ``_ItemModel``, which reads and writes one index.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from nicegui import ui
 
 from haywire.api import BaseWidget, Event, IType, get_widget_class, widget
 from haywire.api.workbench import hui
+
+if TYPE_CHECKING:
+    from haywire.api import NodeWrapper
 
 _GRIP_CLASS = "hw-array-grip"
 """Marks the grip SortableJS accepts a drag from (its ``handle`` selector)."""
@@ -59,6 +62,11 @@ class _ItemModel:
         self._index = index
         self._item_cls = item_cls
         self._default = default
+
+    @property
+    def node(self) -> NodeWrapper | None:
+        """The list widget's node (``WidgetModel.node``)."""
+        return self._outer.node
 
     def get_value(self) -> Any:
         items = self._outer.get_value() or []

@@ -52,7 +52,7 @@ class FOLD(BOOL):
         port.widget_config = {**port.widget_config, "properties": properties}
 
         def _redraw(_event: Any) -> None:
-            wrapper = port._wrapper
+            wrapper = port.node
             if wrapper is not None and wrapper.state.is_registered:
                 wrapper.redraw()
 

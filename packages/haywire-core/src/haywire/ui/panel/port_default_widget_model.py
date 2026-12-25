@@ -22,6 +22,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from haywire.core.node.node_wrapper import NodeWrapper
     from haywire.core.types import DataPort
     from haywire.core.types.fields import DataField
 
@@ -29,7 +30,7 @@ if TYPE_CHECKING:
 class PortDefaultWidgetModel:
     """A ``WidgetModel`` backed by a scratch copy of a port's default.
 
-    Satisfies the ``WidgetModel`` protocol (``id``, ``widget_config``, ``data``,
+    Satisfies the ``WidgetModel`` protocol (``id``, ``widget_config``, ``data``, ``node``,
     ``get_value``, ``set_value``) so a ``BaseWidget`` binds to it exactly as it
     would to a ``DataPort`` — and therefore renders whatever widget the port
     declares, with the port's own bounds.
@@ -45,7 +46,7 @@ class PortDefaultWidgetModel:
 
         Args:
             port: The port whose default is being edited. Read for its id, its
-                widget config and its type; never written.
+                widget config, its type and its node; never written.
             on_edit: Called with each raw value the widget produces. The model
                 applies no policy of its own — where the value lands is the
                 caller's decision.
@@ -53,6 +54,7 @@ class PortDefaultWidgetModel:
         assert port.type_cls is not None  # DataPort.__post_init__ enforces this
         self.id = port.id
         self.widget_config = dict(port.widget_config or {})
+        self._node = port.node
         # A field of the port's own type, seeded from the default: the widget
         # reads and writes here, so an abandoned dialog leaves the port alone.
         self._cell: DataField = port.type_cls.create_field(default_override=port.default)
@@ -61,6 +63,14 @@ class PortDefaultWidgetModel:
     @property
     def data(self) -> DataField:
         return self._cell
+
+    @property
+    def node(self) -> NodeWrapper | None:
+        """The ``NodeWrapper`` of the node the edited port is on, or ``None`` for a port no node holds.
+
+        See ``DataPort.node``.
+        """
+        return self._node
 
     def get_value(self) -> Any:
         return self._cell.get_value()

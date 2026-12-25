@@ -8,9 +8,12 @@ layer can reference it without an import cycle.
 
 from __future__ import annotations
 
-from typing import Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from .fields import DataField
+
+if TYPE_CHECKING:
+    from haywire.core.node.node_wrapper import NodeWrapper
 
 
 @runtime_checkable
@@ -22,6 +25,14 @@ class WidgetModel(Protocol):
 
     @property
     def data(self) -> DataField: ...
+
+    @property
+    def node(self) -> NodeWrapper | None:
+        """The ``NodeWrapper`` of the node the model's port is on, or ``None`` for no port on a node.
+
+        See ``DataPort.node``.
+        """
+        ...
 
     def get_value(self) -> Any: ...
 

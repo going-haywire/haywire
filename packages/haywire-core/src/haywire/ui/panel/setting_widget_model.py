@@ -16,16 +16,19 @@ itself carries no policy at all; it is a thin adapter.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from haywire.core.access import LevelMode
 from haywire.core.types.fields import DataField
+
+if TYPE_CHECKING:
+    from haywire.core.node.node_wrapper import NodeWrapper
 
 
 class SettingWidgetModel:
     """A ``WidgetModel`` backed by a settings field.
 
-    Satisfies the ``WidgetModel`` protocol (``id``, ``widget_config``, ``data``,
+    Satisfies the ``WidgetModel`` protocol (``id``, ``widget_config``, ``data``, ``node``,
     ``get_value``, ``set_value``) so a ``BaseWidget`` binds to it exactly as it
     would to a ``DataPort``.
     """
@@ -37,7 +40,7 @@ class SettingWidgetModel:
         cell: DataField,
         on_edit: Callable[[Any], bool | None],
         requires: LevelMode | None = None,
-        wrapper: Any = None,
+        node: NodeWrapper | None = None,
         settings: Any = None,
     ) -> None:
         """Initialize the model.
@@ -47,15 +50,14 @@ class SettingWidgetModel:
                 refuse the write; any other result counts as accepted.
             requires: The level mode a write needs, which the widget's element is stamped
                 with (``stamp_requires``); ``None`` when no route takes the writes.
-            wrapper: The ``NodeWrapper`` of the port this model stands for, so a widget
-                can ask its node (``_wrapper`` on a ``DataPort``); ``None`` for a
-                settings field.
+            node: The ``NodeWrapper`` of the node the port this model stands for is
+                on (``DataPort.node``); ``None`` for a settings field.
             settings: The ``Settings`` bag that owns the field, so a widget can read the
                 field's siblings (``MenuWidget`` hands it to a one-argument ``options``
                 callable); ``None`` when the model stands for no bag field.
         """
         self.id = field_id
-        self._wrapper = wrapper
+        self._node = node
         self.settings = settings
         self.requires = requires
         self.widget_config = widget_config or {}
@@ -68,6 +70,14 @@ class SettingWidgetModel:
     @property
     def data(self) -> DataField:
         return self._cell
+
+    @property
+    def node(self) -> NodeWrapper | None:
+        """The ``NodeWrapper`` of the node the model's port is on, or ``None`` for a settings field.
+
+        See ``DataPort.node``.
+        """
+        return self._node
 
     def get_value(self) -> Any:
         return self._cell.get_value()

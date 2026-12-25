@@ -199,7 +199,7 @@ class ModelRefWidget(BaseWidget):
 
     def _preference(self) -> list[dict[str, str]]:
         """Return the node's ``model_preference`` if it has one, else the port's ``prefer``."""
-        wrapper = getattr(self.port, "_wrapper", None)
+        wrapper = self.port.node
         if wrapper is None or wrapper.is_cleaned_up:
             return self._prefer
         try:

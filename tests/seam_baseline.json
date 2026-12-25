@@ -1182,9 +1182,6 @@
  "tests/ui/widget/test_expects_arguments_cache.py": {
   "private": 1
  },
- "tests/ui/widget/test_routed_widgets.py": {
-  "private": 1
- },
  "tests/ui/widget/test_skin_render_profile.py": {
   "private": 1
  },
