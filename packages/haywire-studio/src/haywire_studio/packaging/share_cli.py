@@ -126,7 +126,7 @@ def run_share_cli(
 
     def dispatch() -> None:
         try:
-            if pr and (first_release or resume):
+            if pr and resume:
                 _refuse_pr_combination(out)
             elif status:
                 _run_status(pipeline, out)
@@ -151,9 +151,9 @@ def run_share_cli(
 
 
 def _refuse_pr_combination(out: Outcome) -> None:
-    print("--pr cannot be combined with --first-release or --resume: a release PR makes no tag.")
+    print("--pr cannot be combined with --resume: a release PR makes no tag to resume.")
     out.state, out.exit_code, out.next_command = State.USAGE.value, EXIT_USAGE, _STATUS_COMMAND
-    out.failure = {"code": "usage", "message": "--pr with --first-release or --resume"}
+    out.failure = {"code": "usage", "message": "--pr with --resume"}
     print("STATE: USAGE")
 
 
@@ -345,6 +345,11 @@ def _push_release_branch(pipeline: SharePipeline, out: Outcome, *, base: str, ti
         out.state, out.pr_url = State.RELEASE_PR_OPEN.value, pr_url
         print(f"✓ Opened the release PR\nPR: {pr_url}")
         print(f"Release PR open, not merged: merge it to release v{pipeline.version}.")
+        if pipeline.first_release:
+            print(
+                "First release: the merge starts publish.yml, which tags the merge commit and "
+                "creates the PyPI project(s)."
+            )
         print(f"STATE: {out.state}")
         return
     out.state = State.RELEASE_BRANCH_PUSHED.value

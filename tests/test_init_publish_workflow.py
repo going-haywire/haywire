@@ -267,6 +267,65 @@ def test_a_new_branch_push_has_no_before_commit_and_does_nothing(tmp_path: Path)
     assert (code, out["enabled"]) == (0, "false")
 
 
+def _stall(ref: str) -> str:
+    """A marketstall.toml whose one row names *ref*, as ``haywire share`` writes it for a PyPI project."""
+    return (
+        '[[haybales]]\nname = "haybale-a"\nversion = "0.1.0"\nsource = "pypi"\n'
+        f'install_spec = "haybale-a==0.1.0"\nref = "{ref}"\n'
+    )
+
+
+def _kept_version(tmp_path: Path, *, before: str | None, after: str) -> tuple[Path, str]:
+    """A project at 0.1.0 whose next commit keeps the version and writes marketstall.toml.
+
+    *before* is the seed's marketstall row ref (``None``: no marketstall yet), *after* the ref
+    the second commit writes.
+    """
+    root = _project(tmp_path, distribute="pypi", libs={"haybale-a": "0.1.0"})
+    for args in (("init", "-b", "main"), ("config", "user.email", "t@t.test"), ("config", "user.name", "T")):
+        _git(root, *args)
+    if before is not None:
+        (root / "marketstall.toml").write_text(_stall(before))
+    _git(root, "add", "-A")
+    _git(root, "commit", "-m", "seed")
+    seed = _git(root, "rev-parse", "HEAD")
+    (root / "marketstall.toml").write_text(_stall(after) + "# rewritten\n")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-m", "merge")
+    return root, seed
+
+
+@pytest.mark.parametrize("before", [None, ""])
+def test_a_first_release_that_keeps_the_version_asks_for_its_tag(tmp_path: Path, before: str | None) -> None:
+    """#295: `share --first-release --pr` publishes the declared version, so its merge changes no version."""
+    root, seed = _kept_version(tmp_path, before=before, after="v0.1.0")
+    code, out, _ = _push_plan(root, seed)
+    assert (code, out["enabled"], out["tag"]) == (0, "true", "v0.1.0")
+    assert [item["dist"] for item in json.loads(out["matrix"])] == ["haybale-a"]
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("v0.1.0", "v0.1.0"),  # an ordinary merge after a first release
+        (None, "v0.0.9"),  # pinned to a version the libraries do not declare
+    ],
+)
+def test_a_push_that_keeps_the_version_without_a_new_pin_to_it_does_nothing(
+    tmp_path: Path, before: str | None, after: str
+) -> None:
+    root, seed = _kept_version(tmp_path, before=before, after=after)
+    code, out, _ = _push_plan(root, seed)
+    assert (code, out["enabled"]) == (0, "false")
+
+
+def test_a_first_release_to_a_tagged_version_does_nothing(tmp_path: Path) -> None:
+    root, seed = _kept_version(tmp_path, before=None, after="v0.1.0")
+    _git(root, "tag", "v0.1.0")
+    code, out, _ = _push_plan(root, seed)
+    assert (code, out["enabled"], out["tag"]) == (0, "false", "")
+
+
 def test_the_tag_job_runs_between_build_and_publish() -> None:
     import yaml  # type: ignore[import-untyped]
 

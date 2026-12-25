@@ -56,7 +56,8 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         action="store_true",
         help="Create the PyPI project(s): the owner has registered a pending publisher for "
         "each library name, and this publish tags and pushes the current version (no bump "
-        "unless --bump is also given) so CI uploads it. Refused if any name already exists "
+        "unless --bump is also given) so CI uploads it; with --pr it opens the release PR "
+        "instead, and the merge is tagged and uploaded. Refused if every name already exists "
         "on PyPI.",
     )
     parser.add_argument(
