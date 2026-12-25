@@ -19,7 +19,9 @@ The expected values come from:
   and the CONTEXT rail after it, with its indicator flipped to the side that faces the area;
 - the design guide, §9.5: a divider is on the page only while the slot beside it is open (the
   shell's drag script, "dividers are only present in the DOM when their slot is visible");
-- ``Slot._stamp_bar_item``: a rail icon's test id is ``slot-tab:<binding>`` (#379).
+- ``Slot._stamp_bar_item``: a rail icon's test id is ``slot-tab:<binding>`` (#379);
+- ``BaseEditor.draw_tab`` and ``EditorWrapper.render_tab_into``: the editor draws its icon's
+  interior, vertical in a rail.
 """
 
 from __future__ import annotations
@@ -74,6 +76,9 @@ class Notes(BaseEditor):
     def draw(self, context, container):
         with container:
             mark("notes")
+
+    def draw_tab(self, context, *, orientation):
+        mark(f"notes-icon:{orientation}")
 """
 )
 
@@ -115,6 +120,13 @@ async def test_each_editor_of_a_rail_has_an_icon_that_names_its_binding(studio_u
     assert tabs_in(studio_user, ACTION)[-1:] == [tools]
     assert tabs_in(studio_user, CONTEXT)[-2:] == [facts, notes]
     assert tab_of(studio_user, CONTEXT, facts).props["data-testid"] == f"slot-tab:{facts}"
+
+
+async def test_an_editor_draws_its_own_icon(studio_user, open_shell, editors):
+    _tools, _facts, notes = _tabs(editors)
+    await open_shell()
+
+    assert marks_in(tab_of(studio_user, CONTEXT, notes)) == ["notes-icon:vertical"]
 
 
 async def test_the_action_rail_sits_before_its_area_and_the_context_rail_after_it(

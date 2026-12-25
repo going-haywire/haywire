@@ -46,7 +46,9 @@ from tests.ui.widget.on_page import click, send
 __all__ = [
     "EDITOR_PRELUDE",
     "EditorLibrary",
+    "aside_toggle",
     "bar_of",
+    "sized_box",
     "binding",
     "click_tab",
     "close_button",
@@ -254,6 +256,24 @@ def panel_of(user: User, slot: SlotName, tab: str) -> ui.element:
 def marks_in(element: ui.element) -> list[str]:
     """The ``data-mark`` names drawn inside ``element``, in page order."""
     return [str(el.props["data-mark"]) for el in element.descendants() if "data-mark" in el.props]
+
+
+def aside_toggle(user: User) -> ui.button:
+    """The top bar's ASIDE toggle (its icon is ``hui.icon.aside``), drawn again as the slot changes."""
+    assert user.client is not None
+    (toggle,) = [
+        el
+        for el in user.client.elements.values()
+        if isinstance(el, ui.button) and el.props.get("icon") == "view_sidebar"
+    ]
+    return toggle
+
+
+def sized_box(user: User, slot: SlotName) -> ui.element:
+    """The box of ``slot`` the drag-resize script finds by its id, ``hw-slot-<slot>``, and sizes."""
+    assert user.client is not None
+    (box,) = [el for el in user.client.elements.values() if el.props.get("id") == f"hw-slot-{slot.value}"]
+    return box
 
 
 def press(user: User, element: ui.element, action: str) -> None:
