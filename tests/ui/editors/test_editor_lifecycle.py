@@ -135,15 +135,37 @@ _DRAFT = (
     + """
 @editor(default_slot=SlotName.EDIT, opens=OpenBehavior.ON_PAYLOAD, label="Draft")
 class Draft(BaseEditor):
+    # Shows its version, and how often this editor drew (``data-drawn``).
+
+    def __init__(self, wrapper):
+        super().__init__(wrapper)
+        self.drawn = 0
+
     def draw(self, context, container):
+        self.drawn += 1
         with container:
             mark("{version}")
+            ui.label(str(self.drawn)).props("data-drawn")
             ui.button("edit", on_click=lambda: self.wrapper.set_dirty(True, refresh=True)).props(
                 "data-action=edit"
             )
             ui.button("new", on_click=lambda: self.wrapper.set_unsaved(True, refresh=True)).props(
                 "data-action=new"
             )
+"""
+)
+
+_LEAKY = (
+    EDITOR_PRELUDE
+    + """
+@editor(default_slot=SlotName.EDIT, opens=OpenBehavior.ON_CONTEXT, label="Leaky")
+class Leaky(BaseEditor):
+    def draw(self, context, container):
+        with container:
+            mark("{version}")
+
+    def cleanup(self):
+        raise RuntimeError("cleanup failed")
 """
 )
 
@@ -178,6 +200,11 @@ def _close(user: Any, tab: str) -> None:
     button = close_button(user, EDIT, tab)
     assert button is not None, f"{tab} has no close button"
     click(user, button)
+
+
+def _drawn(panel: ui.element) -> list[str]:
+    """How often the editor drawn in ``panel`` drew, as ``Draft`` shows it."""
+    return [el.text for el in panel.descendants() if isinstance(el, ui.label) and "data-drawn" in el.props]
 
 
 def _labels(user: Any, tab: str) -> list[str]:
@@ -337,6 +364,7 @@ async def test_a_reload_draws_the_new_editor_and_clears_an_edit_but_not_a_docume
 async def test_a_reload_that_fails_keeps_the_tab_drawing_the_editor_it_had(
     studio_user, studio, open_shell, editor_library
 ):
+    """The same editor draws again, with what it holds: its second draw, not a new editor's first."""
     library = editor_library({"draft": _DRAFT.replace("{version}", "v1")})
     draft = library.editor("draft", "Draft")
     await open_shell()
@@ -346,4 +374,21 @@ async def test_a_reload_that_fails_keeps_the_tab_drawing_the_editor_it_had(
         reload_editors(library, "draft", _DRAFT.replace("{version}", "v2") + "\ndef broken(:\n")
 
     assert tabs_in(studio_user, EDIT)[-1:] == [binding(draft, "a")]
-    assert marks_in(panel_of(studio_user, EDIT, binding(draft, "a"))) == ["v1"]
+    panel = panel_of(studio_user, EDIT, binding(draft, "a"))
+    assert marks_in(panel) == ["v1"]
+    assert await eventually(lambda: _drawn(panel) == ["2"])
+
+
+async def test_a_reload_of_an_editor_whose_cleanup_fails_still_draws_the_new_one(
+    studio_user, studio, open_shell, editor_library
+):
+    """Characterization: the old editor's failing ``cleanup`` is logged, and the reload goes on."""
+    library = editor_library({"leaky": _LEAKY.replace("{version}", "v1")})
+    leaky = library.editor("leaky", "Leaky")
+    await open_shell()
+    _reveal(studio_user, studio, leaky)
+
+    with studio_user:
+        reload_editors(library, "leaky", _LEAKY.replace("{version}", "v2"))
+
+    assert await eventually(lambda: marks_in(panel_of(studio_user, EDIT, binding(leaky))) == ["v2"])

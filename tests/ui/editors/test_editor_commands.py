@@ -50,7 +50,7 @@ class Tick(Signal):
     default_slot=SlotName.EDIT, opens=OpenBehavior.ON_PAYLOAD, label="Sheet", requires=AccessTier.VIEW
 )
 class Sheet(BaseEditor):
-    """Shows the commands it got; refuses them while locked."""
+    """Shows the commands it got; refuses them while locked, and otherwise takes what an editor takes."""
 
     def __init__(self, wrapper):
         super().__init__(wrapper)
@@ -67,7 +67,7 @@ class Sheet(BaseEditor):
         self.locked = not self.locked
 
     def accepts_command(self, context, command):
-        return not self.locked
+        return not self.locked and super().accepts_command(context, command)
 
     @react_on(Copy, Delete, Tick)
     def on_signal(self, ctx, signal):

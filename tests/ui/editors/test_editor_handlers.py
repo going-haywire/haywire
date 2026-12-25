@@ -140,7 +140,8 @@ class Several(_Showing):
         self.hear("stacked:" + type(signal).__name__)
 
 
-class _Inherited(_Showing):
+@editor(default_slot=SlotName.EDIT, opens=OpenBehavior.ON_CONTEXT, label="Base")
+class Base(_Showing):
     @redraw_on(Ping)
     def from_base(self, ctx, signal):
         self.heard.append("base")
@@ -151,14 +152,14 @@ class _Inherited(_Showing):
 
 
 @editor(default_slot=SlotName.EDIT, opens=OpenBehavior.ON_CONTEXT, label="Child")
-class Child(_Inherited):
+class Child(Base):
     @redraw_on(Other)
     def from_child(self, ctx, signal):
         self.heard.append("child")
 
 
 @editor(default_slot=SlotName.EDIT, opens=OpenBehavior.ON_CONTEXT, label="Overrides")
-class Overrides(_Inherited):
+class Overrides(Base):
     def from_base(self, ctx, signal):
         self.heard.append("override")
 
@@ -340,7 +341,8 @@ async def test_a_tab_in_the_background_still_hears_its_signals(
 async def test_an_editor_hears_the_handlers_its_base_class_declares(
     studio_user, studio, open_shell, editors, signals, signal: str, seen: tuple[str, str]
 ):
-    (child,) = await _show(studio_user, studio, open_shell, editors, "Child")
+    """``Base`` is an editor too, and its tab opens first, so its handlers are found first."""
+    _base, child = await _show(studio_user, studio, open_shell, editors, "Base", "Child")
 
     _publish(studio_user, studio, getattr(signals, signal)())
 

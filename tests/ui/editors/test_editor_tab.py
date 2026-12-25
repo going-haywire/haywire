@@ -37,7 +37,10 @@ from tests.ui.slots.on_slot import (
     close_button,
     editor_library_in,
     tab_of,
+    tabs_in,
 )
+from tests.ui.user_wait import eventually
+from tests.ui.widget.on_page import click
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
@@ -188,7 +191,7 @@ async def test_a_rail_icon_whose_drawing_fails_shows_its_editors_icon_with_its_l
 @pytest.mark.parametrize(
     ("label", "shown"), [("b.log", "b.log"), (None, "Unbuilt")], ids=["its-own", "the-class"]
 )
-async def test_the_tab_of_an_editor_that_cannot_be_built_shows_its_icon_and_label_and_can_close(
+async def test_the_tab_of_an_editor_that_cannot_be_built_shows_its_icon_and_label(
     studio_user, studio, open_shell, editors, label: str | None, shown: str
 ):
     unbuilt = _cls(editors, "Unbuilt")
@@ -200,7 +203,21 @@ async def test_the_tab_of_an_editor_that_cannot_be_built_shows_its_icon_and_labe
         ("icon", "block"),
         ("label", shown),
     ]
-    assert close_button(studio_user, EDIT, binding(unbuilt, "b")) is not None
+
+
+async def test_the_tab_of_an_editor_that_cannot_be_built_closes_on_its_close_button(
+    studio_user, studio, open_shell, editors
+):
+    """A broken tab "stays visible and closeable": with no editor, there is no one to ask."""
+    unbuilt = _cls(editors, "Unbuilt")
+    await open_shell()
+    await _reveal(studio_user, studio, unbuilt, "b")
+    button = close_button(studio_user, EDIT, binding(unbuilt, "b"))
+    assert button is not None
+
+    click(studio_user, button)
+
+    assert await eventually(lambda: binding(unbuilt, "b") not in tabs_in(studio_user, EDIT))
 
 
 async def test_the_rail_icon_of_an_editor_that_cannot_be_built_shows_its_icon_with_its_label(
