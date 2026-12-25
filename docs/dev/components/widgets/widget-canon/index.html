@@ -5789,9 +5789,19 @@ that the knob follows the port, and that turning the knob writes the port.</p>
   state it does not bind (a device list, the models on disk) reads it in <code>build()</code> and
   subscribes to nothing. When that state changes, the node redraws, which builds the
   widget again wherever it is shown (<a href="../../nodes/node-canon/">nodes</a>).</li>
-<li><strong>Call <code>super().on_model_changed(value)</code> when you also <code>bind()</code>.</strong> Without it, an
-  override stops refreshing the bound elements.</li>
-<li><strong>A control that is dragged keeps the value it shows.</strong> NiceGUI's loopback sends
+<li><strong>Ask your node through <code>self.port.node</code>.</strong> A port's widget reaches the
+  <a href="../../../reference/api/NodeWrapper/"><code>NodeWrapper</code></a> of the port's node as
+  <code>self.port.node</code> (<a href="../../../reference/api/DataPort/#node"><code>DataPort.node</code></a>), and the node
+  itself as its <code>.node</code>. A setting's widget, and a port no node holds, get <code>None</code>. A node
+  that has been cleaned up is still returned: check <code>is_cleaned_up</code> first.</li>
+</ul>
+<p><div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">wrapper</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">port</span><span class="o">.</span><span class="n">node</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">if</span> <span class="n">wrapper</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">wrapper</span><span class="o">.</span><span class="n">is_cleaned_up</span><span class="p">:</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    <span class="n">node</span> <span class="o">=</span> <span class="n">wrapper</span><span class="o">.</span><span class="n">node</span>  <span class="c1"># the node instance: its settings, its methods</span>
+</span></code></pre></div>
+- <strong>Call <code>super().on_model_changed(value)</code> when you also <code>bind()</code>.</strong> Without it, an
+  override stops refreshing the bound elements.
+- <strong>A control that is dragged keeps the value it shows.</strong> NiceGUI's loopback sends
   every value the browser reports back to it, and a Quasar control shows a value it
   receives even mid-drag, so a late echo becomes the value the release commits. On an
   element that throttles its updates, such as <code>ui.slider</code>, turn loopback off with a
@@ -5800,24 +5810,23 @@ that the knob follows the port, and that turning the knob writes the port.</p>
   <a href="../../../reference/api/BaseWidget/#bind"><code>bind()</code></a> reads the element's value on each
   browser update, before the throttle has passed the update on, and a write from a
   second throttled listener can drift from the element's value and be sent back.
-  <a href="../../../reference/api/SliderWidget/"><code>SliderWidget</code></a> does both.</li>
-<li><strong>Override <code>_on_cleanup()</code>, never <code>cleanup()</code>.</strong> <code>cleanup()</code> drops the subscription
+  <a href="../../../reference/api/SliderWidget/"><code>SliderWidget</code></a> does both.
+- <strong>Override <code>_on_cleanup()</code>, never <code>cleanup()</code>.</strong> <code>cleanup()</code> drops the subscription
   and the bindings before it calls <code>_on_cleanup()</code>; an override of <code>cleanup()</code> can
   leak them. A widget built inside another widget (as
   <a href="../../../reference/api/OptionalWidget/"><code>OptionalWidget</code></a> builds the wrapped type's)
-  is cleaned up by the outer widget's <code>_on_cleanup()</code>.</li>
-<li><strong>A widget's content is its node's smallest size.</strong> The card sizes from its content,
+  is cleaned up by the outer widget's <code>_on_cleanup()</code>.
+- <strong>A widget's content is its node's smallest size.</strong> The card sizes from its content,
   so an image at its natural 1280×720 floors its node there, and no percentage in the
   widget's CSS caps it. Declare <code>min_width</code> on <code>@widget</code> for content wider than a node
-  should be; give <code>max_height</code> in px, never as a percentage.</li>
-<li><strong>Keep the classes on the root.</strong> The size box reaches the widget as a class and a
+  should be; give <code>max_height</code> in px, never as a percentage.
+- <strong>Keep the classes on the root.</strong> The size box reaches the widget as a class and a
   style on its root element; <code>classes(replace=...)</code> on the root after <code>build()</code> removes
-  it. Add or remove single classes instead.</li>
-<li><strong>Never the class <code>drag-handle</code>.</strong> The card reads it as the node's own drag handle,
-  so a grip inside a widget takes another name.</li>
-<li><strong>A widget on screen keeps its class through a reload.</strong> After a library reloads, a
-  widget already shown keeps the old code; the next one built uses the new class.</li>
-</ul>
+  it. Add or remove single classes instead.
+- <strong>Never the class <code>drag-handle</code>.</strong> The card reads it as the node's own drag handle,
+  so a grip inside a widget takes another name.
+- <strong>A widget on screen keeps its class through a reload.</strong> After a library reloads, a
+  widget already shown keeps the old code; the next one built uses the new class.</p>
 <p>Declaring the datatype a widget shows: <a href="../../datatypes/datatype-canon/">datatypes</a>.</p>
 
 

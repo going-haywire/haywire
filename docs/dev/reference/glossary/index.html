@@ -6607,7 +6607,7 @@
 </tr>
 <tr>
 <td><strong>NodeWrapper</strong></td>
-<td>The live runtime instance of a node inside a running graph; wraps the user-defined node class</td>
+<td>The live runtime instance of a node inside a running graph; wraps the user-defined node class. A port reaches it as <code>DataPort.node</code>, a widget as <code>self.port.node</code>; its own <code>.node</code> is the node instance (<code>BaseNode</code>)</td>
 <td>Node instance (ambiguous — use NodeWrapper for the runtime object, Node for the class)</td>
 </tr>
 <tr>
