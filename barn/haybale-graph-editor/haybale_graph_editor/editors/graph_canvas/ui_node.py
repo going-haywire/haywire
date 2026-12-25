@@ -15,7 +15,7 @@ from typing import Any
 
 from nicegui import ui
 
-from haywire.api import BaseNode, NodeWrapper
+from haywire.api import BaseNode, NodeWrapper, subscribe, unsubscribe
 from haywire.core.errors.haywire_exception import HaywireException
 from haywire.core.graph.edit_route import EditRoute
 from haywire.core.graph.types import ChangeReason
@@ -280,19 +280,19 @@ class UINode:
             "node_theme",
             "color_override",
         ):
-            props._subscribe_field(field_name, self._on_slot_field_change)
+            subscribe(props, field_name, self._on_slot_field_change)
         # `locked` rides its own handler: it stamps the CONTAINER, not the slot,
         # because canvas.vue reads it off `[data-node-id]` when deciding what a
         # drag picks up — and custom attributes, unlike CSS vars, do not
         # inherit down to it from an ancestor.
-        props._subscribe_field("locked", self._on_locked_change)
+        subscribe(props, "locked", self._on_locked_change)
         # `detail` rides its own handler, same as `locked`: it stamps the
         # CONTAINER (not the slot), because canvas.vue's [data-node-props-detail]
         # rules key off it the same way [data-node-props-locked] does — and
         # custom attributes do not inherit down to descendants the way CSS
         # vars do.
-        props._subscribe_field("detail", self._on_detail_change)
-        props._subscribe_field(channel.z, self._on_stacking_change)
+        subscribe(props, "detail", self._on_detail_change)
+        subscribe(props, channel.z, self._on_stacking_change)
 
     def _on_locked_change(self, _value: Any, _old: Any) -> None:
         self._apply_locked_attr()
@@ -316,7 +316,7 @@ class UINode:
             self._on_detail_change,
             self._on_stacking_change,
         ):
-            props._unsubscribe(callback)
+            unsubscribe(props, callback)
 
     def _rebind_props(self) -> None:
         """Follow the wrapper to its current node instance.

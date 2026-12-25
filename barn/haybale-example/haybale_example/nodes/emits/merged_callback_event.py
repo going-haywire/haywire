@@ -13,6 +13,7 @@ from haywire.api import (
     NumberWidget,
     bag,
     node,
+    subscribe,
 )
 
 
@@ -58,7 +59,7 @@ class MergedCallbackEventNode(BaseNode):
         # Set initial subscription
         self.cache.store = {}
         self._subscribe()
-        self.delivery._subscribe_field("mode", self._on_delivery)
+        subscribe(self.delivery, "mode", self._on_delivery)
 
     def _on_delivery(self, _value: object, _old: object) -> None:
         self._subscribe()

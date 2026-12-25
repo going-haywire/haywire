@@ -14,6 +14,7 @@ from haywire.api import (
     TextWidget,
     bag,
     node,
+    subscribe,
 )
 
 
@@ -77,7 +78,7 @@ class CallbackEventNode(BaseNode):
         self.ports["listen_callback"].set_value(self.node_id)
         # Set initial subscription
         self._update_subscription(None, None)
-        self.delivery._subscribe_field("mode", self._on_delivery)
+        subscribe(self.delivery, "mode", self._on_delivery)
 
     def _on_delivery(self, _value: object, _old: object) -> None:
         self._update_subscription(None, None)

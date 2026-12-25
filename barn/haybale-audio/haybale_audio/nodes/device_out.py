@@ -50,6 +50,7 @@ from haywire.api import (
     node,
     setting,
     shadow,
+    subscribe,
 )
 
 logger = logging.getLogger(__name__)
@@ -249,7 +250,7 @@ class DeviceOutNode(BaseNode):
             counters=self.hb_counters,
         )
         self.hb_badge.start()
-        self.output._subscribe_field("device", self.hb_device_changed)
+        subscribe(self.output, "device", self.hb_device_changed)
 
     def on_assembly(self) -> tuple[bool, str | None]:
         self.hb_badge.refresh()

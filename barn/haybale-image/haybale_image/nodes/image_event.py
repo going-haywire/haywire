@@ -18,6 +18,7 @@ from haywire.api import (
     bag,
     node,
     setting,
+    subscribe,
 )
 
 _QUEUE_MODES = {"Drop (realtime)": QueueMode.DROP, "Block (every frame)": QueueMode.BLOCK}
@@ -90,7 +91,7 @@ class ImageEventNode(BaseNode):
         # A copy or a loaded graph restores the saved id; the listener publishes the id it listens on.
         self.out("listen_callback", IMAGE_CALLBACK(name=self.node_id))
         self._subscribe()
-        self.delivery._subscribe_field("mode", self._on_delivery)
+        subscribe(self.delivery, "mode", self._on_delivery)
 
     def _on_delivery(self, _value: object, _old: object) -> None:
         self._subscribe()

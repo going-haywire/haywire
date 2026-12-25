@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING
 from nicegui import ui
 from nicegui.timer import Timer
 
+from haywire.api import subscribe, unsubscribe
 from haywire.api.workbench import AccessTier, BaseEditor, SlotName, editor, hui
 from haywire.core.debug.debug_settings import LOG_SCROLLBACK_LINES_KEY, DebugSettings
 from haywire.ui.console_bridge import get_stdout_tee
@@ -110,7 +111,7 @@ class LogEditor(BaseEditor):
                     .style("background: var(--hw-console-bg); color: var(--hw-console-text);")
                 )
         self._resize_buffer(lines)
-        self._settings._subscribe_field(LOG_SCROLLBACK_LINES_KEY, self._on_scrollback_changed)
+        subscribe(self._settings, LOG_SCROLLBACK_LINES_KEY, self._on_scrollback_changed)
 
         for line in get_stdout_tee().get_history_text().splitlines():
             self._append(self._prefix_stdout(line))
@@ -212,5 +213,5 @@ class LogEditor(BaseEditor):
         if self._detach_stdout is not None:
             self._detach_stdout()
             self._detach_stdout = None
-        self._settings._unsubscribe(self._on_scrollback_changed)
+        unsubscribe(self._settings, self._on_scrollback_changed)
         self._log_element = None

@@ -135,6 +135,8 @@ from haywire.core.settings import (
     settings,
     settings_fields,
     shadow,
+    subscribe,
+    unsubscribe,
     watch,
 )
 from haywire.core.settings.types import Mat3, Mat4, Vec2f, Vec2i, Vec3f, Vec3i, Vec4f, Vec4i
@@ -370,6 +372,8 @@ __all__ = [
     "settings",
     "settings_fields",
     "shadow",
+    "subscribe",
+    "unsubscribe",
     "watch",
     "Mat3",
     "Mat4",

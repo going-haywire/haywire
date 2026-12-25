@@ -14,6 +14,7 @@ from haywire.api import (
     node,
     setting,
     shadow,
+    subscribe,
 )
 
 
@@ -45,7 +46,7 @@ class SettingsExampleNode(BaseNode):
     def post_init(self):
         # A settings write dirties no port: without this the node keeps its last result.
         for field in ("factor", "mode", "enabled"):
-            self.scale._subscribe_field(field, self.hb_on_scale_changed)
+            subscribe(self.scale, field, self.hb_on_scale_changed)
 
     def hb_on_scale_changed(self, _value: object, _old: object) -> None:
         self.run_again()

@@ -15,6 +15,7 @@ from haywire.api import (
     TextWidget,
     bag,
     node,
+    subscribe,
 )
 
 
@@ -71,7 +72,7 @@ class CallbackEventProbeNode(BaseNode):
         # A copy or a loaded graph restores the saved id; the listener publishes the id it listens on.
         self.ports["listen_callback"].set_value(self.node_id)
         self._update_subscription(None, None)
-        self.delivery._subscribe_field("mode", self._on_delivery)
+        subscribe(self.delivery, "mode", self._on_delivery)
 
     def _on_delivery(self, _value: object, _old: object) -> None:
         self._update_subscription(None, None)

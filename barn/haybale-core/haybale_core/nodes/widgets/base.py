@@ -22,6 +22,7 @@ from haywire.api import (
     ShowWidgetStrategy,
     setting,
     settings_fields,
+    subscribe,
     widget_node_stage_skin_choices,
 )
 
@@ -182,11 +183,11 @@ class BaseWidgetNode(BaseNode):
         bag = self._config_settings()
         if bag is not None:
             for name in settings_fields(bag):
-                bag._subscribe_field(name, self._on_config_setting)
+                subscribe(bag, name, self._on_config_setting)
         # The stage face draws every style field.
         style: Any = self.style
         for name in settings_fields(type(style)):
-            style._subscribe_field(name, self._redraw_card)
+            subscribe(style, name, self._redraw_card)
         self._apply_widget_config()
 
     def _widget_properties(self) -> dict[str, Any]:
