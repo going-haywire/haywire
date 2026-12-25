@@ -1,7 +1,9 @@
-"""``hui.count_badge`` — a count on a status colour, readable in every theme.
+"""``hui.count_badge``: a count on a status colour, readable in every theme.
 
-Both colours come from tokens: the fill is the status token, the text the page
-background, so the pair stays legible however a theme sets them.
+Drawn on a page under NiceGUI's user simulation; the test reads the badge's text, style and props.
+The expected values come from the design guide, §8.14a: the fill is ``var(--hw-<tone>)`` and the
+text ``var(--hw-bg-page)``, never a Quasar ``color=`` name; ``tone`` is one of ``danger``,
+``warning``, ``info`` and ``success``.
 """
 
 from __future__ import annotations
@@ -14,6 +16,9 @@ from nicegui.testing import User
 from nicegui.testing.user_simulation import user_simulation
 
 from haywire.ui import elements as hui
+from tests.ui.panel.on_form import draw_form
+
+pytestmark = pytest.mark.unit
 
 
 @pytest.fixture
@@ -23,30 +28,24 @@ def anyio_backend() -> str:
 
 @pytest.fixture
 async def user() -> AsyncGenerator[User, None]:
+    """A simulated user, who opens the page the element is drawn on."""
     async with user_simulation() as u:
         yield u
 
 
-@pytest.mark.unit
 @pytest.mark.anyio
-@pytest.mark.parametrize("tone", ["warning", "danger", "info"])
-async def test_the_badge_reads_its_colours_from_tokens(user: User, tone: str) -> None:
-    captured: dict[str, object] = {}
+@pytest.mark.parametrize("tone", ["danger", "warning", "info", "success"])
+async def test_a_badge_shows_its_count_on_the_tones_token_in_the_page_colour(user, tone):
+    badges: list[ui.badge] = []
+    await draw_form(user, lambda: badges.append(hui.count_badge(3, tone=tone)))
+    (badge,) = badges
 
-    @ui.page("/")
-    def page() -> None:
-        captured["badge"] = hui.count_badge(3, tone=tone)
-
-    await user.open("/")
-
-    badge: ui.badge = captured["badge"]  # type: ignore[assignment]
     assert badge.text == "3"
-    assert badge._style["background"] == f"var(--hw-{tone})"
-    assert badge._style["color"] == "var(--hw-bg-page)"
+    assert badge.style["background"] == f"var(--hw-{tone})"
+    assert badge.style["color"] == "var(--hw-bg-page)"
     assert "color" not in badge.props
 
 
-@pytest.mark.unit
-def test_an_unknown_tone_is_refused() -> None:
-    with pytest.raises(ValueError, match="tone"):
+def test_a_tone_not_in_the_list_is_refused():
+    with pytest.raises(ValueError, match="purple"):
         hui.count_badge(1, tone="purple")
