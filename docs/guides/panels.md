@@ -220,10 +220,11 @@ the history: `.insights/project_surface_popup_emptiness_contract.md`):
   submenu's content; a [`hui.menu_row`](../reference/api/hui.md) drawn inline does not, and the submenu row greys
   itself after the fact: a full flyout that cannot be opened, with nothing in the page to
   say why.
-- **A menu needs at least one row that is not a submenu host.** A hosting panel does not
-  count, and what a submenu draws does not count for the menu around it. The detach row
-  therefore draws a greyed form: without it an unpromoted pin's menu would hold no
-  content, would not open at all, and the edge drag it interrupted would not resume.
+- **A menu opens only if a row in it has content.** A hosting panel does not count for
+  itself: its submenu row counts once for the menu around it if the submenu's body drew,
+  and not at all if it is empty. The detach row therefore draws a greyed form: without it
+  an unpromoted pin's menu whose "Edit" submenu has nothing to show would not open at all,
+  and the edge drag it interrupted would not resume.
 
 ## Skin menu panel (a library's own Surface)
 

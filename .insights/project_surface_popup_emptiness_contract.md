@@ -52,6 +52,9 @@ whether to keep it:
    panel that actually drew (`draw()` or `draw_disabled()`) **and declares no `hosts=`** — a
    hosting panel is deliberately excluded, because a layout panel draws its arrangement
    whether or not anything lands in it; only a *leaf* is "content" for this purpose.
+   A `hui.submenu_row` or `hui.flyout` resets the counter for its own body, so at a host's
+   top level it adds one in `__exit__` when that body drew; before #675 the row added
+   nothing, and a menu holding only such rows never opened.
 4. After the render, `leaves() > 0` decides: open the popup if anything counted, otherwise
    `popup.delete()` (reclaiming the whole rendered subtree) and run the close cleanup
    immediately — exactly the same path as "nothing polled true" always took.
