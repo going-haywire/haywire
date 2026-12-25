@@ -183,6 +183,14 @@ class AppIcon:
     folder_open: Final[str] = "folder_open"
     """Open folder / file selected state."""
 
+    # ── Dialog navigation ────────────────────────────────────────────────────
+    back: Final[str] = "arrow_back"
+    """Return to the previous page of a multi-step dialog or wizard."""
+    go_into: Final[str] = "arrow_forward_ios"
+    """The right end of a dialog row that opens a further page when clicked.
+    Distinct from ``fold_closed``, which unfolds content in place, and from
+    ``arrow_forward``, which marks a step in a traceback or breadcrumb."""
+
     # ── UI chrome ────────────────────────────────────────────────────────────
     pause: Final[str] = "pause"
     """Pause icon."""
