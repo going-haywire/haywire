@@ -27,7 +27,7 @@ and who takes them here:
 | ① Create the repository | the lead, on the owner's approval | done before this plan |
 | Push the first commit, directly | agent | task 2, done, CI green |
 | ② `library-settings.sh --apply` | the owner | asked, task 4 |
-| ③ PyPI | the owner | pending publisher set up 2026-12-25; a first release waits for the owner's word |
+| ③ PyPI | the owner | pending publisher set up 2026-12-25; `distribute = "pypi"` in [#2 (docs-review)](https://github.com/going-haywire/haybale-docs-review/pull/2); a first release waits for the owner's word |
 | `share --first-release` | — | only if ③ says so, a later step |
 | The umbrella's entry | agent | task 3, umbrella [#5](https://github.com/going-haywire/umbrella/pull/5) |
 | The curated catalogue | — | none (1 c) |
@@ -63,9 +63,12 @@ and who takes them here:
 4. **The owner's steps**, asked as *Needs a decision* in the task's thread: ② the settings and
    rulesets, ③ PyPI (a trusted publisher and a first release, or neither while the library is
    in no catalogue), ④ the T3 project, and `bin/umbrella-sync` on this machine. ③ answered
-   2026-12-25: the owner set up the pending publisher. The first release, and the
-   `distribute = "pypi"` line a release to PyPI needs (haybale-agents'
-   [#2](https://github.com/going-haywire/haybale-agents/pull/2)), wait for the owner's word.
+   2026-12-25: the owner set up the pending publisher. Decided 2026-12-25 (1 a · 2 a · 3 a ·
+   4 b): the owner applies ② and adds ④; the `distribute = "pypi"` line a release to PyPI
+   needs is [#2 (docs-review)](https://github.com/going-haywire/haybale-docs-review/pull/2), as
+   haybale-agents' [#2](https://github.com/going-haywire/haybale-agents/pull/2); the first
+   release waits for the owner's "publish". `bin/umbrella-sync` ran on this machine
+   (2026-12-25): the umbrella environment loads `haybale_docs_review`.
 
 5. **Mark S0** in the design's *Slices* table: landed, with the first commit, its CI run and the
    umbrella's pull request, and the owner's steps still open; this plan's *Status* the same.
