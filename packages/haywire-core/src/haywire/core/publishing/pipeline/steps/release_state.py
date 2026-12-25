@@ -10,7 +10,9 @@
    and no ``v<version>`` tag exists locally or on ``origin``: ``MERGED_UNTAGGED``, a
    release that reached the branch (a merged release PR) without its tag.
 4. A ``release/v<X>`` branch is on ``origin`` while no ``v<X>`` tag exists and the
-   declared version is not ``<X>``: ``PR_OPEN``, a release PR waiting for its merge.
+   declared version is not ``<X>``, or is ``<X>`` while ``marketstall.toml`` is not pinned to
+   ``v<X>`` (a first release, which keeps the version): ``PR_OPEN``, a release PR waiting for
+   its merge.
 5. The latest ``v*`` tag is an ancestor of ``HEAD`` and nothing under ``barn/`` or
    the root ``pyproject.toml`` changed since: ``NOTHING_NEW``.
 
@@ -20,6 +22,7 @@ The marker lives inside ``.git`` so it never dirties the tree.
 from __future__ import annotations
 
 import json
+import tomllib
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -125,11 +128,26 @@ def _merged_untagged(repo_root: Path) -> str | None:
     return None if _remote_has_tag(repo_root, tag) else tag
 
 
+def _stall_pinned_to(repo_root: Path, tag: str) -> bool:
+    """Whether every row of ``marketstall.toml`` is pinned to *tag* (``False`` without rows)."""
+    try:
+        rows = tomllib.loads((repo_root / "marketstall.toml").read_text()).get("haybales", [])
+    except (OSError, tomllib.TOMLDecodeError):
+        return False
+    rows = [row for row in rows if isinstance(row, dict)]
+    # A PyPI row names its tag as `ref`; a git row in its install_spec, `...git@<tag>#subdirectory=...`.
+    return bool(rows) and all(
+        row.get("ref") == tag or f"@{tag}#" in str(row.get("install_spec", "")) for row in rows
+    )
+
+
 def _open_release_branch(repo_root: Path) -> tuple[str, str] | None:
     """Return ``(version, branch)`` of a release branch on origin that is still waiting, else ``None``.
 
-    A branch is waiting while no ``v<version>`` tag is on origin and the declared
-    version here differs from it (a merged release PR makes them equal, squash or not).
+    A branch is waiting while no ``v<version>`` tag is on origin and its release has not
+    reached this checkout: the declared version here differs from it, or, for a first
+    release, which keeps the version, ``marketstall.toml`` is not pinned to it yet. A merged
+    release PR, squash or not, brings both.
     """
     prefix = "refs/heads/"
     probe = git_remote(["ls-remote", "--heads", "origin", "refs/heads/release/v*"], cwd=repo_root)
@@ -142,7 +160,9 @@ def _open_release_branch(repo_root: Path) -> tuple[str, str] | None:
             continue
         branch = ref.removeprefix(prefix)
         version = branch.removeprefix("release/v")
-        if version != declared and not _remote_has_tag(repo_root, f"v{version}"):
+        tag = f"v{version}"
+        arrived = version == declared and _stall_pinned_to(repo_root, tag)
+        if not arrived and not _remote_has_tag(repo_root, tag):
             return version, branch
     return None
 

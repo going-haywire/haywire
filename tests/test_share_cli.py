@@ -865,6 +865,25 @@ def test_a_first_release_through_a_pr_opens_the_release_pr_of_the_declared_versi
     assert toml.loads(release)["project"]["version"] == "0.3.1"
 
 
+def test_status_reports_an_open_first_release_pr_until_its_merge(
+    pypi_project: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """A first-release PR keeps the version, so the version alone cannot show that it waits."""
+    from haywire_studio.packaging.share_cli import run_share_cli
+
+    _pypi(monkeypatch, False)
+    _pr_run(pypi_project, bump=None, first_release=True)
+    capsys.readouterr()
+
+    run_share_cli(repo_root=pypi_project, bump=None, message=None, status=True)
+    assert "STATE: RELEASE_PR_OPEN" in capsys.readouterr().out
+
+    _git_out(pypi_project, "merge", "--squash", "release/v0.3.1")
+    _git_out(pypi_project, "commit", "-m", "chore: share v0.3.1 (#1)")
+    run_share_cli(repo_root=pypi_project, bump=None, message=None, status=True)
+    assert "RELEASE_PR_OPEN" not in capsys.readouterr().out
+
+
 def test_the_merge_of_a_first_release_pr_is_what_publish_yml_releases(
     pypi_project: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
