@@ -5784,7 +5784,7 @@ it can compute again (<a href="../../../reference/api/BaseNode/#cache"><code>cac
 <tr>
 <td>reactions</td>
 <td>code that runs when a field changes</td>
-<td>the <code>_subscribe_*</code> methods on <a href="../../../reference/api/Settings/"><code>Settings</code></a></td>
+<td><a href="../../../reference/api/subscribe/"><code>subscribe</code></a>, <a href="../../../reference/api/unsubscribe/"><code>unsubscribe</code></a></td>
 </tr>
 <tr>
 <td>a port from a field</td>
@@ -5829,7 +5829,7 @@ for the style of a wire type's edges.</p>
 </span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">post_init</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 </span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>        <span class="c1"># A settings write dirties no port: without this the node keeps its last result.</span>
 </span><span id="__span-0-27"><a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>        <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;factor&quot;</span><span class="p">,</span> <span class="s2">&quot;mode&quot;</span><span class="p">,</span> <span class="s2">&quot;enabled&quot;</span><span class="p">):</span>
-</span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">scale</span><span class="o">.</span><span class="n">_subscribe_field</span><span class="p">(</span><span class="n">field</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hb_on_scale_changed</span><span class="p">)</span>
+</span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>            <span class="n">subscribe</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hb_on_scale_changed</span><span class="p">)</span>
 </span><span id="__span-0-29"><a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>
 </span><span id="__span-0-30"><a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">hb_on_scale_changed</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">_value</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="n">_old</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span id="__span-0-31"><a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">run_again</span><span class="p">()</span>
@@ -5923,9 +5923,10 @@ the Barns surface of the Properties editor with
   then reads its fields as descriptors inside an annotated method, so <code>value *
   self.scale.factor</code> fails the type check; <a href="../../../reference/api/bag/"><code>bag()</code></a> types
   the attribute as the bag instance it is.</li>
-<li><strong>React with <code>_subscribe_field()</code> in <code>post_init()</code>.</strong> It hears every writer: the
-  panel, a reset, an edge into the promoted port. Keep the bag on the node, so the
-  subscription lives as long as it.</li>
+<li><strong>React with <a href="../../../reference/api/subscribe/"><code>subscribe()</code></a> in <code>post_init()</code>.</strong> It
+  hears every writer: the panel, a reset, an edge into the promoted port. A node's
+  subscriptions end when the node is removed; anything else that subscribes, an editor
+  or a state, calls <a href="../../../reference/api/unsubscribe/"><code>unsubscribe()</code></a> when it is done.</li>
 <li><strong>A settings write makes no data node run.</strong> It dirties no port, whoever writes it, the
   widget of a promoted inlet included; only an edge into a promoted inlet does. A data node
   whose worker reads a field subscribes to it and calls

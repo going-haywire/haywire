@@ -7499,6 +7499,18 @@
 <td>Return a field that mirrors <em>src</em>, a field of a framework or library settings bag.</td>
 </tr>
 <tr>
+<td><a href="subscribe/"><code>subscribe</code></a></td>
+<td>function</td>
+<td>stable</td>
+<td>Call <code>callback(value, old)</code> each time one field of a settings bag changes.</td>
+</tr>
+<tr>
+<td><a href="unsubscribe/"><code>unsubscribe</code></a></td>
+<td>function</td>
+<td>stable</td>
+<td>Stop calling <code>callback</code> for changes to <code>bag</code>, on every field it was subscribed to.</td>
+</tr>
+<tr>
 <td><a href="watch/"><code>watch</code></a></td>
 <td>function</td>
 <td>stable</td>

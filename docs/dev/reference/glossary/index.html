@@ -8486,6 +8486,11 @@ Macro is registered and placed.</p>
 <td>_settings_descriptors (internal)</td>
 </tr>
 <tr>
+<td><strong>subscribe() / unsubscribe()</strong></td>
+<td>Module-level <code>subscribe(bag, field, callback)</code> calls <code>callback(value, old)</code> on each change of one field, from any writer (the panel, a reset, code, an edge into its promoted port, the library setting a <code>shadow()</code> follows); <code>unsubscribe(bag, callback)</code> detaches the callback from every field it follows. <code>_subscribe_field()</code> / <code>_unsubscribe()</code> are the internal spelling. Functions for the same reason as <code>settings_fields()</code></td>
+<td>_subscribe_field (internal), <code>setting(on_change=)</code> (removed)</td>
+</tr>
+<tr>
 <td><strong>field-name rule</strong></td>
 <td>A settings field name may not begin with <code>_</code>, enforced by <code>Settings.__init_subclass__</code> at class-definition time. Field names are public identifiers (graph-JSON keys, TOML keys, panel labels), while every framework member on a bag is <code>_</code>-prefixed and <code>Settings</code> carries no public names — so the two namespaces are provably disjoint and there is no reserved-word list to maintain. Hide a field with <code>ui_state=UiState.HIDDEN</code>, never an underscore</td>
 <td>reserved names</td>
