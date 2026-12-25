@@ -99,14 +99,19 @@ providers repoint the ambient DI globals on first use, and the fixtures snapshot
 restore them; without that, a later test that reads the ambient context fails depending
 on the order the tests ran in.
 
-A session-scoped fixture can hold the ambient context for the rest of the worker: the farmhand
-server (`tests/farmhand/conftest.py`) leaves its own library system there. A graph builds its
-nodes through the ambient factories, so a fixture whose graph must use the session library system
-takes `own_ambient_di`, as `graph_with_library_system` and the `studio` fixtures do.
-The same server leaves each library settings class bound to its registry, so a bare
-`NodeSkinSettings()` reads farmhand's values. `own_ambient_di` binds them to the session
-registry too: a fixture that draws cards through the session `SkinFactory` takes it, or the
-skins the factory caches read farmhand's settings for the rest of the run.
+A fixture that outlives its test must not hold the ambient context past it. The farmhand
+server (`tests/farmhand/conftest.py`) is built once per session, with a library system of its
+own that makes itself ambient and binds each library settings class to its registry. It puts
+those bindings back as soon as it is built and sets them again only for each test that takes
+`farmhand_server` (#672): left in place, a bare `NodeSkinSettings()` in a later test read the
+server's values.
+
+An earlier test can still leave another library system ambient. A graph builds its nodes
+through the ambient factories, so a fixture whose graph must use the session library system
+takes `own_ambient_di`, as `graph_with_library_system` and the `studio` fixtures do. It binds
+the library settings classes to the session registry too: a fixture that draws cards through
+the session `SkinFactory` takes it, or the skins the factory caches would read another
+registry's settings for the rest of the run.
 
 ## Validation in tests
 

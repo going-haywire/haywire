@@ -383,15 +383,16 @@ def test_injector_with_undo(project_root: Path) -> Generator[Injector, None, Non
 def own_ambient_di(library_system):
     """Point the ambient DI context at the session library system for each test.
 
-    A session-scoped server elsewhere (the farmhand harness) leaves its own factories
-    ambient (library system, factories), so a placement built in a later test would look its
-    macro up in a registry the test's own fixtures never touched. Request this from an
-    autouse fixture in a directory whose tests build placements.
+    An earlier test on the worker can leave another library system's factories ambient
+    (library system, factories), so a placement built in a later test would look its macro up
+    in a registry the test's own fixtures never touched. Request this from an autouse fixture
+    in a directory whose tests build placements.
 
-    The same server's library system re-registered every library settings class, so each
-    class's registry back-reference names the server's registry too: a skin built in a later
-    test would read ``NodeSkinSettings()`` there and never see a write to the session's
-    (#651). The back-references move with the ambient settings registry.
+    A second library system re-registers every library settings class, so each class's
+    registry back-reference names that system's registry too: a skin built in a later test
+    would read ``NodeSkinSettings()`` there and never see a write to the session's (#651).
+    The back-references move with the ambient settings registry. The farmhand server puts
+    its own bindings back after each test that uses it (#672).
     """
     from haywire.core.di import context as di_context
     from haywire.core.di.config import set_global_injector, set_library_system
