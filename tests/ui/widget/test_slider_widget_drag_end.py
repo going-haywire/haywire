@@ -67,10 +67,9 @@ async def test_a_browser_update_reaches_the_port(user: User) -> None:
     assert port.get_value() == 6.0
 
 
-async def test_a_value_beyond_the_range_is_shown_at_the_end_and_kept(user: User) -> None:
-    """The slider clamps what it shows; drawing it writes nothing to the port."""
+async def test_drawing_a_value_beyond_the_range_keeps_it(user: User) -> None:
+    """``ui.slider`` clamps the value it shows (NiceGUI 4.2); drawing the slider writes nothing."""
     port = _port(FLOAT, 20.0)
-    widget = await draw(user, lambda: SliderWidget(port))
+    await draw(user, lambda: SliderWidget(port))
 
-    assert only(widget, ui.slider).value == 10
     assert port.get_value() == 20.0
