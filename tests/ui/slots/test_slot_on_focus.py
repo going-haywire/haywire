@@ -90,6 +90,15 @@ class Faulty(BaseEditor):
     def draw(self, context, container):
         with container:
             mark("faulty")
+
+
+@editor(default_slot=SlotName.EDIT, opens=OpenBehavior.ON_CONTEXT, label="Broken")
+class Broken(BaseEditor):
+    def __init__(self, wrapper):
+        raise RuntimeError("cannot build")
+
+    def draw(self, context, container):
+        pass
 '''
 )
 
@@ -184,3 +193,22 @@ async def test_an_editor_whose_focus_fails_is_still_shown_and_its_error_is_recor
     assert [entry.registry_key for entry in ledger.query(since_seq=since, registry_key=key).entries] == [key]
     _reveal(studio_user, studio, first)
     assert shown_in(studio_user, EDIT) == binding(first)
+
+
+async def test_an_editor_that_failed_to_build_is_not_blurred_when_it_leaves_the_front(
+    studio_user, studio, open_shell, editors
+):
+    """Its tab stays, drawn by a fallback (``render_tab_into``); with no instance, no ``on_blur`` runs."""
+    broken, first = editors.editor("focus", "Broken"), editors.editor("focus", "First")
+    key = broken.class_identity.registry_key
+    ledger = get_error_ledger()
+    since = ledger.current_seq
+    await open_shell()
+    _reveal(studio_user, studio, broken)
+    assert binding(broken) in tabs_in(studio_user, EDIT)
+
+    _reveal(studio_user, studio, first)
+
+    assert shown_in(studio_user, EDIT) == binding(first)
+    recorded = [entry.operation for entry in ledger.query(since_seq=since, registry_key=key).entries]
+    assert "Editor Blur" not in recorded, recorded

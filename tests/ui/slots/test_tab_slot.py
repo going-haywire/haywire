@@ -110,6 +110,16 @@ class Guarded(BaseEditor):
         return ALLOW[0]
 
 
+@editor(default_slot=SlotName.EDIT, opens=OpenBehavior.ON_CONTEXT, label="Leaky")
+class Leaky(BaseEditor):
+    def draw(self, context, container):
+        with container:
+            mark("leaky")
+
+    def cleanup(self):
+        raise RuntimeError("cleanup failed")
+
+
 @editor(default_slot=SlotName.INFO, opens=OpenBehavior.ON_CONTEXT, label="Output")
 class Output(BaseEditor):
     def draw(self, context, container):
@@ -359,6 +369,19 @@ async def test_an_editor_that_allows_its_close_is_asked_and_closed(
 
     assert await eventually(lambda: tabs_in(studio_user, EDIT) == [])
     assert guard.ASKED == [binding(guarded)]
+
+
+async def test_an_editor_whose_cleanup_fails_still_closes(studio_user, studio, open_shell, editors):
+    """Characterization: the failure is logged, and the tab goes as any other does."""
+    leaky, notes = _cls(editors, "Leaky"), _cls(editors, "Notes")
+    await open_shell()
+    _reveal(studio_user, studio, notes)
+    _reveal(studio_user, studio, leaky)
+
+    _close(studio_user, EDIT, binding(leaky))
+
+    assert await eventually(lambda: tabs_in(studio_user, EDIT) == [binding(notes)])
+    assert shown_in(studio_user, EDIT) == binding(notes)
 
 
 async def test_close_closes_every_tab_of_its_document_and_no_other(studio_user, studio, open_shell, editors):
