@@ -7,6 +7,7 @@ loop, and shared bookkeeping.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable
 from typing import TYPE_CHECKING
@@ -101,7 +102,13 @@ class BaseContextMenuProvider:
         a layout panel polls true unconditionally, so the popup is built
         invisible, the whole tree rendered into it, and it opens only if a
         leaf panel — one declaring no ``hosts=`` — drew through ``draw()`` or
-        ``draw_disabled()``. Otherwise it is deleted, reclaiming the subtree.
+        ``draw_disabled()``, or a ``hui.submenu_row`` or ``hui.flyout`` whose
+        body did. Otherwise
+        it is deleted at once, reclaiming the subtree.
+
+        An opened popup is deleted once it is dismissed, by a row's command or
+        a click beside it: after ``on_close`` has run, on the event loop's next
+        turn, so a command that closed the menu finishes in its own row first.
 
         Args:
             on_close: Cleanup run once the menu is dismissed, or immediately
@@ -160,8 +167,12 @@ class BaseContextMenuProvider:
             _wrapped_on_close()
             return
 
+        def _close_and_discard() -> None:
+            _wrapped_on_close()
+            _delete_once_handler_returns(popup)
+
         self._open_popup = popup
-        popup.on_close(_wrapped_on_close)
+        popup.on_close(_close_and_discard)
         popup.open()
 
     def _host_for(self, surface: type[Surface]) -> tuple[bool, object | None]:
@@ -188,3 +199,18 @@ class BaseContextMenuProvider:
             )
             return False, None
         return True, self
+
+
+def _delete_once_handler_returns(popup: Popup) -> None:
+    """Delete ``popup`` and its subtree on the event loop's next turn, unless already gone.
+
+    The handler that closed it may run in a row inside it, whose slot a delete now would
+    remove under it (``.insights/feedback_nicegui_async.md``, section 2). A coroutine that
+    closes the menu and then awaits is past that turn: it takes ``ui.context.client`` first.
+    """
+
+    def _delete() -> None:
+        if not popup.is_deleted:
+            popup.delete()
+
+    asyncio.get_running_loop().call_soon(_delete)

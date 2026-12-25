@@ -9,8 +9,8 @@ The expected values come from:
 - the docstrings of ``flyout.py``: ``open_on_hover`` (the delay, the sibling and cascade close,
   the pending open cancelled on leave and torn down with its anchor), ``SubmenuRow`` and
   ``FlyoutIcon`` (a disabled row creates no flyout; an empty body greys its anchor; a body of
-  nested rows is not empty), and the ``_in_flyout_body`` note (at a host's top level an icon
-  counts once its body drew, and not before);
+  nested rows is not empty), and the ``_in_flyout_body`` note (at a host's top level a row or an
+  icon counts once its body drew, and not before);
 - the design guide: §2.11 (a greyed anchor is ``opacity: 0.4; pointer-events: none``), §8.8b (a
   disabled row keeps its pointer events, so its tooltip opens) and §8.8c (a ~120 ms debounce);
 - ADR 0029 (*Routing*: a popup opens when a leaf drew; a hosting row is a container).
@@ -260,17 +260,21 @@ async def test_a_row_whose_body_holds_only_a_nested_anchor_stays_live(user, nest
 # =============================================================================
 
 
-async def _count_at_the_top_level(user: Any, ctx: Any, *, leaves: int) -> int:
-    """Draw one ``hui.flyout`` with ``leaves`` leaf panels in its body at a popup's top level; return the
-    leaf count the host reads there (``counting_leaves``, as ``BaseContextMenuProvider`` reads it).
+async def _count_at_the_top_level(user: Any, ctx: Any, kind: str, *, leaves: int) -> int:
+    """Draw one anchor of ``kind`` with ``leaves`` leaf panels in its body at a popup's top level; return
+    the leaf count the host reads there (``counting_leaves``, as ``BaseContextMenuProvider`` reads it).
     """
     counted: list[int] = []
 
     def draw() -> None:
         with counting_leaves() as count:
-            with hui.open_flyout_group(), hui.flyout("more_horiz", tooltip="More"):
-                for n in range(leaves):
-                    leaf(ctx, f"leaf{n}")
+            with hui.open_flyout_group():
+                opened = (
+                    hui.submenu_row("Image") if kind == "row" else hui.flyout("more_horiz", tooltip="More")
+                )
+                with opened:
+                    for n in range(leaves):
+                        leaf(ctx, f"leaf{n}")
             counted.append(count())
 
     await draw_form(user, draw)
@@ -278,13 +282,15 @@ async def _count_at_the_top_level(user: Any, ctx: Any, *, leaves: int) -> int:
     return total
 
 
-async def test_an_empty_icon_at_a_hosts_top_level_counts_as_no_content(user, ctx):
-    """A popup holding only one empty icon must not open around a greyed control (ADR 0029)."""
-    assert await _count_at_the_top_level(user, ctx, leaves=0) == 0
+@_KINDS
+async def test_an_empty_anchor_at_a_hosts_top_level_counts_as_no_content(user, ctx, kind):
+    """A popup holding only one empty anchor must not open around a greyed control (ADR 0029)."""
+    assert await _count_at_the_top_level(user, ctx, kind, leaves=0) == 0
 
 
-async def test_an_icon_whose_body_drew_counts_once_at_a_hosts_top_level(user, ctx):
-    """A toolbar of hosting icons alone (an edge selection's Style and ⋯) still shows: the icon is
-    content once its body drew, and counts once, not once per leaf.
+@_KINDS
+async def test_an_anchor_whose_body_drew_counts_once_at_a_hosts_top_level(user, ctx, kind):
+    """A menu of hosting anchors alone (an edge selection's Style and ⋯, a menu of submenu rows) still
+    opens: the anchor is content once its body drew, and counts once, not once per leaf (#675).
     """
-    assert await _count_at_the_top_level(user, ctx, leaves=2) == 1
+    assert await _count_at_the_top_level(user, ctx, kind, leaves=2) == 1

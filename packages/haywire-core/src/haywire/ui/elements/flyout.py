@@ -200,8 +200,8 @@ _leaves_drawn: ContextVar[int] = ContextVar("_leaves_drawn", default=0)
 # scope, the category `render_panel` already excludes from popup-emptiness
 # counting. Bumping the host's counter there at construction makes a popup
 # whose only content is one empty flyout icon look non-empty, so it opens
-# around a single greyed control instead of not opening. A `FlyoutIcon` there
-# bumps it in `__exit__` instead, once its body has drawn something.
+# around a single greyed control instead of not opening. A `SubmenuRow` or
+# `FlyoutIcon` there bumps it in `__exit__` instead, once its body has drawn something.
 #
 # Only `SubmenuRow.__enter__`/`FlyoutIcon.__enter__` set it True.
 _in_flyout_body: ContextVar[bool] = ContextVar("_in_flyout_body", default=False)
@@ -594,6 +594,8 @@ class SubmenuRow:
     ``__exit__`` greys the anchor row if the body drew nothing at all. A body
     whose leaves all drew themselves greyed still counts as having drawn.
     Callers do the counting, by bumping ``_leaves_drawn`` inside the block.
+    Drawn at a host's top level, a row whose body drew counts there once, so a
+    menu holding only such rows opens; an empty or disabled row counts nothing.
     """
 
     def __init__(
@@ -656,3 +658,7 @@ class SubmenuRow:
 
         if not drew_anything:
             self._row.classes(add="hw-disabled").style(_DISABLED_STYLE)
+        elif not _in_flyout_body.get():
+            # At a host's top level, as for `FlyoutIcon`: the row counts once its body
+            # drew, so a menu of hosting rows alone opens, and one empty row alone does not.
+            _leaves_drawn.set(_leaves_drawn.get() + 1)
