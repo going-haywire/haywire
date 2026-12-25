@@ -96,12 +96,15 @@ class AudioMixerNode(BaseNode):
     stays grown until no wait as long came for Audio's Drain delay, then drains back to its prefill
     at Audio's Buffer drain; these apply from the next start. A wait over 0.5 s that the clock skips
     (an Audio Clock or a File Player as the tick) is skipped by every input too: a source that keeps
-    its backlog, such as Device In, would otherwise play that much later for minutes. An input that
-    runs dry with no wait (its source stopped) plays again at its prefill.
+    its backlog, such as Device In, would otherwise play that much later for minutes. A second after
+    such a skip, an input its source left more than two blocks below what it held plays silence until
+    it holds that again: one short gap after the hold's own, in place of a dropout at the next wait.
+    An input that runs dry with no wait (its source stopped) plays again at its prefill.
 
     The status is one word: Playing, Dropouts (an input ran dry twice within 10 s, and since), or
     Idle. The numbers go to the haybale-audio log: each dropout with the wait, what the input held
-    and what it grew to; what a skip dropped; and, at debug level, every input's numbers.
+    and what it grew to; what a skip dropped, and the silence of a refill after it; and, at debug
+    level, every input's numbers.
 
     Inputs:
         tick: Mix one block (wire it to the clock's Block Ready); the triggering block sets the output
@@ -249,7 +252,9 @@ class AudioMixerNode(BaseNode):
             refill = buffer.last_refill
             if refill is not None and refill is not self.hb_refills.get(index):
                 self.hb_refills[index] = refill
-                if refill.wait:
+                if refill.below:
+                    logger.warning("Audio Mixer In %d: %s", index, refill_text(buffer, refill))
+                elif refill.wait:
                     logger.warning("Audio Mixer In %d: %s", index, dropout_text(buffer, refill))
                 else:
                     logger.info(
@@ -419,9 +424,25 @@ def dropout_text(buffer: PullBuffer, refill: Refill) -> str:
     return f"{text} It grew to {_ms(refill.kept, buffer)}[ms]."
 
 
+def refill_text(buffer: PullBuffer, refill: Refill) -> str:
+    """Return a mixer input's refill at the end of a skip's window, for the log.
+
+    ``27[ms] of silence to refill it: a second after the tick clock skipped a wait, it stood 21[ms]
+    below its 43[ms]``.
+    """
+    return (
+        f"{_ms(refill.silent, buffer)}[ms] of silence to refill it: a second after the tick clock "
+        f"skipped a wait, it stood {_ms(refill.below, buffer)}[ms] below its {_ms(refill.kept, buffer)}[ms]"
+    )
+
+
 def numbers_text(buffer: PullBuffer) -> str:
-    """Return a mixer input's numbers for the debug log: ``holds 43[ms] held=43[ms] dry=0 skipped=0[ms]``."""
+    """Return a mixer input's numbers for the debug log.
+
+    ``holds 43[ms] held=43[ms] dry=0 skipped=0[ms] refilled=0[ms]``.
+    """
     return (
         f"holds {_ms(buffer.depth, buffer)}[ms] held={_ms(buffer.held, buffer)}[ms] "
-        f"dry={buffer.restarts} skipped={_ms(buffer.skipped, buffer)}[ms]"
+        f"dry={buffer.restarts} skipped={_ms(buffer.skipped, buffer)}[ms] "
+        f"refilled={_ms(buffer.refilled, buffer)}[ms]"
     )
