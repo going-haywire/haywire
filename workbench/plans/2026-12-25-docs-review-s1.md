@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | planned 2026-12-25; decision 1 answered (a), 2 asked |
+| Status | planned 2026-12-25; decisions answered (1 a, 2 a); built and live-checked 2026-12-25 in [PR-3 (docs-review)](https://github.com/going-haywire/haybale-docs-review/pull/3) |
 | Issue | [#683](https://github.com/going-haywire/haywire/issues/683) (S1 of its slices; the last slice closes it) |
 | Design | [2026-12-16-docs-review-editor.md](2026-12-16-docs-review-editor.md), *Slices* S1; round 1, 3 a and 4 a; round 2, 17.1 a, 17.2 a, 18.1 a, 18.2 a and 21 a |
 | Branch | going-haywire/haybale-docs-review `feat/s1-read` (the code); core `docs/review-s1` (this plan and the design's table) |
@@ -219,8 +219,9 @@ the round is recorded.
    checked by the optionality test; every install and the library's CI then pull it and what it
    needs (`haybale-image`, `agent-client-protocol`, …) from PyPI, since CI checks out core only.
    Recommended: a, as the design decided it.
+   **Decided 2026-12-25: a.**
 
-Recommended: 1 a. Answered by the owner 2026-12-25: **1 a**; 2 asked the same day.
+Recommended: 1 a, 2 a. Answered by the owner 2026-12-25: **1 a, 2 a**.
 
 ## Tasks
 
