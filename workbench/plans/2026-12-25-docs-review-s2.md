@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | planned 2026-12-25; decisions asked (1–4) |
+| Status | planned 2026-12-25; decisions answered (1 a, 2 a, 3 a, 4 a) |
 | Issue | [#683](https://github.com/going-haywire/haywire/issues/683) (S2 of its slices; the last slice closes it) |
 | Design | [2026-12-16-docs-review-editor.md](2026-12-16-docs-review-editor.md), *Slices* S2; *The design, as decided*; round 1, 7 a and 8 a; round 2, 17.3 a, 18.1 a and 18.2 a |
 | Branch | going-haywire/haybale-docs-review `feat/s2-comment` (the code); core `docs/review-s2` (this plan and the design's table) |
@@ -178,6 +178,7 @@ once the rounds are recorded.
    Farmhand. b) `.haywire/docs-review/comments.json`: a folder for the library, as
    `library_storage_dir` keeps one per library; nothing else is planned for it.
    Recommended: a, one file needs no folder.
+   **Decided 2026-12-25: a.**
 2. **The file's shape and its names.** An agent reads the file without Farmhand (8 a), so its
    names are public; the classes that carry them too (S3's tools return them).
    a) As below: `version` for a later change of shape; `threads`, each with `id` (eight hex
@@ -216,6 +217,7 @@ once the rounds are recorded.
 
    Recommended: a, the design's words (thread, anchor, quote, heading path, open, resolved,
    person, agent) as the names.
+   **Decided 2026-12-25: a.**
 3. **How `DocsCommentsState` reads pages.** 18.1 a has it read pages through `DocsSiteState`;
    an `AppState` has no way to look up another state today.
    a) The caller passes the `Page` it got from `DocsSiteState.page()`: the page editor and S3's
@@ -223,6 +225,7 @@ once the rounds are recorded.
    up the other. b) `DocsCommentsState` looks `DocsSiteState` up itself, through core's state
    container (`haywire.core.di.context`), which no barn state does.
    Recommended: a, no new path between states.
+   **Decided 2026-12-25: a.**
 4. **What a moved thread keeps in the file.**
    a) The lines it was last found at: a thread found by its quote at other lines is written
    back with them, so the next placing starts from there and an agent reading the file sees
@@ -231,8 +234,9 @@ once the rounds are recorded.
    read never writes, and every placing starts from the first lines, further off with every
    edit.
    Recommended: a, the file follows the text.
+   **Decided 2026-12-25: a.**
 
-Recommended: 1 a · 2 a · 3 a · 4 a.
+Recommended: 1 a · 2 a · 3 a · 4 a. Answered by the owner 2026-12-25: **1 a · 2 a · 3 a · 4 a**.
 
 ## Tasks
 
