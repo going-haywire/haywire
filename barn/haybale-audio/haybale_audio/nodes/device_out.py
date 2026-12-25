@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from haybale_audio.emitter import RESYNC_AFTER, STATUS_INTERVAL, post_setting
-from haybale_audio.io.device import DEFAULT_DEVICE, DeviceOutput, LatencyRise
+from haybale_audio.io.device import DEFAULT_DEVICE, RAISED_MARGIN_SECONDS, DeviceOutput, LatencyRise
 from haybale_audio.manager.badge import AudioDeviceBadge
 from haybale_audio.manager.dropouts import (
     DROPOUTS,
@@ -391,6 +391,11 @@ DEBUG_EVERY_S = 5.0
 SETTLE_S = 1.0
 #: Seconds between two warnings while dropouts go on: those between are summed into the next.
 BURST_LINE_S = 5.0
+#: Seconds a grown buffer's fill falls below the line where it counts as grown before the log says
+#: it is back: all of ``RAISED_MARGIN_SECONDS``, so back means within a device period of the least
+#: latency, where steady play there reads. A fill that hovers at the grown line, held up there by
+#: recurring holds, stays above it: the log says it grew once, not at each crossing.
+BACK_MARGIN_S = RAISED_MARGIN_SECONDS
 
 
 @dataclass
@@ -420,10 +425,12 @@ class PlaybackLog:
     helps. When the dropouts end (``DropoutWatch`` shows none any more), a summary names the
     Minimum latency, or the Buffer growth where the graph delivered its catch-up, that would have
     played them clean. Info: playback starts, the buffer has grown (and when it drains), and it is
-    back at its least latency. Debug: the numbers every ``DEBUG_EVERY_S``, with how much the buffer
-    has to spare over the longest recent hold. Which of them reach the log is the library's log
-    level (Properties, Debug, Log Levels); the state is followed at every level, so a level raised
-    while it plays logs no stale change.
+    back at its least latency: grown once ``DeviceOutput.grown`` says so, back only once the fill
+    is ``BACK_MARGIN_S`` below the line where it counts as grown (``back_at_least``), so a fill that
+    hovers at that line logs neither again. Debug: the numbers every ``DEBUG_EVERY_S``,
+    with how much the buffer has to spare over the longest recent hold. Which of them reach the log
+    is the library's log level (Properties, Debug, Log Levels); the state is followed at every
+    level, so a level raised while it plays logs no stale change.
 
     Args:
         what: Returns the node and its device as the log names them (``playback_name``).
@@ -466,7 +473,7 @@ class PlaybackLog:
         ):
             self._burst = None  # single dropouts, logged one by one: nothing to sum up
         self._shown = shown
-        playing, grown = out.playing, out.grown
+        playing, grown = out.playing, self._counts_grown(out)
         started = playing and not self._playing
         grew = playing and grown and not self._grown and since is None
         back = playing and self._grown and not grown and not new and out.queue_ms > 0
@@ -482,6 +489,12 @@ class PlaybackLog:
         if playing and now - self._debug_at >= DEBUG_EVERY_S and logger.isEnabledFor(logging.DEBUG):
             self._debug_at = now
             logger.debug("%s: %s", self._what(), numbers_text(out))
+
+    def _counts_grown(self, out: DeviceOutput) -> bool:
+        """Return whether the log counts the buffer of ``out`` as grown, until ``back_at_least``."""
+        if out.grown:
+            return True
+        return self._grown and out.playing and not out.fixed and not back_at_least(out)
 
     def _note_dropouts(self, out: DeviceOutput, now: float) -> bool:
         """Count the dropouts and stalls since the last look; return whether there were any."""
@@ -667,6 +680,16 @@ def summary_text(out: DeviceOutput, burst: _Burst, seconds: float) -> str:
     if out.growth * 1000 >= needed:
         return f"{advice}."
     return f"{advice}, or Buffer growth {round(needed)}[ms]."
+
+
+def back_at_least(out: DeviceOutput) -> bool:
+    """Return whether the fill of ``out`` is back at its least latency, for the log: the line to leave grown.
+
+    The fill has fallen ``BACK_MARGIN_S`` below the line where ``DeviceOutput.grown`` counts it as
+    grown (the least latency, ``RAISED_MARGIN_SECONDS`` and a device period).
+    """
+    period_ms = out.period_frames * 1000 / out.sample_rate if out.sample_rate else 0.0
+    return out.queue_ms <= out.target_ms + period_ms + (RAISED_MARGIN_SECONDS - BACK_MARGIN_S) * 1000
 
 
 def grown_text(out: DeviceOutput) -> str:
