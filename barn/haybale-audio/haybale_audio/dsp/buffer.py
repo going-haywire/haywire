@@ -22,8 +22,8 @@ CATCH_UP_SECONDS = 1.0
 """Seconds of reads after a ``skip`` in which the producer's catch-up is skipped too, so a part of it
 that comes late is not kept either."""
 BAND_BLOCKS = 2
-"""Blocks the queue may stand above its held depth before a skip cuts it: the jitter of a consumer
-that reads a block per tick."""
+"""Blocks the queue may stand above its held depth before a skip cuts it, or below it at the end of a
+skip's window before it refills: the jitter of a consumer that reads a block per tick."""
 
 
 def fade_in_gains(start: int, frames: int, length: int) -> np.ndarray:
@@ -34,20 +34,23 @@ def fade_in_gains(start: int, frames: int, length: int) -> np.ndarray:
 
 @dataclass(frozen=True)
 class Refill:
-    """How a ``PullBuffer`` played again after it ran dry, for the log; in frames at its rate.
+    """How a ``PullBuffer`` played again after it ran dry or refilled, for the log; in frames at its rate.
 
     Attributes:
-        silent: Frames of silence it played: the dropout.
+        silent: Frames of silence it played: the dropout, or the refill.
         wait: Frames of the consumer's wait that made it run dry; 0 when no wait did (the producer
             stopped, or came late on its own).
         held: Frames it held when that wait came; 0 without one.
         kept: Frames it holds as it plays again: its prefill, or more where it grew.
+        below: Frames it stood below its held depth at the end of a skip's window, where it played
+            silence to refill; 0 after a dry.
     """
 
     silent: int
     wait: int
     held: int
     kept: int
+    below: int = 0
 
 
 class PullBuffer:
@@ -69,11 +72,14 @@ class PullBuffer:
     ``drain_speed`` seconds a second, by playing that much faster (``Glide``), or at 0 it is cut
     back at once. A growth of 0 never grows: each playback start keeps the prefill alone. A queue
     that ran dry with no wait (the producer stopped, or came late on its own) starts again at its
-    held depth. Each start after a dry is ``last_refill``.
+    held depth. Each start after a dry or a refill is ``last_refill``.
 
     **A skipped wait.** When the consumer skipped the reads it owed (``skip``), the producer's
     catch-up is skipped too: for ``CATCH_UP_SECONDS`` of reads, whatever stands above the held depth
-    is cut, counted in ``skipped``, so the wait does not stay as latency.
+    is cut, counted in ``skipped``, so the wait does not stay as latency. At the end of that window,
+    a queue that stands more than ``BAND_BLOCKS`` below its held depth (the producer skipped more
+    than the consumer) plays silence until it holds that depth again, counted in ``refilled``: one
+    short gap now, in place of a dropout at the next wait. It is not a dry: ``restarts`` stays.
 
     Neither edge steps: each playback start fades in over ``FADE_SECONDS``, and where the queue runs
     dry, or is cut, the last frame played ramps to silence over the same time, so a source that
@@ -119,8 +125,10 @@ class PullBuffer:
         self.restarts = 0  # times the queue ran dry
         self.skipped = 0
         """Frames of the producer's catch-up cut after a ``skip``."""
+        self.refilled = 0
+        """Frames of silence played to refill the held depth at the end of a skip's window."""
         self.last_refill: Refill | None = None
-        """How it last played again after it ran dry; ``None`` until it did."""
+        """How it last played again after it ran dry or refilled; ``None`` until it did."""
         # Room for the device's own buffer to fill while the prefill is queued, and for the growth.
         self._fifo = FrameFifo(channels, max(self.target * 4, sample_rate) + self.ceiling - self.target)
         self._resampler = StreamResampler(sample_rate)
@@ -153,6 +161,8 @@ class PullBuffer:
         """Frames of silence read since the queue ran dry."""
         self._pad = 0
         """Frames of silence still to play before it plays again with a catch-up."""
+        self._below = 0
+        """Frames it stood below its held depth where a refill began; 0 while none runs."""
         self._started = False
         self._playing = False
         self._fade = max(1, round(sample_rate * FADE_SECONDS))
@@ -187,7 +197,7 @@ class PullBuffer:
 
     def ready(self, frames: int) -> bool:
         """Return whether ``read(frames)`` would return ``frames`` frames of queued audio."""
-        needed = frames if self._playing else max(frames, self.target)
+        needed = frames if self._playing else max(frames, self._needed())
         return self._fifo.depth >= needed
 
     def note_wait(self, seconds: float) -> None:
@@ -231,6 +241,8 @@ class PullBuffer:
         """
         self._read += frames
         self._held = self._held_depth()
+        if self._window_ends() and self._playing and self._fifo.depth < self._held - self._band:
+            self._refill()
         if not self._playing and not self._start(frames):
             if self._started:
                 self._silent += frames
@@ -267,18 +279,36 @@ class PullBuffer:
     def _skipping(self) -> bool:
         return self._read < self._skip_until
 
+    def _window_ends(self) -> bool:
+        """Return whether this read is the first after a skip's window, and forget the window."""
+        if not self._skip_until or self._skipping:
+            return False
+        self._skip_until = 0
+        return True
+
+    def _refill(self) -> None:
+        """Play silence from this read until the queue holds its held depth again; ramp to it."""
+        self._below = self._held - self._fifo.depth
+        self._playing = False
+        self._silent = 0
+        self._tail_from, self._tail_at = self._last, 0
+
+    def _needed(self) -> int:
+        """Return the frames to queue before it plays: the prefill, or the held depth while it refills."""
+        return max(self.target, self._held) if self._below else self.target
+
     def _cut_back(self, held: int) -> bool:
         """Whether a drain speed of 0 cuts the grown part now: no wait came for the drain delay."""
         return not self._glide.speed and self.grown and held == self.target
 
     def _start(self, frames: int) -> bool:
-        """Start playing if the queue holds its prefill; return whether it plays now.
+        """Start playing if the queue holds what it needs (``_needed``); return whether it plays now.
 
         After a dry that a wait caused, it first plays the pad's silence, then keeps the catch-up up
         to the ceiling: it has grown. Otherwise it keeps its held depth.
         """
         depth = self._fifo.depth
-        if depth < self.target:
+        if depth < self._needed():
             return False
         growing = self._dry_wait > 0 and self.ceiling > self.target and not self._skipping
         if growing and self._pad > 0:
@@ -293,11 +323,14 @@ class PullBuffer:
             self._held = self._held_depth()
         if self._started:
             wait = self._dry_wait
-            self.last_refill = Refill(self._silent, wait, self._dry_held if wait else 0, kept)
+            held = self._dry_held if wait else 0
+            self.last_refill = Refill(self._silent, wait, held, kept, self._below)
+            if self._below:
+                self.refilled += self._silent
         self._drift.reset()
         self._glide.reset()
         self._started = self._playing = True
-        self._dry_wait = self._silent = self._pad = 0
+        self._dry_wait = self._silent = self._pad = self._below = 0
         self._fade_in_at = 0
         return True
 

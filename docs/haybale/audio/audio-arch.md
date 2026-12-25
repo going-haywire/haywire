@@ -159,6 +159,15 @@ threads (ADR 0064), and the input follows the load by Device Out's rules (#452):
   for a second, whatever stands above what the input held is cut, cross-faded, and the log counts
   it. Without it the input played a second late for about 16 minutes. A Device In as the tick
   ticks what it owes back to back, and nothing is skipped.
+- **Refilling after a skip.** The clock and each File Player skip their backlog on their own
+  threads, at different moments, so a source can end up behind the clock by up to what its input
+  held (#491). At the end of that second, an input more than two blocks below what it held (its
+  Prefill, or what it grew to; `BAND_BLOCKS`, the jitter of a tick, as for the cut) plays silence,
+  cross-faded, until it holds that again: one short gap right after the hold's own, in place of a
+  dropout at the next wait longer than what it held. Without it the input climbed back at the drift
+  controller's 1 ms a second, about 35 s. The gap is not a dropout: the status does not count it,
+  and the log names it with its silence. An input within two blocks of what it held, or cut back to
+  it, plays on.
 - **Where they are set.** Audio settings' Buffer growth, Buffer drain and Drain delay, for every
   input, from its next start; the Prefill is the mixer's.
 
@@ -178,8 +187,10 @@ nothing. The numbers go to the log, each line naming the node and its device (`D
 An Audio Mixer's status is one word too: `Playing`, `Dropouts` (an input ran dry twice within
 10 s), or `Idle`. Its log names the input (`Audio Mixer In 0`): at WARNING each wait for a tick
 over 50 ms, each dropout after a wait (the silence, the wait, what the input held and what it grew
-to), what a skip cut, and blocks dropped when no tick came; at INFO an input that plays again after
-its source stopped, and one back at its Prefill; at DEBUG, every 5 s, each input's numbers.
+to), what a skip cut, a refill after it (the silence, and how far below what it held the input
+stood), and blocks dropped when no tick came; at INFO an input that plays again after its source
+stopped, and one back at its Prefill; at DEBUG, every 5 s, each input's numbers, `refilled` among
+them.
 
 For example, through three holds with a growth of 200 ms, the last one skipped by a clock:
 
