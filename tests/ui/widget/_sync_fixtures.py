@@ -33,7 +33,7 @@ class _StandInElement:
 
     No ``client`` attribute, so the widget's ``hasattr(ui_element, "client")``
     disconnect-hook guard is skipped. ``value`` / ``text`` cover the primitive
-    widget surface. ``on``/``off`` accept (and discard) handlers so a TWO_WAY
+    widget surface. ``on`` accepts (and discards) handlers so a TWO_WAY
     binding can activate without a real element.
     """
 
@@ -43,9 +43,6 @@ class _StandInElement:
 
     def on(self, _event: str, _handler: Any) -> _StandInElement:
         return self
-
-    def off(self, _event: str, _handler: Any) -> None:
-        pass
 
 
 class _RecordingElement(_StandInElement):

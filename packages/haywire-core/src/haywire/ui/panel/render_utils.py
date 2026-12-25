@@ -999,10 +999,9 @@ def _resolve_widget_instance(
     if requires is not None:
         stamp_requires(widget_cell, requires)
 
-    # BaseWidget.render() anchors cleanup to client disconnect, not element
-    # deletion, so a panel re-render leaves the old widget subscribed to the
-    # shared cell and a later edit syncs a deleted element. cleanup() is
-    # idempotent, so this is safe alongside the disconnect hook.
+    # A widget written directly against IWidget anchors nothing itself; without this a
+    # panel redraw leaves it subscribed to the shared cell. A BaseWidget anchors its own
+    # element too, and its cleanup() runs once.
     anchor_cleanup_to_element(widget_cell, widget.cleanup)
 
     # get_widget_class()'s declared return type is Type[IWidget] (the minimal
