@@ -510,7 +510,7 @@ be created.
 
 | Slice | What | State |
 |---|---|---|
-| S0 Repository | the org repository, its scaffold and CI, the umbrella's entry (round 2, 22.1) | open |
+| S0 Repository | the org repository, its scaffold and CI, the umbrella's entry (round 2, 22.1) | planned ([plan](2026-12-25-docs-review-s0.md)) |
 | S1 Read | the library and its optionality test; the page view with the site's renderer and the block map; the menu as a page picker | open |
 | S2 Comment | anchors, threads, storage, re-anchoring, the outdated list | open |
 | S3 Agent | Farmhand tools: list, reply, resolve, reveal, read a page (9) | open |
