@@ -459,12 +459,23 @@ class DownloadQueue:
     # -- scheduling ----------------------------------------------------------------
 
     def _pump(self) -> None:
-        """Start queued jobs while fewer than ``max_parallel`` run."""
+        """Start queued jobs while fewer than ``max_parallel`` run.
+
+        A job whose worker thread cannot start ends ``failed`` and frees its place for the next.
+        """
         try:
             limit = max(1, int(self._max_parallel()))
         except Exception:
             limit = 2
-        started: list[_Task] = []
+        while picked := self._pick(limit):
+            started = [self._start(task, thread) for task, thread in picked]
+            self._notify()
+            if all(started):
+                return
+
+    def _pick(self, limit: int) -> list[tuple[_Task, threading.Thread]]:
+        """Mark queued jobs ``running`` up to *limit* and return each with its unstarted worker."""
+        picked: list[tuple[_Task, threading.Thread]] = []
         with self._lock:
             running = sum(
                 1 for t in self._tasks.values() if t.job.state == "running" and not t.job.via_browser
@@ -476,15 +487,26 @@ class DownloadQueue:
                     continue
                 task.job.state = "running"
                 running += 1
-                task.thread = threading.Thread(
+                thread = threading.Thread(
                     target=self._run, args=(task,), name=f"model-download-{task.job.id}", daemon=True
                 )
-                started.append(task)
-        for task in started:
-            assert task.thread is not None
-            task.thread.start()
-        if started:
-            self._notify()
+                picked.append((task, thread))
+        return picked
+
+    def _start(self, task: _Task, thread: threading.Thread) -> bool:
+        """Start *task*'s worker; return ``False`` and fail the job when the thread cannot start."""
+        try:
+            thread.start()
+        except RuntimeError as exc:  # The process is at its thread limit or out of memory.
+            report_failure(exc, operation="Start a model download", label=task.job.label)
+            with self._lock:
+                task.job.state = "failed"
+                task.job.error = str(exc) or type(exc).__name__
+            return False
+        with self._lock:
+            # Set only once started: ``stop`` joins it, and a thread never started cannot be joined.
+            task.thread = thread
+        return True
 
     def _progress(self, task: _Task, done: int, total: int | None) -> None:
         now = time.monotonic()
