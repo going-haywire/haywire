@@ -157,6 +157,11 @@ def _refuse_pr_combination(out: Outcome) -> None:
     print("STATE: USAGE")
 
 
+def _pr_suffix(pipeline: SharePipeline) -> str:
+    """`` --pr`` when this run releases through a PR, so a next command it names does too."""
+    return " --pr" if pipeline.pr_mode else ""
+
+
 def _classify(failure: PreconditionFailure) -> tuple[int, str]:
     """The exit code and state name for one precondition failure."""
     state = _STATES.get(failure.code)
@@ -399,7 +404,7 @@ def _run_publish(
                     message="Some names already exist on PyPI, so this release needs a new version.",
                     remedy="Add --bump (patch|minor|major|X.Y.Z); the new library takes the same version.",
                     code="first_release_needs_bump",
-                    next_command=f"{_FIRST_RELEASE_COMMAND} --bump patch",
+                    next_command=f"{_FIRST_RELEASE_COMMAND} --bump patch{_pr_suffix(pipeline)}",
                 ),
                 pipeline.repo_root,
             )
@@ -423,7 +428,7 @@ def _run_publish(
                     message=str(exc),
                     remedy="That version is already tagged, so a first release needs a new one.",
                     code="first_release_tag_exists",
-                    next_command=f"{_FIRST_RELEASE_COMMAND} --bump patch",
+                    next_command=f"{_FIRST_RELEASE_COMMAND} --bump patch{_pr_suffix(pipeline)}",
                 ),
                 pipeline.repo_root,
             )

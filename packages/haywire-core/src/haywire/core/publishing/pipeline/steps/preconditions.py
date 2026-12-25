@@ -631,7 +631,7 @@ def check(pipeline: SharePipeline) -> PreconditionsReport:
 
     if pipeline.first_release:
         first_release_failure, census = _first_release_failure(
-            pipeline.repo_root, barn_libraries, remote_url
+            pipeline.repo_root, barn_libraries, remote_url, pr=pipeline.pr_mode
         )
         if census:
             pipeline.pypi_existing, pipeline.pypi_new = census.existing, census.missing
@@ -646,7 +646,7 @@ def check(pipeline: SharePipeline) -> PreconditionsReport:
         census = _pypi_census(pipeline.repo_root, barn_libraries)
         if census and census.missing:
             return PreconditionsReport(
-                failures=[_unregistered_pypi_failure(census.missing, census.existing)],
+                failures=[_unregistered_pypi_failure(census.missing, census.existing, pr=pipeline.pr_mode)],
                 remote_url=remote_url,
                 barn_libraries=barn_libraries,
                 default_branch=default_branch,
@@ -1139,7 +1139,7 @@ def _library_names(repo_root: Path, barn_libraries: list[Path]) -> list[str]:
 
 
 def _first_release_failure(
-    repo_root: Path, barn_libraries: list[Path], remote_url: str
+    repo_root: Path, barn_libraries: list[Path], remote_url: str, *, pr: bool = False
 ) -> tuple[PreconditionFailure | None, _PypiCensus | None]:
     """Why ``--first-release`` cannot proceed, or ``None``, with the PyPI census when one was taken.
 
@@ -1147,7 +1147,7 @@ def _first_release_failure(
     name, which PyPI offers no way to check. What can be checked is that at least
     one name answers 404 (there is something to create) and that PyPI could be
     reached for every name. A name that exists is assumed to be the owner's, as in
-    an ordinary release.
+    an ordinary release. With *pr* a next command keeps ``--pr``.
     """
     from haywire.core.publishing.human_steps import github_owner_repo
     from haywire.core.publishing.marketstall import DISTRIBUTE_PYPI, read_distribute
@@ -1179,7 +1179,7 @@ def _first_release_failure(
                 message="Could not reach PyPI to confirm these names: " + ", ".join(sorted(census.unknown)),
                 remedy="Check the network connection and run the same command again.",
                 code="first_release_unverified",
-                next_command=_FIRST_RELEASE_COMMAND,
+                next_command=_FIRST_RELEASE_COMMAND + (" --pr" if pr else ""),
             ),
             census,
         )
@@ -1198,14 +1198,17 @@ def _first_release_failure(
     return None, census
 
 
-def _unregistered_pypi_failure(names: list[str], existing: list[str] | None = None) -> PreconditionFailure:
+def _unregistered_pypi_failure(
+    names: list[str], existing: list[str] | None = None, *, pr: bool = False
+) -> PreconditionFailure:
     """No ``fix_id``: registering a PyPI project needs a human on pypi.org.
 
     *existing* are the names already on PyPI. When there are some, the release that
-    follows adds a version to them and creates the rest, so it needs ``--bump``.
+    follows adds a version to them and creates the rest, so it needs ``--bump``. With *pr*
+    the next command keeps ``--pr``, so the first release goes through a release PR too.
     """
     listed = "\n".join(f"  - {name}" for name in sorted(names))
-    command = _FIRST_RELEASE_COMMAND + (" --bump patch" if existing else "")
+    command = _FIRST_RELEASE_COMMAND + (" --bump patch" if existing else "") + (" --pr" if pr else "")
     return PreconditionFailure(
         message=(
             'This project declares `distribute = "pypi"`, but '

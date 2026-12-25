@@ -458,6 +458,20 @@ def test_a_missing_pypi_name_stops_for_the_owner_and_names_the_next_command(
     assert _tags(pypi_project) == []
 
 
+def test_a_pr_run_that_stops_for_a_missing_pypi_name_names_the_first_release_through_a_pr(
+    pypi_project: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """#295: once the PR gate is on, a first release that pushes to the default branch is refused."""
+    from haywire_studio.packaging.share_cli import EXIT_HUMAN_NEEDED, run_share_cli
+
+    _pypi(monkeypatch, False)
+    code = run_share_cli(repo_root=pypi_project, bump="patch", message=None, pr=True, json_output=True)
+
+    assert code == EXIT_HUMAN_NEEDED
+    stop = json.loads(capsys.readouterr().out)["stop"]
+    assert stop["then"] == "uv run --frozen haywire share --first-release --pr"
+
+
 def test_first_release_tags_the_declared_version_without_bumping(
     pypi_project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

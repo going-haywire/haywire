@@ -36,10 +36,12 @@ sequenceDiagram
     You->>Org: ② scripts/library-settings.sh going-haywire/haybale-<name> --apply
     Note over GH: from here on, every change is a pull request
     You->>PyPI: ③ pending publisher, GitHub environment pypi
-    Agent->>GH: share --first-release
+    Agent->>GH: share --first-release --pr: the release PR
+    You->>GH: ④ "publish": the release PR is merged
+    GH->>PyPI: publish.yml tags the merge commit and creates the project
     Agent->>GH: PR in the umbrella, request in the curated catalogue
     opt with T3 Code
-        You->>Lib: ④ add it as a T3 project, import its t3.json scripts
+        You->>Lib: ⑤ add it as a T3 project, import its t3.json scripts
     end
 ```
 
@@ -55,6 +57,8 @@ loads, and `uv.lock`. What lives where:
 
 **The order of ① and ②** matters: the *PR gate* ruleset refuses any direct push to the default
 branch, so the first commit goes in before it, and the rulesets need that branch to exist.
+For the same reason the first release, after ② and ③, goes through a release PR like every
+later one: `share --first-release --pr`, and its merge publishes.
 
 **Moving an existing library** into the organisation: rename a `hay-` library
 ([Rename, then share](rename-then-share.md)); transfer the repository on GitHub (old links keep
@@ -73,9 +77,11 @@ library's own, and Dependabot moves their pins.
 | Publish to PyPI (path sources need it) | — | [Sharing libraries §4.3](../guides/sharing-libraries.md#43-no-path-sources-outside-the-repository) |
 | ② Settings, rulesets, labels | maintainer | [going-haywire/.github: a library repository's settings](https://github.com/going-haywire/.github#a-library-repositorys-settings) |
 | The CI callers and their pins | — | [going-haywire/.github: calling a reusable workflow](https://github.com/going-haywire/.github#calling-a-reusable-workflow) |
-| ③ The owner steps for PyPI, the first release | maintainer, agent | [Publishing to PyPI §2–§6](../guides/publish-to-pypi.md#2-before-you-start-claim-the-name) |
+| ③ The owner steps for PyPI | maintainer | [Publishing to PyPI §2–§5](../guides/publish-to-pypi.md#2-before-you-start-claim-the-name) |
+| The first release, ④ its merge | agent, maintainer | [Publishing to PyPI §6](../guides/publish-to-pypi.md#6-the-first-release) |
+| A library whose `publish.yml` predates the first release through a PR | agent | [Publishing to PyPI §4](../guides/publish-to-pypi.md#4-the-workflow) |
 | The umbrella | agent | [going-haywire/umbrella](https://github.com/going-haywire/umbrella#readme) |
 | The curated catalogue | agent | [Curated marketplace: getting listed](https://github.com/going-haywire/marketplace/blob/main/docs/getting-listed.md) |
 | Core's release view sees it | — | `release_sweep.py` lists every `haybale-*` repository by itself |
 | A developer's clone of it | each developer | [setting someone up](../agents/start.md), *Develop Haywire* |
-| ④ T3 Code, if it is your orchestrator | each developer | [T3 Code: once per repository](orchestrators/t3.md#once-per-repository) |
+| ⑤ T3 Code, if it is your orchestrator | each developer | [T3 Code: once per repository](orchestrators/t3.md#once-per-repository) |

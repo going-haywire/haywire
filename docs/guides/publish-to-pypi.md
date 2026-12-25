@@ -68,12 +68,12 @@ The environment name must match the `environment:` block in the workflow. If the
 
 ## 4. The workflow
 
-`haywire init` writes `.github/workflows/publish.yml` and the small planner it calls, `.github/publish_plan.py`. You do not copy or edit anything. (A project created before this existed: copy both files from a fresh `haywire init`.) The workflow runs on every `v*.*.*` tag, and on a push to the default branch (`main` or `master`) that changes the libraries' versions, and has five jobs:
+`haywire init` writes `.github/workflows/publish.yml` and the small planner it calls, `.github/publish_plan.py`. You do not copy or edit anything. The workflow runs on every `v*.*.*` tag, and on a push to the default branch (`main` or `master`) that releases a version: one that changes the libraries' versions, or the merge of a first-release PR (§6), and has five jobs:
 
 1. **Plan** runs the planner. Unless the root `pyproject.toml` declares `distribute = "pypi"` (§5) it prints "nothing to publish" and the run ends green. With `pypi`, it lists every `barn/*` library and checks that the tag equals each library's committed version; a mismatch fails the run before anything is built or uploaded.
 2. **Build** runs once per library. If there is a `tests/` directory it runs your tests first (`uv sync --frozen`, then `pytest`), then builds the library with `uv build` inside its own `barn/<library>` directory. The tests need a root that resolves its own dependencies on a runner. A `--dev` project's root links to your haywire checkout by path (`[tool.uv.sources]`), which a runner does not have, so the planner detects that and the tests are skipped; the build does not depend on the root and still runs. Run the tests locally before you tag.
 3. **Install and load the wheels** installs every built wheel together into a clean environment, resolving their dependencies from PyPI as a consumer's install does, and loads each library's `haywire.libraries` entry point as the studio does. It runs for a `--dev` project too: a dependency the wheel forgot to declare, or a floor no PyPI release satisfies, fails here, before anything is tagged or uploaded.
-4. **Tag** runs only for a push to the default branch, the merge of a release PR (see [sharing-libraries §7.2](./sharing-libraries.md#72-releasing-through-a-pull-request-advanced)). The planner enables it when the libraries' versions differ from the push's previous commit and no tag names the new version; it then tags the merge commit. A release made by `haywire share` without `--pr` pushes its own tag and finds it, so the branch push does nothing. The job needs `contents: write`, and a repository ruleset on `v*` tags must let the workflow create them.
+4. **Tag** runs only for a push to the default branch, the merge of a release PR (see [sharing-libraries §7.2](./sharing-libraries.md#72-releasing-through-a-pull-request-advanced)). The planner enables it when no tag names the version yet and the push releases it: the libraries' versions differ from the push's previous commit, or, for a first release, which keeps the declared version, the push pins every row of `marketstall.toml` to that version's tag. It then tags the merge commit. Any other push that keeps the versions, an ordinary merge, does nothing. A release made by `haywire share` without `--pr` pushes its own tag and finds it, so the branch push does nothing. The job needs `contents: write`, and a repository ruleset on `v*` tags must let the workflow create them.
 5. **Publish** runs once per library, after the wheels loaded, with `environment: pypi` and the OIDC identity (`id-token: write`). It skips a version PyPI already has, so re-running it is safe.
 
 A project with several libraries has several PyPI projects. Each needs its **own** pending publisher (§3), with identical owner, repository, workflow name and environment. The workflow cannot tell them apart by anything but the project name, which is what makes a mistyped name fail without uploading (§6).
@@ -84,7 +84,17 @@ A version reaches PyPI only through a tag that names it: a tag you push, or the 
 gh workflow run publish.yml --ref v0.0.2
 ```
 
-A manual run on a branch is refused.
+A manual run on a branch is refused. A merge run that failed before its *Tag* job left no tag to run on: re-run that run instead (`gh run rerun <id>`), which plans the same push again.
+
+**A project whose workflow predates the first release through a PR** (its planner skips a push that keeps the versions) needs the two files again. Nothing rewrites them for you: `haywire share` never touches them, and `haywire init --org-files` in an existing library writes its agent files and missing CI callers, not these two. Copy both from a fresh `haywire init`, over the old ones:
+
+```sh
+uv run haywire init scratch --no-sync      # in a temporary folder outside the project
+cp scratch/.github/publish_plan.py <project>/.github/publish_plan.py
+cp scratch/.github/workflows/publish.yml <project>/.github/workflows/publish.yml
+```
+
+and commit them through an ordinary pull request, merged **before** the first-release PR: the merge run uses the planner the default branch holds.
 
 ### Other CI providers
 
@@ -143,15 +153,24 @@ Both now point at PyPI coordinates rather than clone specs. Subscribing to the f
 The first upload creates the PyPI project, so `haywire share` cannot do it the ordinary way: it refuses a name PyPI does not know yet (§5). `haywire share --first-release` is the explicit first-release mode.
 
 1. The owner completes §2 to §5: a pending publisher on PyPI for **each** library name, the `pypi` environment created in the repository's *Settings → Environments*, and `distribute = "pypi"` declared and committed. Running `haywire share` before this stops with `STOP: human needed` and prints this checklist filled in from your remote and library names.
-2. Run:
+2. Run the first release. It publishes the version already declared (so `0.0.1` really is released; add `--bump patch` to move on first).
 
-   ```sh
-   uv run --frozen haywire share --first-release
-   ```
+   - **When the default branch only accepts pull requests** (an organisation library once its rulesets are on, [a new organisation library](../collaboration/new-org-library.md)), through a release PR:
 
-   It publishes the version already declared (so `0.0.1` really is released; add `--bump patch` to move on first), commits, tags and pushes. The tag push starts the workflow, which creates each project through the pending publisher's OIDC identity.
+     ```sh
+     uv run --frozen haywire share --first-release --pr
+     ```
+
+     It commits on `release/v<version>`, pushes only that branch, and opens the PR ([sharing-libraries §7.2](./sharing-libraries.md#72-releasing-through-a-pull-request-advanced)). Merging it is the release: the merge run tags the merge commit and creates each project through the pending publisher's OIDC identity (§4). The project's workflow must be one that starts on such a merge (§4, *A project whose workflow predates*).
+   - **Otherwise**, from the default branch:
+
+     ```sh
+     uv run --frozen haywire share --first-release
+     ```
+
+     It commits, tags and pushes. The tag push starts the workflow, which creates each project the same way.
 3. Check that `https://pypi.org/project/haybale-my-lib/` answers 200. The pending publisher is now an ordinary one.
-4. From now on use the normal flow below: `haywire share --bump patch`.
+4. From now on use the normal flow below: `haywire share --bump patch`, with `--pr` where the first release needed it.
 
 `--first-release` is refused when every library name already exists on PyPI (drop the flag if they are yours, rename if they are not), when PyPI cannot be reached to confirm the names, when the project does not declare `distribute = "pypi"`, and when the remote is not on github.com. If the declared version is already tagged it tells you to add `--bump patch`. When some names already exist and some are new (a library added to a project that is on PyPI), the flag creates the new ones and adds a version to the others, and `--bump` is required: the existing names already have the declared version on PyPI. PyPI offers no way to ask whether a pending publisher exists, so the flag is your statement that it does; the safety net is below.
 
