@@ -946,3 +946,92 @@ def test_a_bug_in_a_fetch_reaches_the_ledger_and_fails_the_job(env, http_server,
     assert job.state == "failed"
     assert "a bug" in (job.error or "")
     assert error_ledger.current_seq == 1
+
+
+def _refuse_thread_start(monkeypatch: pytest.MonkeyPatch, *job_ids: str) -> None:
+    """Make ``Thread.start`` raise, as at the process's thread limit, for the workers of *job_ids*.
+
+    Goes by the name ``DownloadQueue`` gives its worker threads; every other thread starts.
+    """
+    names = {f"model-download-{job_id}" for job_id in job_ids}
+    start = threading.Thread.start
+
+    def refuse(thread: threading.Thread) -> None:
+        if thread.name in names:
+            raise RuntimeError("can't start new thread")
+        start(thread)
+
+    monkeypatch.setattr(threading.Thread, "start", refuse)
+
+
+def test_a_job_whose_thread_cannot_start_ends_failed(env, http_server, monkeypatch):
+    """#689: the job stayed ``running`` with no worker, and ``enqueue`` raised after adding it."""
+    _refuse_thread_start(monkeypatch, "dl-1")
+    job_id = env.queue.enqueue(spec(http_server.file("/w.pth", DATA)), None)
+    job = env.job(job_id)
+    assert job.state == "failed"
+    assert job.error
+    assert http_server.sent == {}
+
+
+def _pair(http_server: Any) -> FetchSpec:
+    """A catalog bundle of two files, so one ``enqueue_all`` queues two jobs, ``dl-1`` and ``dl-2``."""
+    files = tuple(
+        ModelFile(path, hashlib.sha256(body).hexdigest(), len(body), (http_server.file(f"/{path}", body),))
+        for path, body in (("a.bin", b"alpha"), ("b.bin", b"beta"))
+    )
+    resource = Resource("pytorch", "pth", None, None, (), files)
+    entry = SimpleNamespace(name="Pair", library=SimpleNamespace(name="lib"), path=Path("cat/pair.json"))
+    return FetchSpec(entry=entry, resource=resource)  # type: ignore[arg-type]
+
+
+def test_a_job_that_cannot_start_frees_its_place_in_the_limit(env, http_server, monkeypatch):
+    """#689: a stuck job counted against ``max_parallel``, leaving every later job queued.
+
+    One ``enqueue_all`` queues both jobs, so nothing but the failed start can start the second.
+    """
+    env.parallel = 1
+    _refuse_thread_start(monkeypatch, "dl-1")
+    stuck, later = env.queue.enqueue_all(_pair(http_server), None)
+    assert env.job(stuck).state == "failed"
+    assert env.wait(later).state == "done"
+
+
+def test_each_job_picked_together_gets_its_own_start(env, http_server, monkeypatch):
+    """#689: the jobs after one whose start raised stayed ``running`` and were never started."""
+    env.parallel = 2
+    _refuse_thread_start(monkeypatch, "dl-1")
+    first, second = env.queue.enqueue_all(_pair(http_server), None)
+    assert env.job(first).state == "failed"
+    assert env.wait(second).state == "done"
+
+
+def test_a_job_that_cannot_start_is_not_what_a_new_enqueue_dedups_to(env, http_server, monkeypatch):
+    """#689: a re-enqueue of the file returned the stuck job's id until a restart."""
+    url = http_server.file("/w.pth", DATA)
+    _refuse_thread_start(monkeypatch, "dl-1")
+    stuck = env.queue.enqueue(spec(url), None)
+    again = env.queue.enqueue(spec(url), None)
+    assert again != stuck
+    assert env.wait(again).state == "done"
+
+
+def test_a_start_that_fails_after_a_finish_fails_that_job(env, http_server, monkeypatch):
+    """#689: the error escaped ``_pump`` on the finishing worker's thread, and the next job stuck."""
+    env.parallel = 1
+    first = env.queue.enqueue(spec(http_server.file("/a", DATA, hold_half=True), sha=None), None)
+    _refuse_thread_start(monkeypatch, "dl-2")
+    second = env.queue.enqueue(spec(http_server.file("/b", DATA), sha=None), None)
+    assert env.job(second).state == "queued"
+    http_server.release.set()
+    assert env.wait(first).state == "done"
+    assert env.wait(second).state == "failed"
+
+
+def test_cancel_and_stop_return_on_a_job_that_never_started(env, http_server, monkeypatch):
+    """#689: ``stop`` raised, joining a thread that was never started."""
+    _refuse_thread_start(monkeypatch, "dl-1")
+    job_id = env.queue.enqueue(spec(http_server.file("/w.pth", DATA)), None)
+    assert env.queue.cancel(job_id) is False  # a failed job: nothing to cancel
+    env.queue.stop()
+    assert env.job(job_id).state == "failed"
