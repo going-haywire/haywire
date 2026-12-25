@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | planned 2026-12-25; decisions answered (1 a, 2 a); built and live-checked 2026-12-25 in [PR-3 (docs-review)](https://github.com/going-haywire/haybale-docs-review/pull/3) |
+| Status | planned 2026-12-25; decisions answered (1 a, 2 a); landed 2026-12-25 in [PR-3 (docs-review)](https://github.com/going-haywire/haybale-docs-review/pull/3), merge [876a45a](https://github.com/going-haywire/haybale-docs-review/commit/876a45abcbc01a79e78eebbb5384f5217c15db3a), live check passed in round 3; S1 marked in the design's *Slices* table |
 | Issue | [#683](https://github.com/going-haywire/haywire/issues/683) (S1 of its slices; the last slice closes it) |
 | Design | [2026-12-16-docs-review-editor.md](2026-12-16-docs-review-editor.md), *Slices* S1; round 1, 3 a and 4 a; round 2, 17.1 a, 17.2 a, 18.1 a, 18.2 a and 21 a |
 | Branch | going-haywire/haybale-docs-review `feat/s1-read` (the code); core `docs/review-s1` (this plan and the design's table) |
