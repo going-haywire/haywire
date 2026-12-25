@@ -2,7 +2,8 @@
 
 | | |
 |---|---|
-| Status | open |
+| Status | landed 2026-12-25: first commit [f3f8ded](https://github.com/going-haywire/haybale-docs-review/commit/f3f8dedd709b293d5c98dc806ef8bbdb5abc71f7), CI [green](https://github.com/going-haywire/haybale-docs-review/actions/runs/51759931925) (`ci / lint`, `ci / tests (ubuntu-24.04)`, `ci / floors`); umbrella [#5](https://github.com/going-haywire/umbrella/pull/5); the owner's ② and ④ open |
+| Landed in | core [#684](https://github.com/going-haywire/haywire/pull/684) (this plan); going-haywire/haybale-docs-review `master` f3f8ded; going-haywire/umbrella [#5](https://github.com/going-haywire/umbrella/pull/5) |
 | Issue | [#683](https://github.com/going-haywire/haywire/issues/683) (S0 of its slices; the last slice closes it) |
 | Design | [2026-12-16-docs-review-editor.md](2026-12-16-docs-review-editor.md), *Slices* S0; round 2, 16 a and 22 |
 | Branch | core `docs/review-s0` (this plan and the design's table) |
@@ -22,13 +23,13 @@ and who takes them here:
 
 | Step | Who | In S0 |
 |---|---|---|
-| Scaffold with `--dev --org-files` | agent | task 1 |
+| Scaffold with `--dev --org-files` | agent | task 1, done |
 | ① Create the repository | the lead, on the owner's approval | done before this plan |
-| Push the first commit, directly | agent | task 2 |
+| Push the first commit, directly | agent | task 2, done, CI green |
 | ② `library-settings.sh --apply` | the owner | asked, task 4 |
-| ③ PyPI | the owner | asked, task 4 |
+| ③ PyPI | the owner | pending publisher set up 2026-12-25; a first release waits for the owner's word |
 | `share --first-release` | — | only if ③ says so, a later step |
-| The umbrella's entry | agent | task 3 |
+| The umbrella's entry | agent | task 3, umbrella [#5](https://github.com/going-haywire/umbrella/pull/5) |
 | The curated catalogue | — | none (1 c) |
 | ④ The T3 project | the owner | asked, task 4 |
 
@@ -61,7 +62,10 @@ and who takes them here:
 
 4. **The owner's steps**, asked as *Needs a decision* in the task's thread: ② the settings and
    rulesets, ③ PyPI (a trusted publisher and a first release, or neither while the library is
-   in no catalogue), ④ the T3 project, and `bin/umbrella-sync` on this machine.
+   in no catalogue), ④ the T3 project, and `bin/umbrella-sync` on this machine. ③ answered
+   2026-12-25: the owner set up the pending publisher. The first release, and the
+   `distribute = "pypi"` line a release to PyPI needs (haybale-agents'
+   [#2](https://github.com/going-haywire/haybale-agents/pull/2)), wait for the owner's word.
 
 5. **Mark S0** in the design's *Slices* table: landed, with the first commit, its CI run and the
    umbrella's pull request, and the owner's steps still open; this plan's *Status* the same.
