@@ -5994,6 +5994,15 @@ threads (ADR 0064), and the input follows the load by Device Out's rules (#452):
   for a second, whatever stands above what the input held is cut, cross-faded, and the log counts
   it. Without it the input played a second late for about 16 minutes. A Device In as the tick
   ticks what it owes back to back, and nothing is skipped.</li>
+<li><strong>Refilling after a skip.</strong> The clock and each File Player skip their backlog on their own
+  threads, at different moments, so a source can end up behind the clock by up to what its input
+  held (#491). At the end of that second, an input more than two blocks below what it held (its
+  Prefill, or what it grew to; <code>BAND_BLOCKS</code>, the jitter of a tick, as for the cut) plays silence,
+  cross-faded, until it holds that again: one short gap right after the hold's own, in place of a
+  dropout at the next wait longer than what it held. Without it the input climbed back at the drift
+  controller's 1 ms a second, about 35 s. The gap is not a dropout: the status does not count it,
+  and the log names it with its silence. An input within two blocks of what it held, or cut back to
+  it, plays on.</li>
 <li><strong>Where they are set.</strong> Audio settings' Buffer growth, Buffer drain and Drain delay, for every
   input, from its next start; the Prefill is the mixer's.</li>
 </ul>
@@ -6027,8 +6036,10 @@ nothing. The numbers go to the log, each line naming the node and its device (<c
 <p>An Audio Mixer's status is one word too: <code>Playing</code>, <code>Dropouts</code> (an input ran dry twice within
 10 s), or <code>Idle</code>. Its log names the input (<code>Audio Mixer In 0</code>): at WARNING each wait for a tick
 over 50 ms, each dropout after a wait (the silence, the wait, what the input held and what it grew
-to), what a skip cut, and blocks dropped when no tick came; at INFO an input that plays again after
-its source stopped, and one back at its Prefill; at DEBUG, every 5 s, each input's numbers.</p>
+to), what a skip cut, a refill after it (the silence, and how far below what it held the input
+stood), and blocks dropped when no tick came; at INFO an input that plays again after its source
+stopped, and one back at its Prefill; at DEBUG, every 5 s, each input's numbers, <code>refilled</code> among
+them.</p>
 <p>For example, through three holds with a growth of 200 ms, the last one skipped by a clock:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>INFO    Device Out &#39;System default&#39; on &#39;MacBook Pro Speakers&#39;: 2 ch at 48[kHz], latency 33[ms] set=20[ms] min=28[ms] | buffer 10[ms] (growth=200[ms] drains=5[ms/s] delay=30[s])
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>WARNING Device Out &#39;System default&#39; on &#39;MacBook Pro Speakers&#39;: dropout, 107[ms] of silence: no delivery for 125[ms]; buffer held 10[ms]. It grew to 143[ms]: holds up to that play clean.
