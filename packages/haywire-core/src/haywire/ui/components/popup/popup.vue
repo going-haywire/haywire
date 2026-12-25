@@ -42,6 +42,9 @@
 </template>
 
 <script>
+const BACKDROP_Z = 'var(--hw-z-popup-backdrop, 5000)';
+const CARD_Z = 'var(--hw-z-popup, 5001)';
+
 export default {
   name: 'HwPopup',
 
@@ -90,23 +93,12 @@ export default {
         // Hidden: must not capture any pointer events
         return { position: 'fixed', inset: '0', zIndex: -1, pointerEvents: 'none' };
       }
-      // zIndex 5000/5001 — deliberately BELOW Quasar's interaction tier
-      // (QMenu and QDialog both hardcode 6000). That is what makes a plain
-      // ui.context_menu(), ui.select or colour picker opened inside a Popup
-      // work with no per-site lift: the QMenu teleports to <body>, so its
-      // 6000 simply wins over the card here.
-      //
-      // These were bumped to 7000/7001 in d48f1161 to clear one ui.dialog()
-      // (the marketplace library Edit dialog) that hid a Popup opened from
-      // it. That dialog is a Popup itself now, and no remaining ui.dialog()
-      // opens a Popup while still showing — so the bump is reverted and the
-      // lift machinery it forced (POPUP_MENU_Z, _lift_nested_popups,
-      // select_field(in_popup=)) goes with it.
-      //
-      // The rule this trades for, documented in design-guide.md §2.9: a
-      // ui.dialog() opened FROM a Popup is fine (it lands above); a Popup
-      // opened from an ALREADY-OPEN ui.dialog() renders behind it and is
-      // invisible — close the dialog first.
+      // The overlay ladder's popup rungs (shell.py, design guide §2.9): below
+      // Quasar's interaction tier, so a QMenu opened inside the card (a
+      // ui.context_menu(), a select's options, a colour picker) teleports to
+      // <body> and paints over it with no lift. A ui.dialog() opened from a
+      // Popup lands above it; a Popup opened from an open ui.dialog() lands
+      // behind it. The fallbacks hold on a page without the shell's stylesheet.
       if (this.propsPositioned) {
         // Originally positioned — transparent overlay, no backdrop. It paints
         // and never takes input: a press outside reaches the page underneath,
@@ -114,7 +106,7 @@ export default {
         return {
           position: 'fixed',
           inset: '0',
-          zIndex: 5000,
+          zIndex: BACKDROP_Z,
           background: 'transparent',
           pointerEvents: 'none',
         };
@@ -123,7 +115,7 @@ export default {
       return {
         position: 'fixed',
         inset: '0',
-        zIndex: 5000,
+        zIndex: BACKDROP_Z,
         background: this.backdropColor,
         display: this.isPositioned ? 'block' : 'flex',
         alignItems: this.isPositioned ? undefined : 'center',
@@ -148,7 +140,7 @@ export default {
           left: this.currentX + 'px',
           top:  this.currentY + 'px',
           margin: 0,
-          zIndex: 5001,
+          zIndex: CARD_Z,
           transform: this.centerX ? 'translateX(-50%)' : undefined,
         };
       }
@@ -156,7 +148,7 @@ export default {
         ...base,
         position: 'relative',
         margin: '20px',
-        zIndex: 5001,
+        zIndex: CARD_Z,
       };
     },
   },
