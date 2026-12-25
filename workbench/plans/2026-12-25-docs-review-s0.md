@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | landed 2026-12-25: first commit [f3f8ded](https://github.com/going-haywire/haybale-docs-review/commit/f3f8dedd709b293d5c98dc806ef8bbdb5abc71f7), CI [green](https://github.com/going-haywire/haybale-docs-review/actions/runs/51759931925) (`ci / lint`, `ci / tests (ubuntu-24.04)`, `ci / floors`); umbrella [#5](https://github.com/going-haywire/umbrella/pull/5); the owner's ② and ④ open |
+| Status | landed 2026-12-25: first commit [f3f8ded](https://github.com/going-haywire/haybale-docs-review/commit/f3f8dedd709b293d5c98dc806ef8bbdb5abc71f7), CI [green](https://github.com/going-haywire/haybale-docs-review/actions/runs/51759931925) (`ci / lint`, `ci / tests (ubuntu-24.04)`, `ci / floors`); umbrella [#5](https://github.com/going-haywire/umbrella/pull/5); the owner's ② and ④ done the same day; the first release waits for "publish" |
 | Landed in | core [#684](https://github.com/going-haywire/haywire/pull/684) (this plan); going-haywire/haybale-docs-review `master` f3f8ded; going-haywire/umbrella [#5](https://github.com/going-haywire/umbrella/pull/5) |
 | Issue | [#683](https://github.com/going-haywire/haywire/issues/683) (S0 of its slices; the last slice closes it) |
 | Design | [2026-12-16-docs-review-editor.md](2026-12-16-docs-review-editor.md), *Slices* S0; round 2, 16 a and 22 |
@@ -26,12 +26,12 @@ and who takes them here:
 | Scaffold with `--dev --org-files` | agent | task 1, done |
 | ① Create the repository | the lead, on the owner's approval | done before this plan |
 | Push the first commit, directly | agent | task 2, done, CI green |
-| ② `library-settings.sh --apply` | the owner | asked, task 4 |
+| ② `library-settings.sh --apply` | the owner | done 2026-12-25: the three rulesets active, squash only, branches deleted on merge, the intake's labels |
 | ③ PyPI | the owner | pending publisher set up 2026-12-25; `distribute = "pypi"` in [#2 (docs-review)](https://github.com/going-haywire/haybale-docs-review/pull/2); a first release waits for the owner's word |
 | `share --first-release` | — | only if ③ says so, a later step |
 | The umbrella's entry | agent | task 3, umbrella [#5](https://github.com/going-haywire/umbrella/pull/5) |
 | The curated catalogue | — | none (1 c) |
-| ④ The T3 project | the owner | asked, task 4 |
+| ④ The T3 project | the owner | done 2026-12-25, its three `t3.json` scripts imported |
 
 ## Tasks
 
