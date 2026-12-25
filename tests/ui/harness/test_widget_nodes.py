@@ -7,10 +7,13 @@ number's inlet and the menu's outlet hold, so these assert what reached the mode
 
 from __future__ import annotations
 
-import pytest
-from playwright.sync_api import Page, expect
+import json
+import re
 
-from tests.ui.harness.nav import goto_ready, wait_for_canvas_settled
+import pytest
+from playwright.sync_api import Page, WebSocketRoute, expect
+
+from tests.ui.harness.nav import goto_ready, wait_for_canvas_settled, wait_until
 
 _PATH = "/graph-widget-nodes"
 
@@ -36,11 +39,7 @@ def _card(page: Page, name: str):
     return page.locator(f'[id="{node_id}"]')
 
 
-@pytest.mark.xfail(
-    strict=False, reason="product race, #167: a mid-drag loopback echo can commit a stale value"
-)
-def test_an_operator_drives_a_slider_on_a_locked_stage(page: Page, harness):
-    _open(page, harness)
+def _drag_slider_to_its_end(page: Page) -> None:
     slider = _card(page, "slider").locator(".q-slider").first
     expect(slider).to_be_visible()
     box = slider.bounding_box()
@@ -50,7 +49,133 @@ def test_an_operator_drives_a_slider_on_a_locked_stage(page: Page, harness):
     page.mouse.down()
     page.mouse.move(box["x"] + box["width"] + 20, y, steps=8)
     page.mouse.up()
+
+
+def test_an_operator_drives_a_slider_on_a_locked_stage(page: Page, harness):
+    _open(page, harness)
+    _drag_slider_to_its_end(page)
     expect(page.locator('[data-testid="echo-downstream"]')).to_have_text("1.0")
+
+
+class _HeldServer:
+    """The page's socket, with the server's messages held on request until the test delivers them."""
+
+    def __init__(self, page: Page) -> None:
+        self.holding = False
+        self.held: list[str] = []
+        self._client: WebSocketRoute | None = None
+        page.route_web_socket(re.compile(r"/socket\.io/"), self._route)
+
+    def _route(self, client: WebSocketRoute) -> None:
+        server = client.connect_to_server()
+        self._client = client
+        client.on_message(server.send)
+        server.on_message(self._from_server)
+
+    def _from_server(self, message: str | bytes) -> None:
+        if self.holding and isinstance(message, str):
+            self.held.append(message)
+        else:
+            assert self._client is not None
+            self._client.send(message)
+
+    def deliver(self, count: int) -> None:
+        assert self._client is not None
+        for message in self.held[:count]:
+            self._client.send(message)
+        del self.held[:count]
+
+    def downstream_texts(self, count: int | None = None) -> list[str]:
+        """The echo-downstream texts the first *count* held messages carry (all by default), in order."""
+        texts = []
+        for message in self.held[:count]:
+            # A socket.io event is "42" and a JSON list: ["update", {element id: element}].
+            if not message.startswith("42"):
+                continue
+            name, *args = json.loads(message[2:])
+            if name != "update":
+                continue
+            for element in args[0].values():
+                testid = element.get("props", {}).get("data-testid") if isinstance(element, dict) else None
+                if testid == "echo-downstream":
+                    texts.append(element["text"])
+        return texts
+
+
+def test_an_older_value_arriving_before_the_release_leaves_the_release_value(page: Page, harness):
+    """#167: QSlider shows each value the server sends, even mid-drag, and commits what it shows.
+
+    The server's messages are held from the press on. Those sent while the pointer
+    rested mid-way reach the browser only after it reached the end, still before the
+    release, as a slow connection delivers them. Before the fix they carried an echo
+    of the mid-way value, and the release committed it.
+    """
+    socket = _HeldServer(page)
+    _open(page, harness)
+    slider = _card(page, "slider").locator(".q-slider").first
+    expect(slider).to_be_visible()
+    box = slider.bounding_box()
+    assert box is not None
+    y = box["y"] + box["height"] / 2
+    page.mouse.move(box["x"] + 2, y)
+    socket.holding = True
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] / 2, y, steps=4)
+    midway = float(slider.locator(".q-slider__text").inner_text())
+    assert 0.1 < midway < 0.9, midway
+    # Everything the server sends about the mid-way value is held once the inlet shows it.
+    wait_until(page, lambda: midway in [float(text) for text in socket.downstream_texts()])
+    sent_midway = len(socket.held)
+    last_text = socket.downstream_texts(sent_midway)[-1]
+    page.mouse.move(box["x"] + box["width"] + 20, y, steps=4)
+    socket.deliver(sent_midway)
+    # Messages apply in order: the last delivered inlet text on the page means all of them did.
+    expect(page.locator('[data-testid="echo-downstream"]')).to_have_text(last_text)
+    page.mouse.up()
+    socket.holding = False
+    socket.deliver(len(socket.held))
+    page.locator('[data-testid="read-downstream-button"]').click()
+    expect(page.locator('[data-testid="read-downstream"]')).to_have_text("1.0")
+
+
+def test_a_drag_that_ends_where_it_began_commits_that_value(page: Page, harness):
+    """QSlider sends no ``change`` when a drag ends on its start value; the throttled updates commit it.
+
+    Before the fix the inlet took the slider's server-side value at each step, one
+    throttle window behind the pointer: it missed the value a drag rested on, and
+    the one a drag ended on without a ``change``.
+    """
+    _open(page, harness)
+    slider = _card(page, "slider").locator(".q-slider").first
+    expect(slider).to_be_visible()
+    box = slider.bounding_box()
+    assert box is not None
+    y = box["y"] + box["height"] / 2
+    text = slider.locator(".q-slider__text")
+    downstream = page.locator('[data-testid="echo-downstream"]')
+    press_x = box["x"] + box["width"] / 4
+    page.mouse.move(press_x, y)
+    page.mouse.down()
+    start = text.inner_text()
+    page.mouse.move(box["x"] + box["width"] * 3 / 4, y)
+    # The inlet leaves the start value first, so the one it ends on is a write of the drag's end.
+    expect(downstream).to_have_text(repr(float(text.inner_text())))
+    page.mouse.move(box["x"] + box["width"] / 2, y)
+    # One pixel off the press point: Quasar's pan drops a move back onto it; the value reads x only.
+    page.mouse.move(press_x, y + 1)
+    expect(text).to_have_text(start)
+    page.mouse.up()
+    expect(downstream).to_have_text(repr(float(start)))
+
+
+def test_another_writer_moves_the_slider_after_a_drag(page: Page, harness):
+    """The browser keeps the value it reported (no loopback); a value it did not report still reaches it."""
+    _open(page, harness)
+    _drag_slider_to_its_end(page)
+    expect(page.locator('[data-testid="echo-downstream"]')).to_have_text("1.0")
+    page.locator('[data-testid="set-slider"]').click()
+    label = _card(page, "slider").locator(".q-slider .q-slider__text").first
+    expect(label).to_have_text("0.25")
 
 
 def test_the_stage_shows_label_left_of_the_control(page: Page, harness):

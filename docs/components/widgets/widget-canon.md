@@ -60,6 +60,14 @@ that the knob follows the port, and that turning the knob writes the port.
   widget again wherever it is shown ([nodes](../nodes/node-canon.md)).
 - **Call `super().on_model_changed(value)` when you also `bind()`.** Without it, an
   override stops refreshing the bound elements.
+- **A control that is dragged keeps the value it shows.** NiceGUI's loopback sends
+  every value the browser reports back to it, and a Quasar control shows a value it
+  receives even mid-drag, so a late echo becomes the value the release commits. On an
+  element that throttles its updates, such as `ui.slider`, turn loopback off with a
+  subclass (`LOOPBACK = False`), and write the model from each event's own value at the
+  element's throttle: [`bind()`](../../reference/api/BaseWidget.md#bind) reads the
+  element's value after the event, which lags the drag.
+  [`SliderWidget`](../../reference/api/SliderWidget.md) does both.
 - **Override `_on_cleanup()`, never `cleanup()`.** `cleanup()` drops the subscription
   and the bindings before it calls `_on_cleanup()`; an override of `cleanup()` can
   leak them. A widget built inside another widget (as

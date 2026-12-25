@@ -228,19 +228,40 @@ class ButtonWidget(BaseWidget):
             self._button.props(remove="loading")
 
 
+# ui.slider's own throttle (``Slider.__init__`` in NiceGUI): the widget's model write runs at
+# the same pace, so the model holds the value NiceGUI holds and showing it sends the browser nothing.
+_SLIDER_THROTTLE = 0.05
+
+
+class _Slider(ui.slider):
+    """A ``ui.slider`` that keeps the value the user drags it to.
+
+    With NiceGUI's loopback the server sends back each value the browser reports,
+    and QSlider shows a value it receives even mid-drag: a late one becomes the
+    value the release commits. Without it the browser keeps its own value; the
+    server still sends a value the browser did not report, such as another
+    writer's or a refused edit's.
+    """
+
+    LOOPBACK = False
+
+
 @widget(description="slider widget")
 class SliderWidget(BaseWidget):
     """Horizontal slider widget for numeric ports.
 
-    Config options (via ``SliderWidget.config(properties={...})``):
+    Config options (via `SliderWidget.config(properties={...})`):
 
-    - ``min`` (int | float): Minimum value (default: ``0``).
-    - ``max`` (int | float): Maximum value (default: ``100``).
-    - ``step`` (int | float): Step increment (default: ``1``).
+    - `min` (int | float): Minimum value (default: `0`).
+    - `max` (int | float): Maximum value (default: `100`).
+    - `step` (int | float): Step increment (default: `1`).
 
-    Example::
+    A drag sets the value as it goes, and on release sets the value the slider shows.
+    A port picks the range with `config()`:
 
-        SliderWidget.config(properties={'min': -1.0, 'max': 1.0, 'step': 0.01})
+    ```python
+    SliderWidget.config(properties={'min': -1.0, 'max': 1.0, 'step': 0.01})
+    ```
     """
 
     def build(self) -> Any:
@@ -254,11 +275,14 @@ class SliderWidget(BaseWidget):
 
         default = float(props.get("min", 0))
         slider = self.bind(
-            ui.slider(**kwargs).classes("w-full text-xs").props("label-always"),
+            _Slider(**kwargs).classes("w-full text-xs").props("label-always"),
             converter=PrimitiveUnwrappingConverter(default_value=default),
+            one_way=True,
         )
-        # ui.slider updates its own value through a throttle, so the binding's read
-        # can lag a fast drag; the drag-end event carries the final value.
+        # bind() only shows the model: it reads slider.value after an event, which lags a drag
+        # by the throttle. The model takes each event's own value, and the release's, which
+        # QSlider sends only when it differs from the value the drag began at.
+        slider.on("update:modelValue", lambda e: self.set_value(e.args), throttle=_SLIDER_THROTTLE)
         slider.on("change", lambda e: self.set_value(e.args))
         return slider
 
