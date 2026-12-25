@@ -107,6 +107,46 @@ def pytest_collection_modifyitems(items):
 
 
 # ==============================================================================
+# The ambient library system a test leaves behind
+# ==============================================================================
+
+
+def _named(value: object) -> str:
+    return "None" if value is None else f"{type(value).__name__} at {id(value):#x}"
+
+
+@pytest.fixture(autouse=True)
+def _ambient_library_system_kept(request: pytest.FixtureRequest) -> Generator[None, None, None]:
+    """Fail a test that leaves another library system ambient after it, or none (#678).
+
+    A later test of the worker that reads the ambient library system gets the one this test left,
+    and under ``--dist worksteal`` which test that is changes from run to run. The check compares
+    the two globals ``LibrarySystemService.initialize()`` publishes in ``haywire.core.di.config``,
+    by identity. pytest sets a directory's autouse fixtures up in the order of their names, so
+    this one comes first: it compares from before the test's other function-scoped fixtures set
+    up to after they are torn down. A session or module fixture that makes a library system
+    ambient (``library_system``) has set up before it and tears down after it.
+    """
+    from haywire.core.di import config as di_config
+
+    before = {name: getattr(di_config, name) for name in _DI_CONFIG_GLOBALS}
+    yield
+    changed = [
+        f"{name}: {_named(value)} -> {_named(getattr(di_config, name))}"
+        for name, value in before.items()
+        if getattr(di_config, name) is not value
+    ]
+    if changed:
+        pytest.fail(
+            f"{request.node.nodeid} left the ambient library system changed "
+            f"({'; '.join(changed)}). Restore it where the test changes it: in its fixture, or "
+            "with _snapshot_ambient_di() / _restore_ambient_di() (tests/README.md, *Ambient DI "
+            "in tests*).",
+            pytrace=False,
+        )
+
+
+# ==============================================================================
 # NiceGUI global-state reset
 #
 # user_simulation() (used by test_library_operation_progress_modal) starts a
@@ -307,6 +347,7 @@ _DI_CONTEXT_GLOBALS = (
     "_catalog_registry",
     "_settings_registry",
     "_session_manager",
+    "_signal_dispatcher",
     "_workspace_root",
     "_library_state_container",
     "_error_ledger",

@@ -99,6 +99,14 @@ providers repoint the ambient DI globals on first use, and the fixtures snapshot
 restore them; without that, a later test that reads the ambient context fails depending
 on the order the tests ran in.
 
+A test that builds a library system of its own makes it ambient: `initialize()` publishes it
+and its injector. The fixture that builds it restores the ambient context after the test, with
+`_snapshot_ambient_di()` / `_restore_ambient_di()` (`own_library_system_injector` in
+`tests/core/test_state/conftest.py`). The autouse `_ambient_library_system_kept` fails a test
+that leaves `_global_library_system` or `_global_injector` changed after its function-scoped
+fixtures are torn down, and names the test and what changed (#678). Session and module fixtures
+lie outside what it compares.
+
 A fixture that outlives its test must not hold the ambient context past it. The farmhand
 server (`tests/farmhand/conftest.py`) is built once per session, with a library system of its
 own that makes itself ambient and binds each library settings class to its registry. It puts

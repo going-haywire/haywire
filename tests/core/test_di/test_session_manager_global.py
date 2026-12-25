@@ -6,13 +6,19 @@ from unittest.mock import MagicMock
 
 import pytest
 
+import haywire.core.di.context as ctx_mod
+
+
+@pytest.fixture(autouse=True)
+def no_session_manager(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Start each test with no manager set, and put the worker's back after it (#678).
+
+    A manager left set, a mock among them, is what a later test of the worker gets.
+    """
+    monkeypatch.setattr(ctx_mod, "_session_manager", None)
+
 
 def test_get_raises_before_set():
-    # Reset global so the test is independent of test order
-    import haywire.core.di.context as ctx_mod
-
-    ctx_mod._session_manager = None
-
     from haywire.core.di.context import get_session_manager
 
     with pytest.raises(RuntimeError, match="SessionManager"):

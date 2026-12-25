@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from haywire.core.errors.ledger import ErrorLedger, set_error_ledger
+from haywire.core.errors.ledger import ErrorLedger, get_error_ledger, set_error_ledger
 from haywire.core.execution.vm import HaywireVM
 
 pytestmark = pytest.mark.unit
@@ -14,10 +14,11 @@ pytestmark = pytest.mark.unit
 
 @pytest.fixture
 def ledger():
+    previous = get_error_ledger()
     fresh = ErrorLedger(max_entries=500)
     set_error_ledger(fresh)
     yield fresh
-    set_error_ledger(None)
+    set_error_ledger(previous)
 
 
 def test_a_node_failing_every_run_leaves_one_entry(ledger):
