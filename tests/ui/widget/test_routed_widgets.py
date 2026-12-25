@@ -129,10 +129,9 @@ async def test_a_model_the_host_built_takes_the_write_and_the_port_keeps_its_val
 async def test_a_port_widget_can_ask_its_node(
     user: User, library_system: Any, graph_with_library_system: BaseGraph
 ) -> None:
-    """``ModelRefWidget._preference`` asks the node through ``model._wrapper``, as the model picker does.
+    """A widget the factory draws for a node's port reaches that node as ``self.port.node``.
 
-    ``_wrapper`` has no public name, though the factory sets it for every widget and a library's
-    widget reads it: the one private read this file keeps.
+    ``ModelRefWidget`` asks it for the model preference this way (#611).
     """
     wrapper = _probe(graph_with_library_system)
     route = _route(graph_with_library_system, library_system)
@@ -140,4 +139,4 @@ async def test_a_port_widget_can_ask_its_node(
         user, library_system, NumberWidget, wrapper.node.ports["value_a"], wrapper.node_id, route=route
     )
 
-    assert widget.port._wrapper is wrapper
+    assert widget.port.node is wrapper

@@ -8,7 +8,7 @@ rendered correctly without this file changing.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from nicegui import ui
 
@@ -18,6 +18,9 @@ from haywire.ui.themes.icons import ICONS
 from haywire.ui.widget.base import BaseWidget
 from haywire.ui.widget.decorator import widget
 from haywire.ui.widget.globals import WIDGET_REGISTRY
+
+if TYPE_CHECKING:
+    from haywire.core.node.node_wrapper import NodeWrapper
 
 
 class _ElementModel:
@@ -44,6 +47,11 @@ class _ElementModel:
     @property
     def data(self) -> DataField:
         return self._outer.data
+
+    @property
+    def node(self) -> NodeWrapper | None:
+        """The outer model's node (``WidgetModel.node``)."""
+        return self._outer.node
 
     def get_value(self) -> Any:
         value = self._outer.get_value()

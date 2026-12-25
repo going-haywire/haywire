@@ -271,6 +271,7 @@ class DataPort(DataTypeIdentity):
 
     # Runtime reference (not serialized)
     _wrapper: NodeWrapper | None = field(default=None, repr=False, metadata={"serialize": False})
+    """The node this port is on, set by the node that builds the port; read it as ``node``."""
 
     _node: NodeData | None = field(default=None, repr=False, metadata={"serialize": False})
     """Reference to parent node (for callbacks)"""
@@ -370,6 +371,22 @@ class DataPort(DataTypeIdentity):
     # ========================================================================
     # VALUE MANAGEMENT
     # ========================================================================
+
+    @property
+    def node(self) -> NodeWrapper | None:
+        """The ``NodeWrapper`` of the node this port is on, or ``None`` for a port no node holds.
+
+        A port a node adds holds that node from the start; a port built on its own holds
+        ``None``. A node that has been cleaned up is still returned: check
+        ``NodeWrapper.is_cleaned_up`` before asking it for its instance (``NodeWrapper.node``).
+
+        Example::
+
+            wrapper = port.node
+            if wrapper is not None and not wrapper.is_cleaned_up:
+                wrapper.redraw()
+        """
+        return self._wrapper
 
     @property
     def data(self) -> DataField:
