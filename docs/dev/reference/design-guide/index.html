@@ -8424,8 +8424,12 @@ structural, not a user-swappable colour.</p>
 <p>Every app-global layer that portals to <code>&lt;body&gt;</code> and so genuinely competes.
 Derived from <strong>one</strong> external constant: Quasar hardcodes <code>QMenu</code> and <code>QDialog</code>
 both at <strong>6000</strong> and arbitrates between them by DOM order. Quasar exposes no
-custom property for this, so the app restates it and every rung is arithmetic
-on it.</p>
+custom property for this, so the app restates it as <code>--hw-z-quasar-interaction</code>
+and every other rung is a <code>calc()</code> on it: a Quasar upgrade that moves the tier
+is one edit, in <code>shell.py</code>. Each rung is read by what it stacks: the <code>Popup</code>'s
+two by <code>popup.vue</code>, the flyout's by <code>.hw-menu-over-menu</code> and <code>flyout.FLYOUT_Z</code>.
+Their literal fallbacks (<code>var(--hw-z-popup, 5001)</code>) apply only on a page
+without the shell's stylesheet.</p>
 <table>
 <thead>
 <tr>
@@ -8437,12 +8441,12 @@ on it.</p>
 <tbody>
 <tr>
 <td><code>--hw-z-popup-backdrop</code></td>
-<td>5000</td>
+<td>5000 (interaction − 1000)</td>
 <td>A <code>Popup</code>'s overlay / backdrop</td>
 </tr>
 <tr>
 <td><code>--hw-z-popup</code></td>
-<td>5001</td>
+<td>5001 (interaction − 999)</td>
 <td>The <code>Popup</code> card</td>
 </tr>
 <tr>
@@ -8452,11 +8456,13 @@ on it.</p>
 </tr>
 <tr>
 <td><code>--hw-z-menu-over-menu</code></td>
-<td>6001</td>
+<td>6001 (interaction + 1)</td>
 <td>A flyout: a <code>QMenu</code> opened from inside a <code>QMenu</code></td>
 </tr>
 </tbody>
 </table>
+<p>The card stacks inside its overlay, so against the rest of the page a <code>Popup</code>
+sits at the backdrop's rung.</p>
 <p><strong><code>Popup</code> sits below the interaction tier on purpose.</strong> That is what makes a
 plain <code>ui.context_menu()</code>, <code>ui.select</code> or colour picker inside a <code>Popup</code> work
 with <strong>no lift and no special wrapper</strong> — the QMenu teleports to <code>&lt;body&gt;</code> and
@@ -8555,18 +8561,25 @@ is likewise hardcoded and must be replaced with <code>--hw-bg-active</code>.</p>
 <td><code>opacity: 0.3; pointer-events: none</code></td>
 </tr>
 <tr>
-<td>Menu row (<code>hui.submenu_row</code> / <code>hui.flyout</code>, disabled or retroactively greyed)</td>
+<td>Menu row (<code>hui.menu_row</code> / <code>hui.submenu_row</code>, <code>enabled=False</code>)</td>
+<td><code>opacity: 0.4; cursor: default</code></td>
+</tr>
+<tr>
+<td>Menu anchor greyed retroactively (<code>hui.submenu_row</code> / <code>hui.flyout</code> whose body drew nothing)</td>
 <td><code>opacity: 0.4; pointer-events: none</code></td>
 </tr>
 </tbody>
 </table>
-<p><strong>Rule:</strong> Always set both <code>opacity</code> and <code>pointer-events: none</code> together.
-Never use a grey fill or border change to indicate disabled state — opacity
-is the single, consistent signal. A menu row follows the same rule whether it
-was constructed <code>enabled=False</code> or greyed <em>retroactively</em> after its flyout
-body drew nothing (see <code>.insights/feedback_nicegui_nested_menu_flyouts.md</code>,
-"Sibling-group ownership and retroactive greying") — both read identically to
-the user, and neither ever gets a grey fill.</p>
+<p><strong>Rule:</strong> Always set both <code>opacity</code> and <code>pointer-events: none</code> together, except
+on a disabled menu row. That row keeps its pointer events so its <code>tooltip=</code>
+still opens and says why it is greyed; nothing else needs them off, since its
+<code>on_click</code> is never wired (§8.8b). A submenu anchor greyed <em>retroactively</em>,
+after its flyout body drew nothing, turns pointer events off: that is what
+keeps the empty flyout from opening on hover (see
+<code>.insights/feedback_nicegui_nested_menu_flyouts.md</code>, "Sibling-group ownership
+and retroactive greying"). Both read identically to the user.</p>
+<p>Never use a grey fill or border change to indicate disabled state — opacity
+is the single, consistent signal.</p>
 <p><strong>Rule:</strong> Quasar's <code>:disable</code> prop handles both correctly for <code>QBtn</code> and
 <code>QInput</code>. Prefer it over manual class application where available.</p>
 <h3 id="212-drag-and-drop-tokens">2.12 Drag-and-Drop Tokens<a class="headerlink" href="#212-drag-and-drop-tokens" title="Permanent link">&para;</a></h3>
@@ -9531,8 +9544,8 @@ which is how one menu ends up with three different colours.</p>
 </span><span id="__span-22-7"><a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a><span class="n">hui</span><span class="o">.</span><span class="n">menu_row</span><span class="p">(</span><span class="s2">&quot;Copy&quot;</span><span class="p">,</span> <span class="n">icon</span><span class="o">=</span><span class="n">hui</span><span class="o">.</span><span class="n">icon</span><span class="o">.</span><span class="n">copy</span><span class="p">,</span> <span class="n">on_click</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_copy</span><span class="p">,</span> <span class="n">command</span><span class="o">=</span><span class="n">Copy</span><span class="p">)</span>  <span class="c1"># ⌘C / Ctrl+C suffix</span>
 </span></code></pre></div>
 <p><code>command=</code> names the <code>EditorCommand</code> the row performs, only to draw its first
-default shortcut as the suffix (<code>hui.key_hint</code>, §8.23); <code>on_click</code> still does the
-work. <code>hui.icon_action(..., tooltip="Copy", command=Copy)</code> appends the shortcut to
+default shortcut as the suffix (<code>hui.key_hint</code>, §8.23 <em>Keyboard shortcut
+suffix</em>); <code>on_click</code> still does the work. <code>hui.icon_action(..., tooltip="Copy", command=Copy)</code> appends the shortcut to
 the tooltip instead (<code>Copy (Ctrl+C)</code>, in the non-macOS spelling on every
 platform, since a tooltip is plain text); without a <code>tooltip</code> there is nothing to
 append to.</p>
@@ -9828,7 +9841,7 @@ For settings category groups, use <code>hui.category_group()</code> instead (§8
 <p>A standard dropdown select, pre-configured for panel use.</p>
 <p><strong>Visual rules:</strong></p>
 <ul>
-<li>Props: <code>dense outlined</code></li>
+<li>Props: <code>dense</code> (the standard variant, neither <code>outlined</code> nor <code>filled</code>)</li>
 <li>Classes: <code>text-sm</code></li>
 <li><code>min-width: 160px</code> by default (override via <code>min_width=</code>)</li>
 <li><code>options</code> accepts a list (value == label) or a dict (value → label)</li>
@@ -9912,7 +9925,9 @@ the <code>.hw-menu-row</code> block and its <code>--hw-menu-row-*</code> tokens 
 <li>Padding: <code>0.25rem 0.5rem</code>, <code>rounded</code> (4px), never wrapping</li>
 <li>Text / icon / hover: <code>--hw-menu-row-*</code>, falling back to <code>--hw-text-body</code>,
   <code>--hw-text-dim</code>, <code>--hw-bg-hover</code></li>
-<li>Disabled: <code>opacity: 0.4; pointer-events: none</code></li>
+<li>Disabled: <code>opacity: 0.4; cursor: default</code>, keeping pointer events so a
+  tooltip opens; an anchor greyed because its flyout drew nothing:
+  <code>opacity: 0.4; pointer-events: none</code> (§2.11, §8.8b)</li>
 <li>Keyboard shortcut suffix: <code>text-xs hw-text-dim ml-auto font-mono</code>, drawn by
   <code>hui.menu_row(..., command=Copy)</code> or, outside a menu row, <code>hui.key_hint(Copy)</code> /
   <code>hui.combo_hint("Mod+Shift+Z")</code> — never hand-rolled. The helpers draw the
