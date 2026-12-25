@@ -86,16 +86,24 @@ whichever xdist worker ran `test_bare_studio.py` before the image tests (2026-11
 now carry the back-references with the other DI globals: a fixture that builds a library
 system at any scope snapshots with them.
 
-A session-scoped one restores only when the session ends. `farmhand_server` leaves every
-library settings class on its registry for the rest of the worker's run, and it has to:
-the server's own tools read bare `HaystackSettings()` while they handle a request. A
-cached object that binds a settings instance when it's built keeps that registry: the
-session `SkinFactory` caches each skin, and `NodeSkin.__init__` builds `NodeSkinSettings()`.
-A skin first built after a farmhand test reads farmhand's registry from then on, and a
-write to the session registry never reaches its cards (symptom: `test_port_row_depth_indent`,
-`-3 == -15`, only when worksteal puts a farmhand test before the skin tests on one worker).
-`own_ambient_di` points the back-references at the session registry along with the
-ambient DI globals, so a test that draws cards through the session factory takes it.
+A session-scoped one restores only when the session ends. `farmhand_server` used to leave every
+library settings class on its registry for the rest of the worker's run, because the server's
+own tools read bare `HaystackSettings()` while they handle a request. A cached object that
+binds a settings instance when it's built keeps that registry: the session `SkinFactory`
+caches each skin, and `NodeSkin.__init__` builds `NodeSkinSettings()` (symptom:
+`test_port_row_depth_indent`, `-3 == -15`, #651). A bare read did too (symptom:
+`test_a_stored_node_skin_setting_still_applies`, `20 == 31`, #672), each only when worksteal
+put a farmhand test before it on one worker, after the session library system was built.
+
+The server only needs its bindings while a request is handled, and requests come only from
+tests that take it. So `_make_server` now snapshots the server's bindings once it has started,
+puts the previous ones back at once, and the function-scoped `farmhand_server` /
+`farmhand_bare_server` fixtures set them for their test only (`_bound_to`, 2026-12-25). A
+fixture of a wider scope that builds a library system does the same: keep its bindings and
+put them in place per test, never leave them ambient past the test that built it.
+`own_ambient_di` still points the back-references at the session registry along with the
+ambient DI globals, for a test that draws cards through the session factory after some other
+test left a second system ambient.
 
 Related: [project_di_context.md](project_di_context.md) (ambient DI uses module-level
 globals, not ContextVar — same "global state persists across tests" family).

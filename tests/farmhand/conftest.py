@@ -4,6 +4,12 @@ Mirrors the library_system idiom (full barn libraries, ambient-DI snapshot/
 restore, never create_test_injector directly). One server per session; each
 test gets a fresh ClientSession in its own asyncio.run (Playwright parked-loop
 trap does not apply — these are not browser tests).
+
+The server's library system makes itself ambient and binds every library settings class to
+its registry, and its tools read both while they handle a request. Those bindings are in place
+only while a test that takes ``farmhand_server`` or ``farmhand_bare_server`` runs, and are put
+back after it: left in place, a later test on the worker reads a bare ``NodeSkinSettings()``
+from the server's registry and never sees a write to the session's (#672).
 """
 
 from __future__ import annotations
@@ -12,7 +18,8 @@ import asyncio
 import json
 import socket
 import threading
-from contextlib import asynccontextmanager
+from collections.abc import Iterator
+from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -83,40 +90,71 @@ def _make_server(tmp_root: Path, library_paths: list[str]):
         port=port,
         host=host,
         workspace=tmp_root,
+        # The server's ambient DI and settings bindings, put in place by ``_bound_to``.
+        bindings=_snapshot_ambient_di(),
     )
+    # The server outlives the test that started it: its bindings go until a test takes it.
+    _restore_ambient_di(snap)
 
     def teardown():
-        server.should_exit = True
-        thread.join(timeout=10)
-        set_library_system(None)
-        set_global_injector(None)
-        _restore_ambient_di(snap)
+        with _bound_to(handle):
+            server.should_exit = True
+            thread.join(timeout=10)
 
     return handle, teardown
 
 
+@contextmanager
+def _bound_to(handle: SimpleNamespace) -> Iterator[SimpleNamespace]:
+    """Point the ambient DI context and the library settings classes at *handle*'s server.
+
+    What was there before is put back on exit.
+    """
+    outer = _snapshot_ambient_di()
+    _restore_ambient_di(handle.bindings)
+    try:
+        yield handle
+    finally:
+        _restore_ambient_di(outer)
+
+
 @pytest.fixture(scope="session")
-def farmhand_server(project_root: Path, tmp_path_factory):
+def _farmhand_session_server(project_root: Path, tmp_path_factory):
     workspace = tmp_path_factory.mktemp("farmhand_ws")
     handle, teardown = _make_server(workspace, [str(project_root / "barn")])
     yield handle
     teardown()
 
 
-@pytest.fixture(scope="module")
-def farmhand_bare_server(project_root: Path, tmp_path_factory):
-    """Bare studio = builtin + haybale-studio only (the baseline's home; deviation note 2).
+@pytest.fixture
+def farmhand_server(_farmhand_session_server):
+    """The session's server, its ambient DI and settings bindings in place for this test only."""
+    with _bound_to(_farmhand_session_server) as handle:
+        yield handle
 
-    haybale-studio is symlinked into an otherwise-empty library root so the
-    scan loads it without the rest of the barn (its @library linked_libraries=[] —
-    verified). No plugin libraries -> exactly the twelve haybale-studio_* tools.
-    """
+
+@pytest.fixture(scope="module")
+def _farmhand_bare_module_server(project_root: Path, tmp_path_factory):
     workspace = tmp_path_factory.mktemp("farmhand_bare_ws")
     libs = tmp_path_factory.mktemp("farmhand_bare_libs")
     (libs / "haybale-studio").symlink_to(project_root / "barn" / "haybale-studio")
     handle, teardown = _make_server(workspace, [str(libs)])
     yield handle
     teardown()
+
+
+@pytest.fixture
+def farmhand_bare_server(_farmhand_bare_module_server):
+    """Bare studio = builtin + haybale-studio only (the baseline's home; deviation note 2).
+
+    haybale-studio is symlinked into an otherwise-empty library root so the
+    scan loads it without the rest of the barn (its @library linked_libraries=[] —
+    verified). No plugin libraries -> exactly the twelve haybale-studio_* tools.
+    Built once per module; its bindings are in place for this test only, as
+    ``farmhand_server``'s are.
+    """
+    with _bound_to(_farmhand_bare_module_server) as handle:
+        yield handle
 
 
 def call_tool_json(result) -> dict:
