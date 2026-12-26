@@ -36,6 +36,9 @@ retraction) are in the [design guide](../../../reference/design-guide.md#9-layou
   with [`@reveal_on`](../../../reference/api/reveal_on.md), finds or adds the tab there, makes
   it active and opens a collapsed, folded or closed slot. A reveal is dropped with a warning
   when that slot is not on the page, or when an `on_payload` editor gets no binding id.
+  The classes a `RevealSignal` is offered to are rebuilt with the keymap: an editor class a
+  library installs while the page is open is offered it, one taken out is not, and a
+  reloaded class is offered it in place of the old one, without a reload.
 - [`Close`](../../../reference/api/Close.md) closes every tab with its binding id in this
   session; [`BroadcastClose`](../../../reference/api/BroadcastClose.md) does so in every
   session, for a thing that is gone for everyone.
@@ -54,7 +57,8 @@ retraction) are in the [design guide](../../../reference/design-guide.md#9-layou
   Only that tab's editor gets it, and only when the principal's tier meets the command's
   requirement; a denied shortcut says which access it needs
   ([ADR 0050](../../../adr/0050-keyboard-commands-are-editor-addressed-command-signals.md)).
-  The keymap is rebuilt whenever an editor class is added, removed or reloaded.
+  The keymap is rebuilt whenever an editor class is added, removed or reloaded, and the
+  `@reveal_on` routing with it.
 - The shell's subscriptions end with its page.
 
 ## Links

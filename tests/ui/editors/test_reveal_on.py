@@ -10,6 +10,9 @@ and ``MdViewer`` (``.md``), whose hooks point the session's ``active_component``
 the tab draws, and ``Broken``, whose hook raises. ``ShowNote`` is claimed by ``Notes``, one tab on
 demand. ``ShowDraft`` is claimed by ``Drafts``, one tab per document.
 
+A library installed, taken out or reloaded while the page is open is a library of the test's own
+too (the ``editor_library`` fixture), reloaded as the file watcher reports it (``reload_editors``).
+
 The expected values come from:
 
 - the docstring of ``@reveal_on``: the shell reads it "off the class ... so it fires whether or not
@@ -21,11 +24,14 @@ The expected values come from:
   logged and skipped rather than taking the other candidates down with it";
 - ``docs/architecture/studio/app-shell/app-shell-arch.md``: a reveal "finds or adds the tab there,
   makes it active", and "is dropped with a warning ... when an ``on_payload`` editor gets no
-  binding id"; ``on_context`` is "one, on demand".
+  binding id"; ``on_context`` is "one, on demand"; and, as #705 asks, an editor class "a library
+  installs while the page is open is offered it, one taken out is not, and a reloaded class is
+  offered it in place of the old one, without a reload".
 """
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterator
 from typing import Any
 
@@ -34,16 +40,19 @@ import pytest
 from haywire.core.session.handlers import reveal_on
 from haywire.core.signals import Reveal, SelectionMoved
 from haywire.ui.editor.identity import SlotName
+from tests.ui.editors.on_editor import reload_editors
 from tests.ui.slots.on_slot import (
     EDITOR_PRELUDE,
     EditorLibrary,
     binding,
+    drop_editor_library,
     editor_library_in,
     marks_in,
     panel_of,
     shown_in,
     tabs_in,
 )
+from tests.ui.user_wait import eventually
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
@@ -272,3 +281,106 @@ def test_only_a_reveal_signal_can_be_claimed():
         @classmethod
         def claim(cls: Any, context: Any, event: Any) -> bool:  # pragma: no cover - never decorated
             return True
+
+
+# =============================================================================
+# A library installed, taken out or reloaded while the page is open
+# =============================================================================
+
+_SHOWS = """
+from dataclasses import dataclass
+
+from haywire.api.workbench import RevealSignal
+
+
+@dataclass(frozen=True, kw_only=True)
+class ShowLive(RevealSignal):
+    pass
+
+
+HEARD: list[str] = []  # the version of each hook that answered a ShowLive
+"""
+
+_LIVE = (
+    EDITOR_PRELUDE
+    + """
+from haywire.api.workbench import reveal_on
+
+from .shows import HEARD, ShowLive
+
+
+@editor(default_slot=SlotName.EDIT, opens=OpenBehavior.ON_PAYLOAD, label="Live")
+class Live(BaseEditor):
+    @reveal_on(ShowLive)
+    @classmethod
+    def claim(cls, context, event):
+        HEARD.append("{version}")
+        return True
+
+    def draw(self, context, container):
+        with container:
+            mark("live")
+"""
+)
+
+
+def _live(version: str) -> str:
+    """The module ``live``: its ``Live`` claims ``ShowLive`` and records ``version`` when it answers."""
+    return _LIVE.replace("{version}", version)
+
+
+async def _rerouted() -> None:
+    """Let the shell follow a registry batch, which it does on the page's loop after the batch.
+
+    A fixed wait: the routing itself shows nothing on the page until a reveal is published.
+    """
+    await asyncio.sleep(0.05)
+
+
+async def test_an_editor_a_library_installs_while_the_page_is_open_answers_its_reveal(
+    studio_user, studio, open_shell, editor_library
+):
+    await open_shell()
+
+    library = editor_library({"shows": _SHOWS, "live": _live("v1")})
+    live = library.editor("live", "Live")
+    await _rerouted()
+    _publish(studio_user, studio, library.module("shows").ShowLive(binding_id="a"))
+
+    assert shown_in(studio_user, EDIT) == binding(live, "a")
+
+
+async def test_the_reveal_of_an_editor_a_library_took_out_opens_no_tab(
+    studio_user, studio, open_shell, editor_library
+):
+    """The signal outlives the editor: another library or core may still publish it."""
+    await open_shell()
+    library = editor_library({"shows": _SHOWS, "live": _live("v1")})
+    live = library.editor("live", "Live")
+    show_live = library.module("shows").ShowLive
+    await _rerouted()
+    _publish(studio_user, studio, show_live(binding_id="a"))
+    assert binding(live, "a") in tabs_in(studio_user, EDIT), "the editor answered while installed"
+
+    drop_editor_library(library)
+    assert await eventually(lambda: binding(live, "a") not in tabs_in(studio_user, EDIT))
+    await _rerouted()
+    _publish(studio_user, studio, show_live(binding_id="b"))
+
+    assert [tab for tab in tabs_in(studio_user, EDIT) if tab.startswith(f"{library.identity.name}:")] == []
+
+
+async def test_after_a_reload_only_the_new_class_answers_the_reveal(
+    studio_user, studio, open_shell, editor_library
+):
+    library = editor_library({"shows": _SHOWS, "live": _live("v1")})
+    await open_shell()
+    heard = library.module("shows").HEARD
+
+    with studio_user:
+        reload_editors(library, "live", _live("v2"))
+    await _rerouted()
+    _publish(studio_user, studio, library.module("shows").ShowLive(binding_id="a"))
+
+    assert heard == ["v2"]
+    assert binding(library.editor("live", "Live"), "a") in tabs_in(studio_user, EDIT)

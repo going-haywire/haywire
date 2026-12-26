@@ -280,7 +280,7 @@ def discover_reveal_handlers(cls: type) -> dict[type[Signal], str]:
     """Map ``signal_type -> method name`` for every ``@reveal_on`` on ``cls``.
 
     Class-level and instance-free, like :func:`discover_handlers`: the shell
-    calls this on registered editor *classes* at setup, which is what lets a
+    calls this on registered editor *classes*, which is what lets a
     zero-instance editor still answer a reveal.
 
     First declaration wins per signal type, walking subclass-first, so an

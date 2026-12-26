@@ -770,6 +770,8 @@ class AppShell:
 
         # Bus subscriptions for workspace-mutation commands.
         self._lifecycle_unsubs: list[Callable[[], None]] = []
+        # Bus subscriptions of the @reveal_on routing, rebuilt on each editor lifecycle batch.
+        self._reveal_unsubs: list[Callable[[], None]] = []
 
     def _build_initial_theme_css(self) -> str:
         """Build the :root CSS block from the active WorkbenchTheme.
@@ -1370,6 +1372,7 @@ window.addEventListener("wheel", function (e) {
         for unsub in self._lifecycle_unsubs:
             unsub()
         self._lifecycle_unsubs.clear()
+        self._release_reveal_on_editors()
         for slot in self._managed_slots.values():
             slot.cleanup()
         self._managed_slots.clear()
@@ -1381,10 +1384,10 @@ window.addEventListener("wheel", function (e) {
     def _mount_keymap_listener(self) -> None:
         """Mount the page's key listener and keep its keymap current.
 
-        The keymap is rebuilt whenever the editor registry reports a lifecycle
-        batch; the subscription ends with ``cleanup``. A registry batch
-        arriving off the event loop is rebuilt on the loop the page was built
-        on. A tier change does not rebuild it: the page reloads instead
+        The keymap and the ``@reveal_on`` routing are rebuilt whenever the
+        editor registry reports a lifecycle batch; the subscription ends with
+        ``cleanup``. A registry batch arriving off the event loop is rebuilt
+        on the loop the page was built on. A tier change does not rebuild it: the page reloads instead
         (``_on_roster_changed``), which builds a fresh keymap.
         """
         try:
@@ -1446,10 +1449,15 @@ window.addEventListener("wheel", function (e) {
     def _on_editor_lifecycle(self, _events: list[LifeCycleEvent]) -> None:
         loop = self._keymap_loop
         if loop is None or not loop.is_running():
-            self._rebuild_keymap()
+            self._on_editors_changed()
             return
         # Hot-reload batches arrive on watcher/timer threads; the session bus runs on the loop.
-        loop.call_soon_threadsafe(self._rebuild_keymap)
+        loop.call_soon_threadsafe(self._on_editors_changed)
+
+    def _on_editors_changed(self) -> None:
+        """Rebuild what this page derives from the registered editor classes: keymap and reveal routing."""
+        self._rebuild_keymap()
+        self._subscribe_reveal_on_editors()
 
     def _rebuild_keymap(self) -> None:
         """Build this session's keymap, store it on the context and push it to the key listener."""
@@ -1517,10 +1525,13 @@ window.addEventListener("wheel", function (e) {
         instance-level subscription could never open the first one.
 
         Several editor classes may declare the same signal; all of them are
-        offered it, and each decides via its own hook. Subscriptions join
-        ``_lifecycle_unsubs`` so they are torn down with the rest.
+        offered it, and each decides via its own hook. A call replaces the
+        subscriptions of the one before, so the routing follows the classes
+        registered now; ``cleanup`` releases them.
         """
         from haywire.core.session.handlers import discover_reveal_handlers
+
+        self._release_reveal_on_editors()
 
         by_signal: dict[type, list[type[BaseEditor]]] = {}
         for key in self._editor_registry.list_names():
@@ -1532,7 +1543,13 @@ window.addEventListener("wheel", function (e) {
 
         for signal_type, editor_classes in by_signal.items():
             handler = partial(self._dispatch_reveal_signal, editor_classes)
-            self._lifecycle_unsubs.append(self.session.subscribe(signal_type, handler))
+            self._reveal_unsubs.append(self.session.subscribe(signal_type, handler))
+
+    def _release_reveal_on_editors(self) -> None:
+        """Drop the bus subscriptions of the ``@reveal_on`` routing."""
+        for unsub in self._reveal_unsubs:
+            unsub()
+        self._reveal_unsubs.clear()
 
     def _dispatch_reveal_signal(self, editor_classes: list[type[BaseEditor]], command: RevealSignal) -> None:
         """Offer one ``RevealSignal`` to each class that declared ``@reveal_on``.
