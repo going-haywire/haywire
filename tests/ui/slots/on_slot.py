@@ -170,7 +170,8 @@ def drop_editor_library(library: EditorLibrary) -> None:
     library.dropped = True
     library.registry.remove_folder(str(library.folder), library.identity)
     prefix = library.identity.module_name
-    for name in [m for m in sys.modules if m == prefix or m.startswith(prefix + ".")]:
+    # A copy first: a thread of the page (a reload's worker) may import while this runs.
+    for name in [m for m in list(sys.modules) if m == prefix or m.startswith(prefix + ".")]:
         del sys.modules[name]
     if str(library.root) in sys.path:
         sys.path.remove(str(library.root))
