@@ -73,14 +73,6 @@ class EditorWrapperState:
     NOT cleared on hot-reload: a class swap gives the new instance fresh
     content, but it does not give the graph a file."""
 
-    def is_valid(self) -> bool:
-        """True iff the editor is imported and instantiation has not failed.
-
-        Runtime errors do not invalidate the wrapper — the instance may still
-        be usable on the next call (best-effort recovery).
-        """
-        return self.is_imported and self.error_instantiate is None
-
     def get_errors(self) -> list[HaywireException] | None:
         """Return all populated error slots as a list, or None if no errors."""
         errors = []
@@ -91,15 +83,6 @@ class EditorWrapperState:
         if self.error_runtime is not None:
             errors.append(self.error_runtime)
         return errors if errors else None
-
-    def _clear_errors(self) -> None:
-        """Clear runtime and instantiate errors.
-
-        error_import is preserved
-        and only cleared explicitly on successful hot-reload.
-        """
-        self.error_instantiate = None
-        self.error_runtime = None
 
 
 class EditorWrapper:
@@ -285,15 +268,22 @@ class EditorWrapper:
                 logger.warning("refresh_tab_bar: tab-bar refresh failed", exc_info=True)
 
     # ------------------------------------------------------------------
-    # Lifecycle event handling (placeholder — implemented in Task 5)
+    # Lifecycle event handling
     # ------------------------------------------------------------------
 
     def _on_lifecycle_event(self, event: LifeCycleEvent) -> None:
         """Handle a registry lifecycle event for our editor_key.
 
         Mirrors NodeWrapper._on_node_lifecycle_event:
-        - Warning events (CLASS_REMOVED, CLASS_NOT_FOUND, reload failures):
-          keep instance + class reference alive; populate error_import.
+        - A failed reload (CLASS_NOT_FOUND, reload failures): keep instance +
+          class reference alive; populate error_import, so the tab stays and
+          shows the failure.
+        - CLASS_REMOVED: a wrapper in a slot never gets here. The registry
+          calls the slots before the per-key callbacks
+          (``EditorRegistry._fan_out``), and the slot closes every tab of the
+          key, which cleans up the wrapper and takes this callback off. Only
+          a wrapper with no slot gets the event, and records it in
+          error_import.
         - Successful events (CLASS_RELOADED, CLASS_ADDED with affected_class):
           swap class, clear instance so next draw lazy-instantiates with
           the new class, clear error_import.
