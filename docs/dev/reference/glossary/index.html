@@ -8352,12 +8352,12 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>FrameworkSettings</strong></td>
-<td>Base class for framework/app-defined settings schemas; subclassed with <code>namespace=</code>; auto-registers via <code>_pending_global</code> at registry init; <code>cls._registry</code> is set by the registry so instances need no explicit injection</td>
+<td>Base class for framework/app-defined settings schemas; subclassed with <code>namespace=</code>; auto-registers via <code>_pending_global</code> at registry init; an instance built with no arguments reads the ambient settings registry when that registry registered its class</td>
 <td>—</td>
 </tr>
 <tr>
 <td><strong>LibrarySettings</strong></td>
-<td>Base class for library plugin-defined settings schemas; subclassed with <code>namespace=</code>; registered via <code>BaseRegistry</code> hot-reload machinery; same <code>cls._registry</code> auto-wiring as <code>FrameworkSettings</code></td>
+<td>Base class for library plugin-defined settings schemas; subclassed with <code>namespace=</code>; registered via <code>BaseRegistry</code> hot-reload machinery; an instance built with no arguments reads the ambient settings registry, as a <code>FrameworkSettings</code> one does</td>
 <td>—</td>
 </tr>
 <tr>
