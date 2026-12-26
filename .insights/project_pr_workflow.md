@@ -96,12 +96,13 @@ those leave out.
   merge guard nothing to read: one merge per command, with the number written out. A
   `git branch -d` next to a push, or a heredoc whose text names a blocked command, is
   refused: put such text in a file and run the file.
-- **`agent files` comes back on every push and on *ready*.** `pr-intake.yml` runs on
-  `synchronize` and `ready_for_review` and labels by the PR's whole file list, so a push
-  (even one that changes no agent file) or marking the PR ready puts the label back after
-  the maintainer removed it, and the guard refuses the merge again. Mark the PR ready and
-  push everything before asking the maintainer to remove it; the agent never removes it.
-  Removing it by hand reruns intake, which then only rechecks the required status `intake`.
+- **`agent files` comes back on every push.** `pr-intake.yml` labels by the PR's whole file
+  list on `opened`, `reopened` and `synchronize`, so a push (even one that changes no agent
+  file) puts the label back after the maintainer removed it, and the guard refuses the
+  merge again. Push everything before asking the maintainer to remove it; the agent never
+  removes it. A label added or removed by hand and marking the PR ready rerun intake too,
+  but once a run has set `intake` on the head commit they only recheck that required
+  status (#612); on a commit no run has labelled yet they label like a push.
 - **A label set or removed by a workflow's own token starts no run.** So `pr-intake.yml`
   sets the `intake` status in the same job as its labels, and the `issues` job that lifts
   `needs introduction` sets it for each pull request it releases.
