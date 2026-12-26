@@ -913,11 +913,13 @@ class AppShell:
         # CSS vars are injected from the active WorkbenchTheme (no body.body--dark block).
         ui.add_css(self._build_initial_theme_css() + STATIC_CSS + _pygments_doc_css())
 
-        # React to workbench.theme setting changes (e.g. from the settings panel).
-        # Exact-key subscription — the shell only cares about this one key.
+        # A theme pick (the settings panel, the theme picker) writes one of these two keys.
         settings_registry = self.session.context.app.library_service.get_settings_registry()
-        settings_registry.subscribe("workbench.theme", self._on_setting_changed)
-        settings_registry.subscribe("ui.node.default.skin.studio_node_theme", self._on_setting_changed)
+        for key in ("workbench.theme", "ui.node.default.skin.studio_node_theme"):
+            settings_registry.subscribe(key, self._on_setting_changed)
+            self._lifecycle_unsubs.append(
+                partial(settings_registry.unsubscribe, key, self._on_setting_changed)
+            )
 
         # Subscription to Workspace-mutation handlers.
         self._lifecycle_unsubs.append(self.session.subscribe(Reveal, self._reveal_editor))
@@ -1380,11 +1382,11 @@ window.addEventListener("wheel", function (e) {
         return slot
 
     def cleanup(self) -> None:
-        """Detach all managed slots and drop bus subscriptions.
+        """Detach all managed slots and drop the shell's subscriptions.
 
         Called by the session when the browser disconnects so that slot
-        lifecycle subscribers and the shell's own workspace-mutation
-        subscriptions don't leak across sessions.
+        lifecycle subscribers, the shell's own workspace-mutation
+        subscriptions and its theme-setting subscriptions don't leak across sessions.
         """
         for unsub in self._lifecycle_unsubs:
             unsub()

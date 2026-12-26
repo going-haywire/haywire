@@ -349,9 +349,10 @@ class SettingsRegistry(BaseRegistry[Settings]):
         bucket.append(ref)
 
     def unsubscribe(self, key: str | None, callback: Callable[[str, SettingValue], None]) -> None:
-        """Remove a subscription registered with ``subscribe``."""
+        """Remove a subscription registered with ``subscribe``; one never made changes nothing."""
         bucket = self._subscribers.get(key, [])
-        self._subscribers[key] = [r for r in bucket if r() is not callback]
+        # !=, not `is not`: a WeakMethod returns a new bound method on each call.
+        self._subscribers[key] = [r for r in bucket if r() != callback]
 
     # =========================================================================
     # File loading

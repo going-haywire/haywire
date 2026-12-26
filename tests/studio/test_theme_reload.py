@@ -23,6 +23,7 @@ The expected values come from:
 from __future__ import annotations
 
 import asyncio
+import logging
 import shutil
 import sys
 import textwrap
@@ -276,3 +277,32 @@ async def test_a_node_pick_leaves_no_token_of_the_node_theme_before(studio_user,
     border = _last_word(scripts, "--hw-node-border")
     assert border, "the page was told about node_border"
     assert "#121212" not in border, "Bright's node_border"
+
+
+async def test_a_cleaned_up_shell_writes_no_pick_to_its_page(studio_user, studio, themes, open_shell):
+    """A closed window's shell must stop hearing theme picks (#728)."""
+    shell = await open_shell()
+    shell.cleanup()
+    scripts = _record_scripts(studio_user)
+
+    _pick(studio_user, studio, WORKBENCH, themes.key("Other"))
+    _pick(studio_user, studio, NODE, themes.key("Bright"))
+
+    assert studio.library_service.get_settings_registry().resolve(WORKBENCH)[0] == themes.key("Other")
+    # A shell hears a pick inside ``set_global``: a write it made is recorded by now.
+    assert [s for s in scripts if "--hw-" in s] == []
+
+
+async def test_a_cleaned_up_shell_logs_no_error_for_a_pick_made_off_its_page(
+    studio, themes, open_shell, caplog
+):
+    """A pick with no page to write to, an agent's for one, finds no closed window's shell (#728)."""
+    shell = await open_shell()
+    shell.cleanup()
+
+    with caplog.at_level(logging.ERROR, logger="haywire.ui.app.shell"):
+        studio.library_service.get_settings_registry().set_global(WORKBENCH, themes.key("Other"))
+        studio.library_service.get_settings_registry().set_global(NODE, themes.key("Bright"))
+
+    assert studio.library_service.get_settings_registry().resolve(NODE)[0] == themes.key("Bright")
+    assert [r for r in caplog.records if r.name == "haywire.ui.app.shell"] == []
