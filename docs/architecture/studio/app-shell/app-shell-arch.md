@@ -23,7 +23,7 @@ retraction) are in the [design guide](../../../reference/design-guide.md#9-layou
 |---|---|
 | Top bar | The app name, *Save workspace layout* (edit access), *Check for updates*, the ASIDE toggle, a chip for each signed-in person and each active agent, and the account menu. |
 | Status bar | The session's id, a notice when the environment was not synced to the project's pinned version, and the principal and tier when authentication is on. |
-| Slots | The five positions of [`SlotName`](../../../reference/api/SlotName.md). ACTION (left) and CONTEXT (right) are icon slots: a bar of icons, one editor shown, the active icon collapses the area. EDIT (centre) and INFO (below it, foldable) are tab slots. ASIDE (between EDIT and CONTEXT) is a tab slot whose whole column leaves the page while closed; it starts closed and opens from its top-bar toggle or a reveal. Each slot owns its tabs, the active one and its area. |
+| Slots | The five positions of [`SlotName`](../../../reference/api/SlotName.md). ACTION (left) and CONTEXT (right) are icon slots: a bar of icons, one editor shown, the active icon collapses the area. EDIT (centre) and INFO (below it, foldable) are tab slots. ASIDE (between EDIT and CONTEXT) is a tab slot whose whole column leaves the page while closed; it starts closed and 360 px wide ([design guide §9.8](../../../reference/design-guide.md#98-aside-column)) and opens from its top-bar toggle or a reveal. Each slot owns its tabs, the active one and its area. |
 | Tabs | A tab of a slot is a binding: an [`EditorWrapper`](../../../reference/api/EditorWrapper.md) for one editor class and, for some editors, a binding id. [`OpenBehavior`](../../../reference/api/OpenBehavior.md) says how many an editor gets: `required` (one, always there, never closed), `on_context` (one, on demand), `on_payload` (one per binding id). |
 | Workspace layout | The layout of every slot as JSON, one file per project, `.haywire/workspace_state.json`: its tabs, the active one, whether it is shown and its size. Each slot writes and reads its own part; the file's holder knows nothing of slots. |
 | Key listener | In the browser: matches key presses against the session's keymap and tracks the editor under the pointer. The shell turns a match into the [`EditorCommand`](../../../reference/api/EditorCommand.md) the keymap names. |
@@ -41,6 +41,9 @@ retraction) are in the [design guide](../../../reference/design-guide.md#9-layou
   session, for a thing that is gone for everyone.
 - `required` editors come from the registry, never from the layout file: each slot adds
   them when it is built, and adds a new one when a library installs it, without a reload.
+- A library taken out takes its editors' tabs with it: when an editor class leaves the
+  registry, each slot closes every tab of that editor without a reload, a document's tab
+  included, and asks no save-or-discard question as the tab's close button can.
 - The layout is one per project and shared by every session; a new page opens with the
   last saved one. Opening, switching, resizing and folding change only this page; the file
   changes when someone with edit access saves the layout ([ADR 0110](../../../adr/0110-one-workspace-layout-per-project-saved-on-purpose.md)). A tab whose editor is no longer
