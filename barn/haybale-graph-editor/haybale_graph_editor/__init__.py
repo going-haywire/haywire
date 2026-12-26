@@ -60,9 +60,6 @@ class Library(BaseLibrary):
             registry_cls=EditorRegistry,
         )
 
-    def validate(self) -> bool:
-        return True
-
 
 # Public API re-exports. Below Library: GraphAppState's registry key is derived from it.
 from haybale_graph_editor.protocols import GraphContainer  # noqa: E402

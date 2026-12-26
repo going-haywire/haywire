@@ -28,6 +28,3 @@ class Library(BaseLibrary):
             folder_path=str(base_path / "editors"),
             registry_cls=EditorRegistry,
         )
-
-    def validate(self) -> bool:
-        return True

@@ -47,7 +47,6 @@ haybale-image/                the distribution: a git repository, a pip package
 | the decorator | hot reload on or off, and nothing else | [`@library`](../reference/api/library.md) |
 | the class | named `Library`, in `__init__.py` | [`BaseLibrary`](../reference/api/BaseLibrary.md) |
 | `register_components()` | one call per folder | [`BaseLibrary.register_components`](../reference/api/BaseLibrary.md#register_components), [`BaseLibrary.add_folder_to_registry`](../reference/api/BaseLibrary.md#add_folder_to_registry) |
-| `validate()` | required by the base class | [`BaseLibrary.validate`](../reference/api/BaseLibrary.md#validate) |
 | compatibility warnings | notices for graphs saved by an older version | [`BaseLibrary.compatibility_warnings`](../reference/api/BaseLibrary.md#compatibility_warnings), [`CompatibilityWarning`](../reference/api/CompatibilityWarning.md) |
 
 Each folder goes to one registry: `nodes/` to [`NodeRegistry`](../reference/api/NodeRegistry.md),

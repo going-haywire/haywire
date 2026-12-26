@@ -42,6 +42,3 @@ class Library(BaseLibrary):
         self.add_folder_to_registry(folder_path=str(base_path / "widgets"), registry_cls=WidgetRegistry)
         self.add_folder_to_registry(folder_path=str(base_path / "nodes"), registry_cls=NodeRegistry)
         self.add_folder_to_registry(folder_path=str(base_path / "panels"), registry_cls=PanelRegistry)
-
-    def validate(self) -> bool:
-        return True
