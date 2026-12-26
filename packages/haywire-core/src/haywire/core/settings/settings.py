@@ -28,6 +28,7 @@ from collections.abc import Callable, Mapping
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, dataclass_transform
 
+from haywire.core.di.context import get_settings_registry
 from haywire.core.types.base import BaseType
 from haywire.core.types.enums import PortType, ShowWidgetStrategy, default_show_widget
 from haywire.core.types.fields import BaseField
@@ -110,9 +111,8 @@ class Settings:
             self.cache.scaled = value * 2
     """
 
-    # Class-level fallback for subclasses (FrameworkSettings, LibrarySettings)
-    # whose registration machinery writes cls._registry. __init__ shadows this
-    # with an instance attribute when constructed.
+    # The registry a bag reads and writes through; __init__ sets it on the instance.
+    # FrameworkSettings keeps the one built last on its own class, for schemas defined later.
     _registry: SettingsRegistry | None = None
     _namespace: ClassVar[str] = ""
     # Each class caches its own map in _settings_descriptors().
@@ -1031,3 +1031,18 @@ def unsubscribe(bag: Settings, callback: Callable[[Any, Any], object]) -> None:
         unsubscribe(self.style, self.hb_on_scale_changed)   # neither field calls it now
     """
     bag._unsubscribe(callback)
+
+
+def _ambient_registry_for(settings_cls: type[Settings]) -> SettingsRegistry | None:
+    """Return the ambient settings registry if it registered ``settings_cls``, else ``None``.
+
+    ``None`` too when no ambient registry is set, so a bag built at import time is legal.
+    """
+    try:
+        registry = get_settings_registry()
+    except RuntimeError:
+        return None
+    identity = getattr(settings_cls, "class_identity", None)
+    if identity is None or registry.get(identity.registry_key) is not settings_cls:
+        return None
+    return registry

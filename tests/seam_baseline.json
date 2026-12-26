@@ -221,9 +221,6 @@
  "tests/core/test_catalog/test_catalog_registry.py": {
   "private": 3
  },
- "tests/core/test_debug/test_logging_configurator.py": {
-  "private": 2
- },
  "tests/core/test_di/test_library_state_container_global.py": {
   "mocks": 1,
   "private": 2
@@ -631,7 +628,7 @@
  "tests/core/test_settings/test_persistent_setting.py": {
   "call_asserts": 1,
   "mocks": 1,
-  "private": 7
+  "private": 3
  },
  "tests/core/test_settings/test_promote_default.py": {
   "private": 17

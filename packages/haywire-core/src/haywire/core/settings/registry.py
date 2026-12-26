@@ -127,7 +127,6 @@ class SettingsRegistry(BaseRegistry[Settings]):
         while _pending_global:
             schema_cls = _pending_global.pop(0)
             self.register_schema(schema_cls)
-            schema_cls._registry = self
         for schema_cls in list(_known_schemas.values()):
             self.register_schema(schema_cls)
 
@@ -158,7 +157,6 @@ class SettingsRegistry(BaseRegistry[Settings]):
         """
         registry_key = cls.class_identity.registry_key
         self._register_schema_fields(cls)
-        cls._registry = self
         # Collect this schema's setting keys and re-read both settings files
         # so on-disk values survive disable→re-enable / hot-reload cycles.
         schema_keys: set[str] = {

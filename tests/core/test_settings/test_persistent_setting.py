@@ -13,6 +13,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from haywire.barn.builtin.types import STRING
+from haywire.core.di.context import set_settings_registry
 from haywire.core.settings.descriptor import persistent_setting, setting
 from haywire.core.settings.registry import SettingsRegistry
 from haywire.core.settings.settings_framework import FrameworkSettings
@@ -58,13 +59,12 @@ def wired_library_schema():
     """Build a registry-wired _LibrarySchema; yield (instance_factory, registry)."""
     registry = SettingsRegistry()
     registry.register_schema(_LibrarySchema)
-    _LibrarySchema._registry = registry
+    set_settings_registry(registry)
 
     def make_instance():
         return _LibrarySchema()
 
-    yield make_instance, registry
-    _LibrarySchema._registry = None
+    return make_instance, registry
 
 
 def test_write_persists_through_registry(wired_library_schema):
@@ -196,12 +196,9 @@ def test_haystack_settings_writes_persist_through_registry():
 
     registry = SettingsRegistry()
     registry.register_schema(HaystackSettings)
-    HaystackSettings._registry = registry
-    try:
-        a = HaystackSettings()
-        a.last_haystack_name = "from-a"
+    set_settings_registry(registry)
+    a = HaystackSettings()
+    a.last_haystack_name = "from-a"
 
-        b = HaystackSettings()
-        assert b.last_haystack_name == "from-a"
-    finally:
-        HaystackSettings._registry = None
+    b = HaystackSettings()
+    assert b.last_haystack_name == "from-a"

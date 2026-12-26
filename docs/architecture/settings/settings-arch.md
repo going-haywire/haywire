@@ -79,6 +79,11 @@ which the studio saves to the workspace file.
 - Graph and edge bags never promote: they belong to no node.
 - Library settings are app-wide: a session state never holds one
   ([session and state](../session-and-state/session-and-state-arch.md#invariants)).
+- A library or framework bag built with no registry reads the ambient settings registry
+  (`haywire.core.di.context`) when that registry registered its class, and its defaults
+  otherwise. A process runs one library system, whose registry is the ambient one: a second
+  (`haywire docs`, `haywire verify`, the share flow) runs in a process of its own, since
+  building one makes its registry ambient for every bag built after it.
 - A hot reload of a schema registers it again under the same keys and reads its values
   back from both files ([hot reload](../hot-reload/hot-reload-arch.md)).
 

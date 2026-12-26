@@ -9,8 +9,8 @@ explicit registry injection needed.
 For haywire-core and haywire-studio extension only. Node and library authors
 should use NodeSettings or LibrarySettings instead.
 
-Gets cls._registry written by SettingsRegistry at registration time, so
-instantiation with no args produces a fully registry-wired instance.
+A bag built with no arguments reads the ambient settings registry when that
+registry registered its class.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, ClassVar, dataclass_transform
 from haywire.core.library.identity import LibraryIdentity
 from haywire.core.settings.decorator import SettingsClassIdentity
 from haywire.core.settings.descriptor import persistent_setting, setting
-from haywire.core.settings.settings import Settings
+from haywire.core.settings.settings import Settings, _ambient_registry_for
 
 if TYPE_CHECKING:
     from haywire.core.settings.registry import SettingsRegistry
@@ -61,6 +61,9 @@ class FrameworkSettings(Settings):
         self.settings = ExecutionSettings()   # fully wired
         self.settings.max_threads = 8         # writes to the registry, notifies
         self.settings._subscribe(self.on_max_threads_change)
+
+    A bare construction reads the ambient settings registry. With none set, or
+    one that never registered the class, the bag reads its defaults.
     """
 
     # Injected by the @settings decorator (or by __init_subclass__ via the
@@ -105,9 +108,8 @@ class FrameworkSettings(Settings):
                 registry.register_schema(cls)
             if FrameworkSettings._registry is not None:
                 FrameworkSettings._registry.register_schema(cls)
-                cls._registry = FrameworkSettings._registry
             else:
                 _pending_global.append(cls)
 
     def __init__(self) -> None:
-        super().__init__(registry=type(self)._registry)
+        super().__init__(registry=_ambient_registry_for(type(self)))

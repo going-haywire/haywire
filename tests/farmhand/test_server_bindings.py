@@ -1,10 +1,10 @@
 """The farmhand server's settings bindings end with the test that uses it (#672).
 
-The server's library system binds every library settings class to its own registry. They
-were left so for the rest of the worker's run, and a later test that wrote a setting through
-the session registry read the default back from a bare ``NodeSkinSettings()``. The leak
-shows only in one order, in one process: the session library system first, a farmhand test
-next, the reader last. xdist can split a module's tests across workers, so the three run in
+The server's library system makes its settings registry ambient, and a bare
+``NodeSkinSettings()`` reads the ambient registry: left so for the rest of the worker's run, a
+later test that wrote a setting through the session registry would read the default back. The
+leak shows only in one order, in one process: the session library system first, a farmhand
+test next, the reader last. xdist can split a module's tests across workers, so the three run in
 a pytest subprocess of their own, in the order they are written.
 """
 

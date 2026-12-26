@@ -5,8 +5,8 @@ Registered via BaseRegistry hot-reload machinery (_register_class /
 _unregister_class). May be instantiated by library code for live reactive
 access.
 
-Gets cls._registry written by SettingsRegistry at registration time, so
-instantiation with no args produces a fully registry-wired instance.
+A bag built with no arguments reads the ambient settings registry when that
+registry registered its class (see ``LibrarySettings``).
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from typing import ClassVar, dataclass_transform
 from haywire.core.library.identity import LibraryIdentity
 from haywire.core.settings.decorator import SettingsClassIdentity
 from haywire.core.settings.descriptor import persistent_setting, setting, shadow
-from haywire.core.settings.settings import Settings
+from haywire.core.settings.settings import Settings, _ambient_registry_for
 
 
 @dataclass_transform(field_specifiers=(setting, shadow))
@@ -27,8 +27,8 @@ class LibrarySettings(Settings):
     Subclassing a subclass raises ``TypeError``, and so does a ``mirrors=``
     field (including ``shadow()``/``watch()``).
 
-    After registration ``cls._registry`` holds the registry back-reference, so
-    a bare construction is fully wired::
+    A bare construction reads the studio's settings registry once that registry
+    has registered the class, so it needs no registry passed in::
 
         @settings(namespace='general', label='My Library')
         class GeneralSettings(LibrarySettings):
@@ -37,8 +37,9 @@ class LibrarySettings(Settings):
         self.settings = GeneralSettings()   # no explicit injection
 
     Construct it once its library has loaded: in a state, an editor, a panel or a
-    node. One built at import time (at module or class level) reads defaults,
-    persists nothing and is never upgraded. Instances share their values through
+    node. One built at import time (at module or class level), or from a class the
+    registry no longer holds (one a hot reload replaced), reads defaults, persists
+    nothing and is never upgraded. Instances share their values through
     the registry, so constructing several is fine; each subscribes on its own.
     Reading another library's settings needs that library as a dependency, so it
     loads first.
@@ -78,4 +79,4 @@ class LibrarySettings(Settings):
         # No registry touch here — registration runs on the BaseRegistry hot-reload path.
 
     def __init__(self) -> None:
-        super().__init__(registry=type(self)._registry)
+        super().__init__(registry=_ambient_registry_for(type(self)))

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | draft: proposed to the owner 2026-12-25, nothing decided; no code |
+| Status | decided 2026-12-26 (1 c · 4 b, the owner; 2, 3 and 5 fall away); option c built in [PR-712](https://github.com/going-haywire/haywire/pull/712), no holder changed |
 | Issue | [Issue-659](https://github.com/going-haywire/haywire/issues/659); found by [Issue-651](https://github.com/going-haywire/haywire/issues/651), worked around in the tests by [PR-656](https://github.com/going-haywire/haywire/pull/656) and [PR-677](https://github.com/going-haywire/haywire/pull/677) (#672) |
 | Branch | `docs/settings-holder-registry-design` (this plan only) |
 | Related | [Issue-678](https://github.com/going-haywire/haywire/issues/678) (ambient DI left changed by tests), in progress on `test/ambient-di-leaks`, which edits `tests/conftest.py` too |
@@ -307,3 +307,5 @@ same fixtures.
    waiting for a test order. Under 1 c it disappears on its own.
 
 Recommended: 1 c · 2 – · 3 – · 4 b · 5 –
+
+Decided 2026-12-26 by the owner: 1 c · 4 b (2, 3 and 5 do not apply).
