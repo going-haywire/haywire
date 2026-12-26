@@ -61,6 +61,9 @@ retraction) are in the [design guide](../../../reference/design-guide.md#9-layou
   `@reveal_on` routing with it.
 - The page's workbench theme and the studio's node theme follow a reload of their classes
   without a page load; a reload of any other theme changes nothing on the page.
+- A theme pick reaches every open page: each shell writes the picked theme, merged with the
+  other one, to its own page, whichever page or thread made the pick, from the event loop the
+  page was built on.
 - The shell's subscriptions end with its page.
 
 ## Links

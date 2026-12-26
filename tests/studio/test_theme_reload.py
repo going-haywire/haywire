@@ -1,5 +1,5 @@
 """An open page takes on the new class of its active theme when the theme's file is saved (#404), and
-the merged themes after each pick (#722).
+the merged themes after each pick (#722), whichever page or thread made the pick (#729).
 
 The studio's real shell is drawn for a real session (``real_shell.py``). The themes are a library of
 the test's own, scanned into the session's theme registry from a folder under ``tmp_path`` and
@@ -18,6 +18,9 @@ The expected values come from:
 - #722: after a pick, in either order, the page shows what a fresh page shows, the workbench
   theme's tokens with the node theme's over them; a token the picked themes leave out keeps no
   earlier pick's value.
+- #729 and the theme canon's *Rules*: a pick reaches every open page, each a window of a session
+  of its own, also when it is made off the event loop, as an agent's tool or a hand-edited
+  settings file makes one.
 """
 
 from __future__ import annotations
@@ -27,16 +30,19 @@ import logging
 import shutil
 import sys
 import textwrap
+import threading
 import uuid
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import pytest
+from nicegui.testing import User
 
 from haywire.core.library.identity import LibraryIdentity
 from haywire.core.registry.events import FileChangeEvent, FileEventType
+from tests.studio.real_shell import open_studio
 from tests.ui.user_wait import eventually
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
@@ -144,14 +150,30 @@ def themes(studio, studio_user, tmp_path) -> Iterator[ThemeLibrary]:
     try:
         yield library
     finally:
-        # The page's shell hears the reset; it writes to its page, so the page's context is entered.
-        with studio_user:
-            settings.reset_global(WORKBENCH)
-            settings.reset_global(NODE)
+        settings.reset_global(WORKBENCH)
+        settings.reset_global(NODE)
         registry.remove_folder(str(folder), identity)
         for name in [m for m in sys.modules if m == package or m.startswith(package + ".")]:
             del sys.modules[name]
         sys.path.remove(str(tmp_path))
+
+
+@pytest.fixture
+async def open_second_window(studio_user, studio) -> AsyncIterator[Callable[[], Awaitable[User]]]:
+    """Open a second window: a page of its own, its shell over another session of the studio.
+
+    Its shell is cleaned up after the test, as ``HaywireApp.on_client_deleted`` does for a closed window.
+    """
+    drawn: list[Any] = []
+
+    async def open_() -> User:
+        window = User(studio_user.http_client)
+        await open_studio(window, studio, drawn, session=studio.new_session(), path="/second")
+        return window
+
+    yield open_
+    for shell in drawn:
+        shell.cleanup()
 
 
 def _record_scripts(user: Any) -> list[str]:
@@ -169,9 +191,24 @@ def _record_scripts(user: Any) -> list[str]:
     return scripts
 
 
+def _record_threads(user: Any) -> list[int]:
+    """Record from now on the thread each script is sent to the page from."""
+    client = user.client
+    assert client is not None
+    threads: list[int] = []
+    send = client.run_javascript
+
+    def run_javascript(code: str, *, timeout: float = 1.0) -> Any:
+        threads.append(threading.get_ident())
+        return send(code, timeout=timeout)
+
+    client.run_javascript = run_javascript
+    return threads
+
+
 def _pick(user: Any, studio: Any, key: str, registry_key: str) -> None:
     """Pick a theme as the theme picker does: write its setting."""
-    # The page's shell hears the setting and writes to its page, so the page's context is entered.
+    # Made from the picking page's context, as the theme picker's click is.
     with user:
         studio.library_service.get_settings_registry().set_global(key, registry_key)
 
@@ -180,6 +217,11 @@ def _last_word(scripts: list[str], token: str) -> str:
     """The last script the page was sent that names ``token``: the one whose write the page keeps."""
     named = [script for script in scripts if token in script]
     return named[-1] if named else ""
+
+
+async def _comes_to_keep(scripts: list[str], token: str, value: str) -> bool:
+    """Whether the page's last word on ``token`` comes to name ``value``."""
+    return await eventually(lambda: value in _last_word(scripts, token))
 
 
 def _told(scripts: list[str], token: str, value: str) -> bool:
@@ -306,3 +348,57 @@ async def test_a_cleaned_up_shell_logs_no_error_for_a_pick_made_off_its_page(
 
     assert studio.library_service.get_settings_registry().resolve(NODE)[0] == themes.key("Bright")
     assert [r for r in caplog.records if r.name == "haywire.ui.app.shell"] == []
+
+
+async def test_a_workbench_pick_on_one_page_is_written_to_every_open_page(
+    studio_user, studio, themes, open_shell, open_second_window
+):
+    await open_shell()
+    second = await open_second_window()
+    here, there = _record_scripts(studio_user), _record_scripts(second)
+
+    _pick(studio_user, studio, WORKBENCH, themes.key("Other"))
+
+    for scripts in (here, there):
+        assert await _comes_to_keep(scripts, "--hw-bg-page", "#c3c3c3")
+        node_bg = _last_word(scripts, "--hw-node-bg")
+        assert "#e5e5e5" in node_bg, "Nodes' node_bg, over the workbench theme's"
+        assert "#000001" not in node_bg, "the workbench theme's node_bg"
+
+
+async def test_a_node_pick_on_one_page_is_written_to_every_open_page(
+    studio_user, studio, themes, open_shell, open_second_window
+):
+    await open_shell()
+    second = await open_second_window()
+    here, there = _record_scripts(studio_user), _record_scripts(second)
+
+    _pick(studio_user, studio, NODE, themes.key("Bright"))
+
+    for scripts in (here, there):
+        assert await _comes_to_keep(scripts, "--hw-node-bg", "#9e9e9e")
+        assert "#a1a1a1" in _last_word(scripts, "--hw-bg-page"), "Live's bg_page"
+
+
+async def test_a_pick_made_off_the_event_loop_is_written_to_every_open_page(
+    studio_user, studio, themes, open_shell, open_second_window
+):
+    """As an agent's tool or a reloaded settings file writes the setting: on a thread of its own.
+
+    Each page is written from the event loop's thread: NiceGUI's clients are not safe to change from
+    another thread, and the pick's signal redraws the session's editors.
+    """
+    await open_shell()
+    second = await open_second_window()
+    here, there = _record_scripts(studio_user), _record_scripts(second)
+    threads = [_record_threads(studio_user), _record_threads(second)]
+    settings = studio.library_service.get_settings_registry()
+
+    await asyncio.to_thread(settings.set_global, WORKBENCH, themes.key("Other"))
+    await asyncio.to_thread(settings.set_global, NODE, themes.key("Bright"))
+
+    for scripts in (here, there):
+        assert await _comes_to_keep(scripts, "--hw-node-bg", "#9e9e9e")
+        assert "#c3c3c3" in _last_word(scripts, "--hw-bg-page"), "Other's bg_page"
+    assert all(threads), "each page was written to"
+    assert {ident for page in threads for ident in page} == {threading.get_ident()}

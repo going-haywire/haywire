@@ -64,6 +64,9 @@ each one emits, their units, and the registry keys.
   value of the theme the page was loaded with, and has none at startup. A node theme sets
   only what it changes: whichever of the two is picked last, the studio's node theme stays
   over the workbench theme.
+- **A pick reaches every open page.** The workbench theme and the studio's node theme are
+  settings of the whole studio, so a pick in one window, or by an agent's tool, switches every
+  open window at once, without a page load.
 - **A misspelt token is silent.** A name that is not a token emits nothing and raises
   nothing; check each name against the design guide.
 - **Lengths carry their unit.** Write `"3px"`, never `3`: the value is pasted into CSS
