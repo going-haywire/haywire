@@ -5764,6 +5764,9 @@ retraction) are in the <a href="../../../../reference/design-guide/#9-layout-ana
   <code>@reveal_on</code> routing with it.</li>
 <li>The page's workbench theme and the studio's node theme follow a reload of their classes
   without a page load; a reload of any other theme changes nothing on the page.</li>
+<li>A theme pick reaches every open page: each shell writes the picked theme, merged with the
+  other one, to its own page, whichever page or thread made the pick, from the event loop the
+  page was built on.</li>
 <li>The shell's subscriptions end with its page.</li>
 </ul>
 <h2 id="links">Links<a class="headerlink" href="#links" title="Permanent link">&para;</a></h2>
