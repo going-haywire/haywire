@@ -829,7 +829,10 @@ class AppShell:
 
     def _global_node_theme_vars(self) -> dict[str, str]:
         """Tier-1 vars from the globally selected node theme, or {} if unset."""
-        key = self._global_node_theme_key()
+        return self._node_theme_vars(self._global_node_theme_key())
+
+    def _node_theme_vars(self, key: str) -> dict[str, str]:
+        """Tier-1 vars of the node theme ``key``, or {} when ``key`` is empty or not registered."""
         if not key:
             return {}
         try:
@@ -848,57 +851,60 @@ class AppShell:
             self.apply_node_theme(value.value or "")
 
     def apply_node_theme(self, registry_key: str) -> None:
-        """Switch the global node theme by rewriting its CSS variables on :root.
+        """Switch the page's global node theme to ``registry_key``; an empty key switches it off.
 
-        Clear-then-set, deliberately: ``setProperty`` only ever writes what the
-        new theme mentions, so switching to a theme that omits a token would
-        otherwise leave the PREVIOUS theme's value stranded on :root — a bug
-        invisible until someone authors a partial theme, and then only in one
-        switch direction. Removing every token first (all of ``_CSS_TOKEN_MAP``,
-        not a node-specific subset — a NodeTheme may now override any of them)
-        makes the workbench theme's own stylesheet value show through for
-        anything the new theme is silent on: this only ever touches the
-        inline style on ``documentElement``, never the ``:root {}`` rule
-        ``_build_initial_theme_css`` writes into the page's stylesheet, so the
-        workbench baseline is always there to fall back to.
+        The page then shows the active workbench theme's tokens with the node theme's over them,
+        as a page loaded afresh does. A token neither theme sets keeps no earlier theme's value.
         """
         try:
-            from haywire.ui.themes.workbench import BaseTheme
-
-            context = self.session.context
-            theme_registry = context.app.library_service.get_theme_registry()
-
-            for css_var in BaseTheme._CSS_TOKEN_MAP.values():
-                ui.run_javascript(f"document.documentElement.style.removeProperty('{css_var}')")
-
-            if not registry_key:
-                return
-            theme = theme_registry.get_node_theme(registry_key)
-            for css_var, value in theme.to_css_vars().items():
-                safe_value = value.replace("'", "\\'")
-                ui.run_javascript(f"document.documentElement.style.setProperty('{css_var}', '{safe_value}')")
+            workbench_key = self.session.context.active_workbench_theme_key or ""
+            self._write_themes(ui.context.client, workbench_key, registry_key)
         except Exception as e:
             logging.getLogger(__name__).error(f"Failed to apply node theme '{registry_key}': {e}")
 
     def apply_workbench_theme(self, registry_key: str) -> None:
-        """Dynamically switch the active workbench theme by updating CSS variables.
+        """Switch the page's workbench theme to ``registry_key``.
 
-        Uses JavaScript setProperty on :root for zero-flash switching.
-        Also updates context.active_workbench_theme_key for persistence.
+        Sets ``context.active_workbench_theme_key``, which emits its signal. The global node
+        theme's tokens stay over the workbench theme's, as on a page loaded afresh. A key that is
+        not registered changes nothing.
         """
         try:
             context = self.session.context
             theme_registry = context.app.library_service.get_theme_registry()
-            theme = theme_registry.get_workbench(registry_key)
+            theme_registry.get_workbench(registry_key)
             context.active_workbench_theme_key = registry_key
-            for css_var, value in theme.to_css_vars().items():
-                safe_value = value.replace("'", "\\'")
-                ui.run_javascript(f"document.documentElement.style.setProperty('{css_var}', '{safe_value}')")
+            self._write_themes(ui.context.client, registry_key, self._global_node_theme_key())
             # The assignment above emits SessionContext.active_workbench_theme_key
             # synthetically; subscribers via @redraw_on(SessionContext.active_workbench_theme_key)
             # rebuild on that signal.
         except Exception as e:
             logging.getLogger(__name__).error(f"Failed to apply workbench theme '{registry_key}': {e}")
+
+    def _write_themes(self, client: Any, workbench_key: str, node_key: str) -> None:
+        """Write on ``client``'s ``:root`` the workbench theme's tokens with the node theme's over them.
+
+        Every token is cleared first, in the same script, so one the two themes leave out falls back
+        to the page's first stylesheet. An empty or unregistered key adds no tokens.
+        """
+        css_vars: dict[str, str] = {}
+        if workbench_key:
+            theme_registry = self.session.context.app.library_service.get_theme_registry()
+            try:
+                css_vars = theme_registry.get_workbench(workbench_key).to_css_vars()
+            except KeyError:
+                logger.warning(
+                    "Workbench theme %r is not registered; writing the node theme alone",
+                    workbench_key,
+                )
+        css_vars.update(self._node_theme_vars(node_key))
+        tokens = json.dumps(list(BaseTheme._CSS_TOKEN_MAP.values()))
+        values = json.dumps(css_vars)
+        client.run_javascript(
+            "const style = document.documentElement.style;"
+            f"for (const token of {tokens}) style.removeProperty(token);"
+            f"for (const [token, value] of Object.entries({values})) style.setProperty(token, value);"
+        )
 
     def render(self) -> None:
         """Build the complete workspace layout into the current NiceGUI page."""
@@ -1442,26 +1448,7 @@ window.addEventListener("wheel", function (e) {
         node_key = self._global_node_theme_key()
         if not ({workbench_key, node_key} & keys):
             return
-        theme_registry = self.session.context.app.library_service.get_theme_registry()
-        css_vars: dict[str, str] = {}
-        if workbench_key:
-            try:
-                css_vars = theme_registry.get_workbench(workbench_key).to_css_vars()
-            except KeyError:
-                logger.warning(
-                    "Workbench theme %r is not registered; writing the node theme alone",
-                    workbench_key,
-                )
-        # The node theme wins over the workbench's node tokens, as in the page's first stylesheet.
-        css_vars.update(self._global_node_theme_vars())
-        # Clear-then-set in one script: a token the new classes leave out falls back to the stylesheet.
-        tokens = json.dumps(list(BaseTheme._CSS_TOKEN_MAP.values()))
-        values = json.dumps(css_vars)
-        self._theme_client.run_javascript(
-            "const style = document.documentElement.style;"
-            f"for (const token of {tokens}) style.removeProperty(token);"
-            f"for (const [token, value] of Object.entries({values})) style.setProperty(token, value);"
-        )
+        self._write_themes(self._theme_client, workbench_key or "", node_key)
 
     def _mount_tier_watch(self) -> None:
         """Record the tier this page was rendered with and reload the page when a roster change alters it.
