@@ -1083,29 +1083,6 @@
   "new": 1,
   "private": 3
  },
- "tests/ui/test_editor_base_render_tab.py": {
-  "private": 7
- },
- "tests/ui/test_editor_command_delivery.py": {
-  "mocks": 3,
-  "private": 1
- },
- "tests/ui/test_editor_handler_dispatch.py": {
-  "mocks": 3,
-  "private": 20
- },
- "tests/ui/test_editor_registry.py": {
-  "private": 20
- },
- "tests/ui/test_editor_wrapper.py": {
-  "private": 42
- },
- "tests/ui/test_editor_wrapper_set_dirty.py": {
-  "call_asserts": 3,
-  "mocks": 3,
-  "new": 4,
-  "private": 13
- },
  "tests/ui/test_nested_render_mechanics.py": {
   "private": 7
  },
@@ -1117,12 +1094,6 @@
  },
  "tests/ui/test_panel_registry.py": {
   "private": 20
- },
- "tests/ui/test_reveal_on_context.py": {
-  "private": 6
- },
- "tests/ui/test_reveal_on_dispatch.py": {
-  "private": 3
  },
  "tests/ui/test_session_manager.py": {
   "mocks": 8,
