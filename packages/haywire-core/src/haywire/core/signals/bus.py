@@ -30,15 +30,9 @@ class SignalBus:
     """
 
     def __init__(self) -> None:
-        # ``list`` (not ``set``) to preserve registration order on dispatch.
-        # ``subscribe`` does not dedupe: passing the same handler for the
-        # same signal type twice registers two subscriptions and produces
-        # two unsubscribe handles. The framework's auto-wiring paths never
-        # do this — every closure built by ``EditorWrapper`` is a fresh
-        # function object, even when two methods share a name across a
-        # subclass override — so duplicates would only arise from direct
-        # misuse of ``bus.subscribe``.
-        self._handlers: dict[type[Signal], list[SignalHandler]] = defaultdict(list)
+        # Keyed by a token of each subscription, in registration order: one
+        # handler subscribed twice is two entries, and each handle removes its own.
+        self._handlers: dict[type[Signal], dict[object, SignalHandler]] = defaultdict(dict)
 
     def subscribe(
         self,
@@ -51,6 +45,9 @@ class SignalBus:
             signal_type: A :class:`Signal` subclass. Exact-class match
                 on publish — subclasses do not inherit subscriptions.
             handler:    A sync callable taking the signal instance.
+
+        The same handler subscribed twice is two subscriptions: it is called
+        twice per publish, and each subscription has its own handle.
 
         Returns:
             An unsubscribe handle. Calling it removes this subscription;
@@ -65,16 +62,13 @@ class SignalBus:
         # generic on the signature is only for caller ergonomics. Dispatch
         # narrows by exact ``type(signal)`` match, so the runtime always passes
         # the right subclass into the handler.
-        self._handlers[signal_type].append(handler)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        token = object()
+        self._handlers[signal_type][token] = handler  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
 
         def _unsubscribe() -> None:
             handlers = self._handlers.get(signal_type)
-            if handlers is None:
-                return
-            try:
-                handlers.remove(handler)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-            except ValueError:
-                # Already removed — double-unsubscribe is a no-op.
+            # By token, not by handler: an equal handler subscribed again keeps its subscription.
+            if handlers is None or handlers.pop(token, None) is None:
                 return
             if not handlers:
                 # Tidy up: drop empty buckets so introspection stays clean.
@@ -96,7 +90,7 @@ class SignalBus:
         # during dispatch does not mutate the list we're iterating over.
         # New subscriptions made mid-dispatch land in the next publish, not
         # this one — matches the registration-order rule.
-        handlers = tuple(self._handlers.get(type(signal), ()))
+        handlers = tuple(self._handlers.get(type(signal), {}).values())
         for handler in handlers:
             try:
                 # Sync call only; coroutines are not awaited. Awaiting here would
