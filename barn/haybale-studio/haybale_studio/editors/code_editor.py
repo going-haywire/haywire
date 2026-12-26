@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Literal
 from nicegui import ui
 
 from haywire.api.workbench import (
+    AccessTier,
     BaseEditor,
     OpenBehavior,
     RevealSource,
@@ -74,6 +75,7 @@ EDITABLE_EXTS = frozenset(_LANGUAGE_BY_EXT.keys())
         " Preview tab. Save and Save As supported."
     ),
     order=20,
+    requires=AccessTier.ADMIN,
 )
 class CodeEditor(BaseEditor):
     """Tiny text/code editor with optional Markdown preview."""

@@ -59,6 +59,17 @@ async def test_a_notes_page_not_written_yet_still_opens(user: User, tmp_path: Pa
 
 
 @pytest.mark.anyio
+async def test_with_no_way_to_open_them_the_notes_offer_no_action(user: User, tmp_path: Path) -> None:
+    """Below the CodeEditor's tier (admin, #657) the Library Detail passes no ``open_file``."""
+    notes = tmp_path / "NOTES.md"
+    notes.write_text("# Field notes", encoding="utf-8")
+    await _open(user, lambda: render_installed_notes(notes, None))
+
+    await user.should_see("Field notes")
+    await user.should_not_see(marker="library-notes-open")
+
+
+@pytest.mark.anyio
 async def test_a_library_not_installed_shows_its_fetched_notes(user: User) -> None:
     await _open(user, lambda: render_remote_notes("# Field notes", loading=False, origin=""))
 

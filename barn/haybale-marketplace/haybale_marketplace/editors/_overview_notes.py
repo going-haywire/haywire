@@ -19,16 +19,18 @@ from nicegui import ui
 from haywire.api.workbench import hui
 
 
-def render_installed_notes(path: Path, open_file: Callable[[Path], None]) -> None:
+def render_installed_notes(path: Path, open_file: Callable[[Path], None] | None) -> None:
     """Draw the notes page at *path*, with an action that passes *path* to *open_file*.
 
     The page need not exist: the action opens it in a new tab of the CodeEditor, which
-    creates it on Save.
+    creates it on Save. With *open_file* ``None`` (a principal below the CodeEditor's tier)
+    there is no action.
     """
-    with ui.row().classes("w-full justify-end"):
-        hui.button("Open in CodeEditor", icon=hui.icon.edit_document, on_click=lambda: open_file(path)).mark(
-            "library-notes-open"
-        )
+    if open_file is not None:
+        with ui.row().classes("w-full justify-end"):
+            hui.button(
+                "Open in CodeEditor", icon=hui.icon.edit_document, on_click=lambda: open_file(path)
+            ).mark("library-notes-open")
     if path.is_file():
         ui.markdown(path.read_text(encoding="utf-8")).classes("w-full").mark("library-notes")
     else:

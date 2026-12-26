@@ -21,6 +21,7 @@ from nicegui.testing.user_interaction import UserInteraction
 
 from haybale_graph_editor.states.edit_state import EditState
 from haywire.api.workbench import hui
+from haywire.core.access import AccessTier
 from haywire.core.node.promotion import promote_setting
 from haywire.core.signals import RevealComponentSource
 from haywire.core.types.enums import PortOrigin, PortType, ShowWidgetStrategy
@@ -173,6 +174,15 @@ async def test_edit_source_reveals_the_pins_type_then_its_widget(studio_user, st
         _click(studio_user, row)
 
     assert revealed == [port.stored_type.class_identity.registry_key, port.widget_key]
+
+
+@pytest.mark.parametrize(("held", "offered"), [(AccessTier.EDIT, False), (AccessTier.ADMIN, True)])
+async def test_edit_source_is_offered_from_admin_on(studio_user, studio, tier, held, offered):
+    """Its rows open the Component Source editor, which needs admin (#657): below it, no row at all."""
+    tier(held)
+    _opened, menu = await _pin_menu(studio_user, studio, _ADD, "value_a")
+
+    assert (hui.icon.node_source in _shown(menu)) is offered
 
 
 async def test_edit_source_of_a_pin_no_widget_edits_offers_its_type_alone(studio_user, studio):

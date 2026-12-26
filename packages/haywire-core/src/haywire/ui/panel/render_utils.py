@@ -442,7 +442,9 @@ def _build_developer_menu(ctx: SessionContext, *entries: tuple[str, str | None])
     dropped.
     """
     resolved = [(label, key) for label, key in entries if key]
-    if not resolved:
+    # Each entry opens the Component Source editor or the Code Editor, which need admin
+    # (docs/guides/security.md §9): below it the submenu would open nothing.
+    if not resolved or not ctx.can_admin():
         return
     # dense=False: the anchor must match the density of the Reset/Promote items
     # it sits beside, which are plain menu_items. The default (True) suits

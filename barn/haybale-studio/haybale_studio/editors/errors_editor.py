@@ -374,8 +374,11 @@ class ErrorsEditor(BaseEditor):
         self._publish_changed()
 
     def _can_open_source(self) -> bool:
-        """Return whether this session may open the editors that show an error's source."""
-        return self._context is not None and self._context.can_edit()
+        """Return whether this session may open the editors that show an error's source.
+
+        The Code Editor and the Component Source editor both need ``admin`` (security.md §9).
+        """
+        return self._context is not None and self._context.can_admin()
 
     def _open_in_studio_callback(self) -> Callable[[str, int | None], None] | None:
         """Return the details popup's "Open in Studio" action, or ``None`` if this session may not use it."""
