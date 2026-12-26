@@ -329,22 +329,25 @@ def _live(version: str) -> str:
     return _LIVE.replace("{version}", version)
 
 
-async def _rerouted() -> None:
-    """Let the shell follow a registry batch, which it does on the page's loop after the batch.
+async def _rerouted(studio: Any, keymap: Any) -> None:
+    """Wait until the shell has followed a registry batch, which it does on the page's loop after the batch.
 
-    A fixed wait: the routing itself shows nothing on the page until a reveal is published.
+    The routing shows nothing until a reveal is published; the session's keymap, rebuilt in the
+    same callback just before it, is a new object once the shell has followed. ``keymap`` is the
+    one from before the batch.
     """
-    await asyncio.sleep(0.05)
+    assert await eventually(lambda: studio.session.context.keymap is not keymap), "the shell followed"
 
 
 async def test_an_editor_a_library_installs_while_the_page_is_open_answers_its_reveal(
     studio_user, studio, open_shell, editor_library
 ):
     await open_shell()
+    keymap = studio.session.context.keymap
 
     library = editor_library({"shows": _SHOWS, "live": _live("v1")})
     live = library.editor("live", "Live")
-    await _rerouted()
+    await _rerouted(studio, keymap)
     _publish(studio_user, studio, library.module("shows").ShowLive(binding_id="a"))
 
     assert shown_in(studio_user, EDIT) == binding(live, "a")
@@ -355,16 +358,18 @@ async def test_the_reveal_of_an_editor_a_library_took_out_opens_no_tab(
 ):
     """The signal outlives the editor: another library or core may still publish it."""
     await open_shell()
+    keymap = studio.session.context.keymap
     library = editor_library({"shows": _SHOWS, "live": _live("v1")})
     live = library.editor("live", "Live")
     show_live = library.module("shows").ShowLive
-    await _rerouted()
+    await _rerouted(studio, keymap)
     _publish(studio_user, studio, show_live(binding_id="a"))
     assert binding(live, "a") in tabs_in(studio_user, EDIT), "the editor answered while installed"
 
     drop_editor_library(library)
     assert await eventually(lambda: binding(live, "a") not in tabs_in(studio_user, EDIT))
-    await _rerouted()
+    # Before a negative assertion: give the shell's rebuild, queued on the loop, a turn to run.
+    await asyncio.sleep(0.05)
     _publish(studio_user, studio, show_live(binding_id="b"))
 
     assert [tab for tab in tabs_in(studio_user, EDIT) if tab.startswith(f"{library.identity.name}:")] == []
@@ -376,10 +381,11 @@ async def test_after_a_reload_only_the_new_class_answers_the_reveal(
     library = editor_library({"shows": _SHOWS, "live": _live("v1")})
     await open_shell()
     heard = library.module("shows").HEARD
+    keymap = studio.session.context.keymap
 
     with studio_user:
         reload_editors(library, "live", _live("v2"))
-    await _rerouted()
+    await _rerouted(studio, keymap)
     _publish(studio_user, studio, library.module("shows").ShowLive(binding_id="a"))
 
     assert heard == ["v2"]
