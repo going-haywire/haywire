@@ -1649,6 +1649,7 @@ window.addEventListener("wheel", function (e) {
 
         slot = self._managed_slots.get(slot_name) if slot_name else None
         if slot is None:
+            # EDIT, INFO and CONTEXT are built only when an editor for them existed at page build.
             logger.warning(
                 f"AppShell: reveal_editor '{editor_key}' targets slot '{slot_name}' "
                 "which is not hostable in the active workspace, skipping reveal"
