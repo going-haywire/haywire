@@ -30,7 +30,8 @@ widgets name tokens in CSS (`var(--hw-node-bg)`), and the cascade does the rest
 The tokens and what each is for are in the [design guide](../../reference/design-guide.md),
 section 2. A library registers its themes by adding the folder that holds them to the
 theme registry ([haybale canon](../../haybale/haybale-canon.md)); a changed theme file
-reloads like any other component.
+reloads like any other component, and an open page shows the new values at once when the
+theme is its workbench theme or the studio's node theme.
 
 ## Examples
 

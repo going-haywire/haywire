@@ -59,6 +59,8 @@ retraction) are in the [design guide](../../../reference/design-guide.md#9-layou
   ([ADR 0050](../../../adr/0050-keyboard-commands-are-editor-addressed-command-signals.md)).
   The keymap is rebuilt whenever an editor class is added, removed or reloaded, and the
   `@reveal_on` routing with it.
+- The page's workbench theme and the studio's node theme follow a reload of their classes
+  without a page load; a reload of any other theme changes nothing on the page.
 - The shell's subscriptions end with its page.
 
 ## Links

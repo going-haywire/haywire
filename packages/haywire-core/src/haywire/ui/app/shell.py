@@ -20,6 +20,7 @@ Session and calling AppShell.render().
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from collections.abc import Callable
 from contextlib import nullcontext
@@ -50,6 +51,7 @@ from haywire.ui.components.keymap import KeymapListener
 from haywire.ui.editor.identity import SlotName
 from haywire.ui.elements.path_fit import PATH_FIT_CSS
 from haywire.ui.keymap import build_keymap, report_new_keymap_problems
+from haywire.ui.themes.workbench import BaseTheme
 
 logger = logging.getLogger(__name__)
 
@@ -766,6 +768,7 @@ class AppShell:
         self._keymap_listener: KeymapListener | None = None  # page-wide key listener
         self._access_gate: AccessGate | None = None  # page-wide level-mode gate
         self._keymap_loop: asyncio.AbstractEventLoop | None = None  # loop the keymap is rebuilt on
+        self._theme_client: Any = None  # the page's client, which a theme reload writes to
         self._tier: AccessTier | None = None  # tier this page was rendered with
 
         # Bus subscriptions for workspace-mutation commands.
@@ -815,15 +818,22 @@ class AppShell:
         vars_str = " ".join(f"{k}: {v};" for k, v in css_vars.items())
         return f" :root {{ {vars_str} }}"
 
+    def _global_node_theme_key(self) -> str:
+        """The global node theme's registry key; empty when none is set or the setting is unknown."""
+        settings_registry = self.session.context.app.library_service.get_settings_registry()
+        try:
+            key, _ = settings_registry.resolve("ui.node.default.skin.studio_node_theme")
+        except KeyError:
+            return ""
+        return key or ""
+
     def _global_node_theme_vars(self) -> dict[str, str]:
         """Tier-1 vars from the globally selected node theme, or {} if unset."""
+        key = self._global_node_theme_key()
+        if not key:
+            return {}
         try:
-            context = self.session.context
-            settings_registry = context.app.library_service.get_settings_registry()
-            theme_registry = context.app.library_service.get_theme_registry()
-            key, _ = settings_registry.resolve("ui.node.default.skin.studio_node_theme")
-            if not key:
-                return {}
+            theme_registry = self.session.context.app.library_service.get_theme_registry()
             theme = theme_registry.get_node_theme(key)
         except Exception:
             logger.warning("Global node theme could not be resolved; using workbench values")
@@ -1154,6 +1164,7 @@ window.addEventListener("wheel", function (e) {
             self._render_statusbar()
 
         self._mount_keymap_listener()
+        self._mount_theme_reload()
         self._mount_access_gate()
         self._mount_tier_watch()
         # Last, so it follows every message the build above queued.
@@ -1401,6 +1412,55 @@ window.addEventListener("wheel", function (e) {
         self._editor_registry.add_batch_event_subscriber(self._on_editor_lifecycle)
         self._lifecycle_unsubs.append(
             lambda: self._editor_registry.remove_batch_event_subscriber(self._on_editor_lifecycle)
+        )
+
+    def _mount_theme_reload(self) -> None:
+        """Write the active themes on this page again when a theme batch adds or reloads either class.
+
+        A batch that brings neither the active workbench theme's class nor the global node theme's
+        changes nothing, and neither does one that removes it. The subscription ends with ``cleanup``.
+        """
+        self._theme_client = ui.context.client
+        registry = self.session.context.app.library_service.get_theme_registry()
+        registry.add_batch_event_subscriber(self._on_theme_lifecycle)
+        self._lifecycle_unsubs.append(
+            lambda: registry.remove_batch_event_subscriber(self._on_theme_lifecycle)
+        )
+
+    def _on_theme_lifecycle(self, events: list[LifeCycleEvent]) -> None:
+        keys = {event.registry_key for event in events if event.is_successful_event()}
+        loop = self._keymap_loop
+        if loop is None or not loop.is_running():
+            self._reapply_themes(keys)
+            return
+        # Hot-reload batches arrive on watcher/timer threads; the page's client is written from the loop.
+        loop.call_soon_threadsafe(self._reapply_themes, keys)
+
+    def _reapply_themes(self, keys: set[str]) -> None:
+        """Write the active workbench and node themes on ``:root`` again when ``keys`` holds either's key."""
+        workbench_key = self.session.context.active_workbench_theme_key
+        node_key = self._global_node_theme_key()
+        if not ({workbench_key, node_key} & keys):
+            return
+        theme_registry = self.session.context.app.library_service.get_theme_registry()
+        css_vars: dict[str, str] = {}
+        if workbench_key:
+            try:
+                css_vars = theme_registry.get_workbench(workbench_key).to_css_vars()
+            except KeyError:
+                logger.warning(
+                    "Workbench theme %r is not registered; writing the node theme alone",
+                    workbench_key,
+                )
+        # The node theme wins over the workbench's node tokens, as in the page's first stylesheet.
+        css_vars.update(self._global_node_theme_vars())
+        # Clear-then-set in one script: a token the new classes leave out falls back to the stylesheet.
+        tokens = json.dumps(list(BaseTheme._CSS_TOKEN_MAP.values()))
+        values = json.dumps(css_vars)
+        self._theme_client.run_javascript(
+            "const style = document.documentElement.style;"
+            f"for (const token of {tokens}) style.removeProperty(token);"
+            f"for (const [token, value] of Object.entries({values})) style.setProperty(token, value);"
         )
 
     def _mount_tier_watch(self) -> None:

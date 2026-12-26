@@ -25,10 +25,9 @@ class ThemeRegistry(BaseRegistry[BaseTheme]):
     Library themes are discovered automatically when a library calls
     theme_registry.add_folder(path, identity).
 
-    A hot-reloaded theme class replaces the old one under its key and takes
-    effect the next time a theme is applied: when the user picks one, or a
-    page loads. Nothing applies the active theme again on reload until #404
-    is fixed.
+    A hot-reloaded theme class replaces the old one under its key. An open
+    page applies it at once when it is the page's workbench theme or the
+    studio's node theme; any other theme takes it the next time it is applied.
     """
 
     # =========================================================================

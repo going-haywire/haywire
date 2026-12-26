@@ -42,7 +42,7 @@ own kind. Which libraries are watched is in
 | State | The old instance is disabled and a new one enabled; what it held is lost ([ADR 0103](../../adr/0103-an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh.md), [session and state](../session-and-state/session-and-state-arch.md#invariants)). |
 | Settings | The schema is registered again under the same keys, and the values in both settings files are read back for them. |
 | Panel, editor | The next draw builds it from the new class, and its panel or slot redraws, on the event loop. |
-| Theme | Takes effect the next time a theme is applied (picked, or a page loads); nothing applies the active one again on reload until [#404](https://github.com/going-haywire/haywire/issues/404) is fixed. |
+| Theme | Each open page writes its workbench theme and the studio's node theme again, on the event loop, when the class of either reloads. A graph's or a node's own node theme takes the new class the next time it is applied (picked, or its graph or card is drawn again). A theme removed stays on the page until another is picked or the page loads. |
 
 A structural change in a running graph stops the run; the graph starts again, assembled
 from scratch, under its `autorestart` policy ([execution](../execution/execution-arch.md#invariants)).
