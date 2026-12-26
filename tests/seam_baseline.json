@@ -1095,24 +1095,10 @@
  "tests/ui/test_panel_registry.py": {
   "private": 20
  },
- "tests/ui/test_session_manager.py": {
-  "mocks": 8,
-  "private": 2
- },
  "tests/ui/test_shell_keymap.py": {
   "call_asserts": 6,
   "mocks": 1,
   "private": 8
- },
- "tests/ui/test_signal_bus.py": {
-  "call_asserts": 3,
-  "mocks": 6,
-  "private": 1
- },
- "tests/ui/test_signals_vocabulary.py": {
-  "call_asserts": 10,
-  "mocks": 45,
-  "private": 2
  },
  "tests/ui/test_theme_registry.py": {
   "private": 3
