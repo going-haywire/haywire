@@ -18,7 +18,7 @@ import pytest
 
 from haywire.ui.components.number.drag import NumberDrag
 from haywire.ui.skin.factory import SkinFactory
-from tests.graph_editor.real_editor import OpenGraph, canvas_of, open_graph_editor
+from tests.graph_editor.real_editor import OpenGraph, canvas_of, open_graph_editor, open_graph_tabs
 from tests.ui.user_wait import eventually
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
@@ -74,6 +74,23 @@ async def test_a_card_registers_no_client_handler(studio_user, studio):
     assert [el for el in _card(studio_user, added.node_id).descendants() if isinstance(el, NumberDrag)], (
         "the card has widgets to check"
     )
+    assert _handlers(studio_user) == before
+
+
+async def test_remounting_the_canvas_adds_no_handler_to_the_page(studio_user, studio):
+    """A handler a torn-down canvas left on the page held it, and its graph, until the page went (#608).
+
+    The graph is a tab of a real edit slot, whose redraw remounts the editor's canvas.
+    """
+    (opened,) = (await open_graph_tabs(studio_user, studio, [[_ADD]])).graphs
+    canvas = canvas_of(studio_user)
+    before = _handlers(studio_user)
+
+    for _ in range(3):
+        with studio_user:
+            opened.wrapper.redraw()
+
+    assert canvas_of(studio_user) is not canvas, "the redraw mounted a new canvas"
     assert _handlers(studio_user) == before
 
 
