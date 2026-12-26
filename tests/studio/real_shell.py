@@ -22,13 +22,18 @@ from nicegui.testing import User
 _SLOT_TAB = "slot-tab:"  # the test id a slot gives each tab of its bar (``Slot._stamp_bar_item``)
 
 
-async def open_studio(user: User, studio: Any, shells: list[Any] | None = None) -> Any:
+async def open_studio(
+    user: User, studio: Any, shells: list[Any] | None = None, *, session: Any = None, path: str = "/"
+) -> Any:
     """Draw the studio's shell for ``studio.session`` on a page and open it; return the shell it drew.
 
     Every shell the page draws is appended to ``shells``: this one, and the one of each reload of
     the page later (a roster change of the principal's tier, the install modal's reload), which
     draws a new shell, here over the same session. The caller cleans each one up, as
     ``HaywireApp.on_client_deleted`` does for a closed window.
+
+    A second window is another ``User`` on the same simulation (``User(user.http_client)``) that
+    opens another ``path``, with the shell drawn for ``session``, such as ``studio.new_session()``.
 
     A test takes the ``open_shell`` fixture (``conftest.py``) instead, which cleans every shell up
     after the test.
@@ -40,13 +45,15 @@ async def open_studio(user: User, studio: Any, shells: list[Any] | None = None) 
     drawn = [] if shells is None else shells
     start = len(drawn)
 
-    @ui.page("/")
+    window_session = studio.session if session is None else session
+
+    @ui.page(path)
     def _page() -> None:
-        shell = AppShell(studio.session, registry)
+        shell = AppShell(window_session, registry)
         drawn.append(shell)
         shell.render()
 
-    await user.open("/")
+    await user.open(path)
     (shell,) = drawn[start:]
     return shell
 

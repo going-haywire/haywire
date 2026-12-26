@@ -79,6 +79,7 @@ def _pygments_doc_css() -> str:
 if TYPE_CHECKING:
     from haywire.core.access import AccessTier
     from haywire.core.session.session import Session
+    from haywire.core.settings.value import SettingValue
     from haywire.ui.app.aside_slot import AsideSlot
     from haywire.ui.editor.base import BaseEditor
     from haywire.ui.editor.registry import EditorRegistry
@@ -767,8 +768,8 @@ class AppShell:
         self._account_menu: object | None = None  # AccountMenuProvider, built lazily
         self._keymap_listener: KeymapListener | None = None  # page-wide key listener
         self._access_gate: AccessGate | None = None  # page-wide level-mode gate
-        self._theme_loop: asyncio.AbstractEventLoop | None = None  # loop a theme batch is written from
-        self._theme_client: Any = None  # the page's client, which a theme reload writes to
+        self._theme_loop: asyncio.AbstractEventLoop | None = None  # loop the page's themes are written from
+        self._theme_client: Any = None  # the page's client, which a theme pick and a theme reload write to
         self._tier: AccessTier | None = None  # tier this page was rendered with
 
         # Bus subscriptions for workspace-mutation commands.
@@ -843,38 +844,43 @@ class AppShell:
             return {}
         return theme.to_css_vars()
 
-    def _on_setting_changed(self, name: str, value) -> None:
-        """React to global setting changes that the shell cares about."""
+    def _on_setting_changed(self, name: str, value: SettingValue) -> None:
+        """Apply a theme pick on this shell's page, on the page's event loop whatever thread picked."""
         if name == "workbench.theme" and value.value:
-            self.apply_workbench_theme(value.value)
+            self._on_page_loop(self.apply_workbench_theme, value.value)
         elif name == "ui.node.default.skin.studio_node_theme":
-            self.apply_node_theme(value.value or "")
+            self._on_page_loop(self.apply_node_theme, value.value or "")
 
     def apply_node_theme(self, registry_key: str) -> None:
-        """Switch the page's global node theme to ``registry_key``; an empty key switches it off.
+        """Switch the shell's page to the global node theme ``registry_key``; an empty key switches it off.
 
         The page then shows the active workbench theme's tokens with the node theme's over them,
         as a page loaded afresh does. A token neither theme sets keeps no earlier theme's value.
+        Every open page's shell applies a pick of ``ui.node.default.skin.studio_node_theme``, so a
+        pick reaches every open page, whichever page or thread made it. Call it on the page's event
+        loop, once the shell has rendered.
         """
         try:
             workbench_key = self.session.context.active_workbench_theme_key or ""
-            self._write_themes(ui.context.client, workbench_key, registry_key)
+            self._write_themes(self._theme_client, workbench_key, registry_key)
         except Exception as e:
             logging.getLogger(__name__).error(f"Failed to apply node theme '{registry_key}': {e}")
 
     def apply_workbench_theme(self, registry_key: str) -> None:
-        """Switch the page's workbench theme to ``registry_key``.
+        """Switch the shell's page to the workbench theme ``registry_key``.
 
         Sets ``context.active_workbench_theme_key``, which emits its signal. The global node
         theme's tokens stay over the workbench theme's, as on a page loaded afresh. A key that is
-        not registered changes nothing.
+        not registered changes nothing. Every open page's shell applies a pick of
+        ``workbench.theme``, so a pick reaches every open page, whichever page or thread made it.
+        Call it on the page's event loop, once the shell has rendered.
         """
         try:
             context = self.session.context
             theme_registry = context.app.library_service.get_theme_registry()
             theme_registry.get_workbench(registry_key)
             context.active_workbench_theme_key = registry_key
-            self._write_themes(ui.context.client, registry_key, self._global_node_theme_key())
+            self._write_themes(self._theme_client, registry_key, self._global_node_theme_key())
             # The assignment above emits SessionContext.active_workbench_theme_key
             # synthetically; subscribers via @redraw_on(SessionContext.active_workbench_theme_key)
             # rebuild on that signal.
@@ -912,14 +918,7 @@ class AppShell:
         # Area-level tab panels must not scroll — editors own their scroll behaviour.
         # CSS vars are injected from the active WorkbenchTheme (no body.body--dark block).
         ui.add_css(self._build_initial_theme_css() + STATIC_CSS + _pygments_doc_css())
-
-        # A theme pick (the settings panel, the theme picker) writes one of these two keys.
-        settings_registry = self.session.context.app.library_service.get_settings_registry()
-        for key in ("workbench.theme", "ui.node.default.skin.studio_node_theme"):
-            settings_registry.subscribe(key, self._on_setting_changed)
-            self._lifecycle_unsubs.append(
-                partial(settings_registry.unsubscribe, key, self._on_setting_changed)
-            )
+        self._mount_theme_writes()
 
         # Subscription to Workspace-mutation handlers.
         self._lifecycle_unsubs.append(self.session.subscribe(Reveal, self._reveal_editor))
@@ -1172,7 +1171,6 @@ window.addEventListener("wheel", function (e) {
             self._render_statusbar()
 
         self._mount_keymap_listener()
-        self._mount_theme_reload()
         self._mount_access_gate()
         self._mount_tier_watch()
         # Last, so it follows every message the build above queued.
@@ -1417,33 +1415,54 @@ window.addEventListener("wheel", function (e) {
             lambda: self._editor_registry.remove_batch_event_subscriber(self._on_editor_lifecycle)
         )
 
-    def _mount_theme_reload(self) -> None:
-        """Write the active themes on this page again when a theme batch adds or reloads either class.
+    def _mount_theme_writes(self) -> None:
+        """Write this page's themes on each pick, and again when a theme batch adds or reloads either class.
 
-        A batch that brings neither the active workbench theme's class nor the global node theme's
-        changes nothing, and neither does one that removes it. A batch arriving off the event loop is
-        written on the loop the page was built on. The subscription ends with ``cleanup``.
+        A pick is a write of ``workbench.theme`` or ``ui.node.default.skin.studio_node_theme``, from
+        any page or thread. A batch that brings neither the active workbench theme's class nor the
+        global node theme's changes nothing, and neither does one that removes it. A pick or a batch
+        arriving off the event loop is written on the loop the page was built on. The subscriptions
+        end with ``cleanup``.
         """
+        # Captured before the subscriptions, which may fire from another thread at once.
         try:
             self._theme_loop = asyncio.get_running_loop()
         except RuntimeError:
             self._theme_loop = None
         self._theme_client = ui.context.client
+        settings_registry = self.session.context.app.library_service.get_settings_registry()
+        for key in ("workbench.theme", "ui.node.default.skin.studio_node_theme"):
+            settings_registry.subscribe(key, self._on_setting_changed)
+            self._lifecycle_unsubs.append(
+                partial(settings_registry.unsubscribe, key, self._on_setting_changed)
+            )
         registry = self.session.context.app.library_service.get_theme_registry()
         registry.add_batch_event_subscriber(self._on_theme_lifecycle)
         self._lifecycle_unsubs.append(
             lambda: registry.remove_batch_event_subscriber(self._on_theme_lifecycle)
         )
 
-    def _on_theme_lifecycle(self, events: list[LifeCycleEvent]) -> None:
-        keys = {event.registry_key for event in events if event.is_successful_event()}
+    def _on_page_loop(self, callback: Callable[..., None], *args: Any) -> None:
+        """Call ``callback(*args)`` on the page's loop: at once when already on it or when none runs."""
         loop = self._theme_loop
         if loop is None or not loop.is_running():
-            self._reapply_themes(keys)
+            callback(*args)
             return
-        # ThemeRegistry hands a batch over on the thread that reloaded (the file watcher's), unlike
-        # EditorRegistry, which hops to the loop itself; the page's client is written from the loop.
-        loop.call_soon_threadsafe(self._reapply_themes, keys)
+        try:
+            on_loop = asyncio.get_running_loop() is loop
+        except RuntimeError:
+            on_loop = False
+        if on_loop:
+            callback(*args)
+            return
+        # A setting and a ThemeRegistry batch arrive on the thread that wrote them (an agent's tool,
+        # the file watcher's), unlike an EditorRegistry batch, which hops to the loop itself; the
+        # page's client and the session's signals are written from the loop.
+        loop.call_soon_threadsafe(callback, *args)
+
+    def _on_theme_lifecycle(self, events: list[LifeCycleEvent]) -> None:
+        keys = {event.registry_key for event in events if event.is_successful_event()}
+        self._on_page_loop(self._reapply_themes, keys)
 
     def _reapply_themes(self, keys: set[str]) -> None:
         """Write the active workbench and node themes on ``:root`` again when ``keys`` holds either's key."""
