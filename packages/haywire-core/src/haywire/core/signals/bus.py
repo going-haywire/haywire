@@ -105,25 +105,6 @@ class SignalBus:
                     handler=getattr(handler, "__qualname__", repr(handler)),
                 )
 
-    # ------------------------------------------------------------------
-    # Introspection helpers — framework-internal; not part of the public
-    # author surface.
-    # ------------------------------------------------------------------
-
-    def subscriber_count(self, signal_type: type[Signal]) -> int:
-        """Return the number of handlers currently subscribed to ``signal_type``.
-
-        Used by tests and diagnostics. Not part of the author API.
-        """
-        return len(self._handlers.get(signal_type, ()))
-
-    def subscribed_types(self) -> tuple[type[Signal], ...]:
-        """Return every signal class that currently has at least one handler.
-
-        Used by tests and diagnostics. Not part of the author API.
-        """
-        return tuple(self._handlers.keys())
-
     def clear(self) -> None:
         """Drop every subscription. Used by ``Session.cleanup()``."""
         self._handlers.clear()

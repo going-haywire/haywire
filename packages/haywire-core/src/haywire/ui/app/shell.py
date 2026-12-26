@@ -767,7 +767,7 @@ class AppShell:
         self._account_menu: object | None = None  # AccountMenuProvider, built lazily
         self._keymap_listener: KeymapListener | None = None  # page-wide key listener
         self._access_gate: AccessGate | None = None  # page-wide level-mode gate
-        self._keymap_loop: asyncio.AbstractEventLoop | None = None  # loop the keymap is rebuilt on
+        self._theme_loop: asyncio.AbstractEventLoop | None = None  # loop a theme batch is written from
         self._theme_client: Any = None  # the page's client, which a theme reload writes to
         self._tier: AccessTier | None = None  # tier this page was rendered with
 
@@ -1403,14 +1403,9 @@ window.addEventListener("wheel", function (e) {
 
         The keymap and the ``@reveal_on`` routing are rebuilt whenever the
         editor registry reports a lifecycle batch; the subscription ends with
-        ``cleanup``. A registry batch arriving off the event loop is rebuilt
-        on the loop the page was built on. A tier change does not rebuild it: the page reloads instead
-        (``_on_roster_changed``), which builds a fresh keymap.
+        ``cleanup``. The registry hands each batch over on the event loop. A tier change does not
+        rebuild it: the page reloads instead (``_on_roster_changed``), which builds a fresh keymap.
         """
-        try:
-            self._keymap_loop = asyncio.get_running_loop()
-        except RuntimeError:
-            self._keymap_loop = None
         self._keymap_listener = KeymapListener(
             on_command=self._on_key_command, on_target=self._on_key_target
         )
@@ -1424,8 +1419,13 @@ window.addEventListener("wheel", function (e) {
         """Write the active themes on this page again when a theme batch adds or reloads either class.
 
         A batch that brings neither the active workbench theme's class nor the global node theme's
-        changes nothing, and neither does one that removes it. The subscription ends with ``cleanup``.
+        changes nothing, and neither does one that removes it. A batch arriving off the event loop is
+        written on the loop the page was built on. The subscription ends with ``cleanup``.
         """
+        try:
+            self._theme_loop = asyncio.get_running_loop()
+        except RuntimeError:
+            self._theme_loop = None
         self._theme_client = ui.context.client
         registry = self.session.context.app.library_service.get_theme_registry()
         registry.add_batch_event_subscriber(self._on_theme_lifecycle)
@@ -1435,11 +1435,12 @@ window.addEventListener("wheel", function (e) {
 
     def _on_theme_lifecycle(self, events: list[LifeCycleEvent]) -> None:
         keys = {event.registry_key for event in events if event.is_successful_event()}
-        loop = self._keymap_loop
+        loop = self._theme_loop
         if loop is None or not loop.is_running():
             self._reapply_themes(keys)
             return
-        # Hot-reload batches arrive on watcher/timer threads; the page's client is written from the loop.
+        # ThemeRegistry hands a batch over on the thread that reloaded (the file watcher's), unlike
+        # EditorRegistry, which hops to the loop itself; the page's client is written from the loop.
         loop.call_soon_threadsafe(self._reapply_themes, keys)
 
     def _reapply_themes(self, keys: set[str]) -> None:
@@ -1494,12 +1495,8 @@ window.addEventListener("wheel", function (e) {
         )
 
     def _on_editor_lifecycle(self, _events: list[LifeCycleEvent]) -> None:
-        loop = self._keymap_loop
-        if loop is None or not loop.is_running():
-            self._on_editors_changed()
-            return
-        # Hot-reload batches arrive on watcher/timer threads; the session bus runs on the loop.
-        loop.call_soon_threadsafe(self._on_editors_changed)
+        """Rebuild the keymap and reveal routing; the editor registry delivers each batch on the loop."""
+        self._on_editors_changed()
 
     def _on_editors_changed(self) -> None:
         """Rebuild what this page derives from the registered editor classes: keymap and reveal routing."""
