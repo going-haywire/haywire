@@ -5738,7 +5738,10 @@ retraction) are in the <a href="../../../../reference/design-guide/#9-layout-ana
   or a <a href="../../../../reference/api/RevealSignal/"><code>RevealSignal</code></a> subclass an editor class claims
   with <a href="../../../../reference/api/reveal_on/"><code>@reveal_on</code></a>, finds or adds the tab there, makes
   it active and opens a collapsed, folded or closed slot. A reveal is dropped with a warning
-  when that slot is not on the page, or when an <code>on_payload</code> editor gets no binding id.</li>
+  when that slot is not on the page, or when an <code>on_payload</code> editor gets no binding id.
+  The classes a <code>RevealSignal</code> is offered to are rebuilt with the keymap: an editor class a
+  library installs while the page is open is offered it, one taken out is not, and a
+  reloaded class is offered it in place of the old one, without a reload.</li>
 <li><a href="../../../../reference/api/Close/"><code>Close</code></a> closes every tab with its binding id in this
   session; <a href="../../../../reference/api/BroadcastClose/"><code>BroadcastClose</code></a> does so in every
   session, for a thing that is gone for everyone.</li>
@@ -5757,7 +5760,8 @@ retraction) are in the <a href="../../../../reference/design-guide/#9-layout-ana
   Only that tab's editor gets it, and only when the principal's tier meets the command's
   requirement; a denied shortcut says which access it needs
   (<a href="../../../../adr/0050-keyboard-commands-are-editor-addressed-command-signals/">ADR 0050</a>).
-  The keymap is rebuilt whenever an editor class is added, removed or reloaded.</li>
+  The keymap is rebuilt whenever an editor class is added, removed or reloaded, and the
+  <code>@reveal_on</code> routing with it.</li>
 <li>The shell's subscriptions end with its page.</li>
 </ul>
 <h2 id="links">Links<a class="headerlink" href="#links" title="Permanent link">&para;</a></h2>
