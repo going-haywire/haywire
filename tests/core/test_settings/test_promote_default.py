@@ -112,9 +112,21 @@ def _seeded_node_cls():
     from haywire.core.node import BaseNode, NodeType, node
     from haywire.core.settings import bag
 
+    class NodeFaced(NodeSettings):
+        """`Faced`'s fields, declared again for this node alone.
+
+        `@node` stamps the key `faced.<field>` on the bag class's descriptors
+        themselves, inherited ones included, so neither `Faced` nor a subclass
+        of it will do: every bare `Faced()` in the process would then store
+        `faced.shown` where the tests above expect `shown`.
+        """
+
+        shown = setting[INT](5, label="Shown", promote_default=PortType.CONFIG)
+        hidden = setting[BOOL](False, label="Hidden")
+
     @node(label="Promote Default Probe", menu="testing/testbed", node_type=NodeType.DATA)
     class _Probe(BaseNode):
-        faced = bag(Faced)
+        faced = bag(NodeFaced)
 
         def init(self):
             self.add(BOOL.as_inlet("plain", label="Plain"))
