@@ -126,7 +126,7 @@ def run_share_cli(
 
     def dispatch() -> None:
         try:
-            if pr and (first_release or resume):
+            if pr and resume:
                 _refuse_pr_combination(out)
             elif status:
                 _run_status(pipeline, out)
@@ -151,10 +151,15 @@ def run_share_cli(
 
 
 def _refuse_pr_combination(out: Outcome) -> None:
-    print("--pr cannot be combined with --first-release or --resume: a release PR makes no tag.")
+    print("--pr cannot be combined with --resume: a release PR makes no tag to resume.")
     out.state, out.exit_code, out.next_command = State.USAGE.value, EXIT_USAGE, _STATUS_COMMAND
-    out.failure = {"code": "usage", "message": "--pr with --first-release or --resume"}
+    out.failure = {"code": "usage", "message": "--pr with --resume"}
     print("STATE: USAGE")
+
+
+def _pr_suffix(pipeline: SharePipeline) -> str:
+    """`` --pr`` when this run releases through a PR, so a next command it names does too."""
+    return " --pr" if pipeline.pr_mode else ""
 
 
 def _classify(failure: PreconditionFailure) -> tuple[int, str]:
@@ -345,6 +350,11 @@ def _push_release_branch(pipeline: SharePipeline, out: Outcome, *, base: str, ti
         out.state, out.pr_url = State.RELEASE_PR_OPEN.value, pr_url
         print(f"✓ Opened the release PR\nPR: {pr_url}")
         print(f"Release PR open, not merged: merge it to release v{pipeline.version}.")
+        if pipeline.first_release:
+            print(
+                "First release: the merge starts publish.yml, which tags the merge commit and "
+                "creates the PyPI project(s)."
+            )
         print(f"STATE: {out.state}")
         return
     out.state = State.RELEASE_BRANCH_PUSHED.value
@@ -394,7 +404,7 @@ def _run_publish(
                     message="Some names already exist on PyPI, so this release needs a new version.",
                     remedy="Add --bump (patch|minor|major|X.Y.Z); the new library takes the same version.",
                     code="first_release_needs_bump",
-                    next_command=f"{_FIRST_RELEASE_COMMAND} --bump patch",
+                    next_command=f"{_FIRST_RELEASE_COMMAND} --bump patch{_pr_suffix(pipeline)}",
                 ),
                 pipeline.repo_root,
             )
@@ -418,7 +428,7 @@ def _run_publish(
                     message=str(exc),
                     remedy="That version is already tagged, so a first release needs a new one.",
                     code="first_release_tag_exists",
-                    next_command=f"{_FIRST_RELEASE_COMMAND} --bump patch",
+                    next_command=f"{_FIRST_RELEASE_COMMAND} --bump patch{_pr_suffix(pipeline)}",
                 ),
                 pipeline.repo_root,
             )

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import os
 import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -455,6 +458,20 @@ def test_a_missing_pypi_name_stops_for_the_owner_and_names_the_next_command(
     assert _tags(pypi_project) == []
 
 
+def test_a_pr_run_that_stops_for_a_missing_pypi_name_names_the_first_release_through_a_pr(
+    pypi_project: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """#295: once the PR gate is on, a first release that pushes to the default branch is refused."""
+    from haywire_studio.packaging.share_cli import EXIT_HUMAN_NEEDED, run_share_cli
+
+    _pypi(monkeypatch, False)
+    code = run_share_cli(repo_root=pypi_project, bump="patch", message=None, pr=True, json_output=True)
+
+    assert code == EXIT_HUMAN_NEEDED
+    stop = json.loads(capsys.readouterr().out)["stop"]
+    assert stop["then"] == "uv run --frozen haywire share --first-release --pr"
+
+
 def test_first_release_tags_the_declared_version_without_bumping(
     pypi_project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -652,7 +669,15 @@ def test_the_owner_checklist_lists_only_the_missing_names_and_asks_for_a_bump(
 # ── --pr: a release through a pull request ──────────────────────────────────
 
 
-def _pr_run(project: Path, *, gh: str | None = None, gh_result=None, gh_calls: list | None = None):
+def _pr_run(
+    project: Path,
+    *,
+    gh: str | None = None,
+    gh_result=None,
+    gh_calls: list | None = None,
+    bump: str | None = "patch",
+    first_release: bool = False,
+):
     """A ``--pr`` run. *gh* is where ``shutil.which`` finds gh (None: not installed),
     *gh_result* what running it returns; *gh_calls* collects the command lines run.
     """
@@ -665,7 +690,9 @@ def _pr_run(project: Path, *, gh: str | None = None, gh_result=None, gh_calls: l
         patch.object(release_pr.shutil, "which", return_value=gh),
         patch.object(release_pr, "run", return_value=gh_result) as gh_run,
     ):
-        code = run_share_cli(repo_root=project, bump="patch", message=None, pr=True)
+        code = run_share_cli(
+            repo_root=project, bump=bump, message=None, pr=True, first_release=first_release
+        )
     if gh_calls is not None:
         gh_calls += [call.args[0] for call in gh_run.call_args_list]
     return code
@@ -820,11 +847,90 @@ def test_pr_mode_refuses_a_branch_that_already_exists_and_reverts(project: Path,
     assert _git_out(project, "status", "--porcelain") == ""
 
 
-@pytest.mark.parametrize("other", [{"resume": True}, {"first_release": True}])
-def test_pr_cannot_be_combined_with_resume_or_first_release(project: Path, other: dict) -> None:
+def test_pr_cannot_be_combined_with_resume(project: Path) -> None:
+    from haywire_studio.packaging.share_cli import EXIT_USAGE, run_share_cli
+
+    assert run_share_cli(repo_root=project, bump="patch", message=None, pr=True, resume=True) == EXIT_USAGE
+
+
+def test_a_first_release_through_a_pr_opens_the_release_pr_of_the_declared_version(
+    pypi_project: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """#295: once the PR gate is on, the first release cannot push to the default branch."""
+    from haywire.core.publishing.git import GitResult
+
+    _pypi(monkeypatch, False)
+    before = _git_out(pypi_project, "rev-parse", "HEAD")
+    calls: list = []
+    ok = GitResult(True, "https://github.com/o/r/pull/9\n", "", 0)
+
+    code = _pr_run(
+        pypi_project, gh="/usr/bin/gh", gh_result=ok, gh_calls=calls, bump=None, first_release=True
+    )
+
+    assert code == 0
+    assert "STATE: RELEASE_PR_OPEN" in capsys.readouterr().out
+    [args] = calls
+    assert args[args.index("--head") + 1] == "release/v0.3.1"
+    assert _tags(pypi_project) == []
+    assert _git_out(pypi_project, "rev-parse", "HEAD") == before
+    assert "refs/heads/release/v0.3.1" in _git_out(pypi_project, "ls-remote", "--heads", "origin")
+    release = _git_out(pypi_project, "show", "release/v0.3.1:barn/haybale-alpha/pyproject.toml")
+    assert toml.loads(release)["project"]["version"] == "0.3.1"
+
+
+def test_status_reports_an_open_first_release_pr_until_its_merge(
+    pypi_project: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """A first-release PR keeps the version, so the version alone cannot show that it waits."""
     from haywire_studio.packaging.share_cli import run_share_cli
 
-    assert run_share_cli(repo_root=project, bump="patch", message=None, pr=True, **other) == 64
+    _pypi(monkeypatch, False)
+    _pr_run(pypi_project, bump=None, first_release=True)
+    capsys.readouterr()
+
+    run_share_cli(repo_root=pypi_project, bump=None, message=None, status=True)
+    assert "STATE: RELEASE_PR_OPEN" in capsys.readouterr().out
+
+    _git_out(pypi_project, "merge", "--squash", "release/v0.3.1")
+    _git_out(pypi_project, "commit", "-m", "chore: share v0.3.1 (#1)")
+    run_share_cli(repo_root=pypi_project, bump=None, message=None, status=True)
+    assert "RELEASE_PR_OPEN" not in capsys.readouterr().out
+
+
+def test_the_merge_of_a_first_release_pr_is_what_publish_yml_releases(
+    pypi_project: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """#295: the release PR keeps the version, so the planner must see the release some other way."""
+    from haywire_studio.publish_workflow import render_publish_plan
+
+    _pypi(monkeypatch, False)
+    assert _pr_run(pypi_project, bump=None, first_release=True) == 0
+    default = _git_out(pypi_project, "rev-parse", "--abbrev-ref", "HEAD")
+    before = _git_out(pypi_project, "rev-parse", "HEAD")
+    _git_out(pypi_project, "merge", "--squash", "release/v0.3.1")
+    _git_out(pypi_project, "commit", "-m", "chore: share v0.3.1 (#1)")
+
+    planner = tmp_path / "publish_plan.py"
+    planner.write_text(render_publish_plan())
+    output = tmp_path / "gh_output"
+    env = {
+        **os.environ,
+        "GITHUB_OUTPUT": str(output),
+        "GITHUB_EVENT_NAME": "push",
+        "GITHUB_REF_TYPE": "branch",
+        "GITHUB_REF_NAME": default,
+        "DEFAULT_BRANCH": default,
+        "BEFORE_SHA": before,
+    }
+    run = subprocess.run(
+        [sys.executable, "-I", str(planner)], cwd=pypi_project, env=env, capture_output=True, text=True
+    )
+
+    assert run.returncode == 0, run.stdout
+    plan = dict(line.split("=", 1) for line in output.read_text().splitlines())
+    assert (plan["enabled"], plan["tag"]) == ("true", "v0.3.1")
+    assert [item["dist"] for item in json.loads(plan["matrix"])] == ["haybale-alpha"]
 
 
 def test_the_host_provides_the_link_that_opens_the_pr() -> None:

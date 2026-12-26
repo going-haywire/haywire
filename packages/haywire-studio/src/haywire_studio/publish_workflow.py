@@ -27,8 +27,10 @@ PLAN_SCRIPT = '''\
 """Decide what publish.yml does. Standard library only; reads the checked-out project.
 
 Writes ``enabled``, ``matrix``, ``standalone`` and ``tag`` to $GITHUB_OUTPUT. ``tag`` is set
-only for a push to the default branch that changed the libraries' versions without a tag:
-the workflow then creates it. Exits 1, with a message, when
+only for a push to the default branch that releases a version without a tag: the workflow
+then creates it. Such a push changed the libraries' versions (a merged release PR), or kept
+them and pinned marketstall.toml to the untagged version (a merged first-release PR, which
+publishes the version already declared). Exits 1, with a message, when
 publishing was requested but the run cannot be trusted to publish the right thing.
 """
 
@@ -113,6 +115,18 @@ def git(*args):
     return subprocess.run(["git", *args], capture_output=True, text=True)
 
 
+def marketstall_refs(revision):
+    """The set of refs the marketstall rows name at *revision*; empty without a marketstall."""
+    shown = git("show", f"{revision}:marketstall.toml")
+    if shown.returncode != 0:
+        return set()
+    try:
+        rows = tomllib.loads(shown.stdout).get("haybales", [])
+    except tomllib.TOMLDecodeError:
+        return set()
+    return {row.get("ref", "") for row in rows if isinstance(row, dict)}
+
+
 if on_default_branch:
     versions = {item["version"] for item in libraries}
     before = os.environ.get("BEFORE_SHA", "")
@@ -126,7 +140,9 @@ if on_default_branch:
         old = git("show", f"{before}:{item['path']}/pyproject.toml")
         if old.returncode == 0:
             earlier.add((item["dist"], tomllib.loads(old.stdout)["project"]["version"]))
-    if earlier == {(item["dist"], item["version"]) for item in libraries}:
+    # share pins every marketstall row to the tag it releases; a first release keeps the version.
+    first_release = marketstall_refs("HEAD") == {tag} and marketstall_refs(before) != {tag}
+    if earlier == {(item["dist"], item["version"]) for item in libraries} and not first_release:
         print("The versions did not change in this push: nothing to release.")
         emit(False, [], standalone)
         sys.exit(0)
@@ -152,7 +168,8 @@ name: Publish
 # Publishes every barn/* library to PyPI on a version tag, when the root
 # pyproject.toml declares  [tool.haywire.marketstall] distribute = "pypi".
 # With any other value the run ends green without publishing.
-# A push to the default branch that changes the versions (the merge of a release PR)
+# A push to the default branch that changes the versions (the merge of a release PR),
+# or that pins marketstall.toml to an untagged version (the merge of a first-release PR),
 # tests, builds, tags the merge commit and publishes in this one run.
 # To retry a failed run: gh workflow run publish.yml --ref vX.Y.Z
 # Every action is pinned to a commit, its version in the comment.

@@ -84,10 +84,11 @@ uv run haywire share --dry-run      # report only; writes nothing
 uv run haywire share --status       # one state and the next step; writes nothing
 uv run haywire share --resume       # finish a release that was committed but not pushed
 uv run haywire share --bump patch --pr   # release through a pull request (§7.2)
+uv run haywire share --first-release --pr   # the first PyPI release, through a pull request
 ```
 
 One mode, non-interactive. Every answer comes from a flag or takes its inert
-default (every flag: [`haywire share`](../reference/cli/share.md)). Requires `--bump` (`patch|minor|major` or an explicit `X.Y.Z`).
+default (every flag: [`haywire share`](../reference/cli/share.md)). Requires `--bump` (`patch|minor|major` or an explicit `X.Y.Z`), except with `--first-release`, which publishes the declared version.
 
 It does not refuse over dependency drift. An **undeclared import** is declared
 for you — that one breaks a consumer's install and declaring it is
@@ -125,7 +126,7 @@ missing tag if needed and pushes. It never writes a new version. A marker file,
 `.git/haywire-share.json`, records the one state a tag cannot show (a commit
 whose tag step failed); it is removed when the push succeeds.
 
-`--first-release` creates the PyPI project(s) when the project declares `distribute = "pypi"`; see [publish-to-pypi §6](./publish-to-pypi.md#6-the-first-release).
+`--first-release` creates the PyPI project(s) when the project declares `distribute = "pypi"`; with `--pr` it does so through a release PR (§7.2). See [publish-to-pypi §6](./publish-to-pypi.md#6-the-first-release).
 
 `--status` prints the state and ends with a `STATE:` line: `READY`, `RELEASED`,
 `NOTHING_TO_RELEASE`, `UNPUSHED`, `RELEASE_BRANCH_PUSHED`, `RELEASE_PR_OPEN`,
@@ -523,16 +524,24 @@ and gives the `gh pr create` command on its `NEXT:` line.
 The merge is the release. Two things tag the merge commit and publish it:
 
 - **The generated `publish.yml`** (GitHub): a push to the default branch that changes the
-  libraries' versions tests, builds, tags the merge commit and publishes in one run. See
-  [publish-to-pypi §4](./publish-to-pypi.md#4-the-workflow). A project created before this
-  copies the two files from a fresh `haywire init`.
+  libraries' versions, or the merge of a first-release PR, tests, builds, tags the merge
+  commit and publishes in one run. See
+  [publish-to-pypi §4](./publish-to-pypi.md#4-the-workflow), which also says how a project
+  whose workflow predates the first release through a PR gets the new one.
 - **`share --resume`** (any host, or a project without the workflow): after pulling the
   merged default branch, `share --status` reports `RELEASE_MERGED`; `share --resume` tags that
-  commit and pushes the tag. It never writes a version.
+  commit and pushes the tag. It never writes a version. It needs an earlier release tag to
+  compare with, so it does not tag a merged first release: the workflow does.
+
+**The first PyPI release** goes the same way once the default branch only accepts pull
+requests: `share --first-release --pr`, after the owner's steps
+([publish-to-pypi §6](./publish-to-pypi.md#6-the-first-release)). Its release PR keeps the
+declared version unless `--bump` is given too; `--status` still reports it as
+`RELEASE_PR_OPEN` until the merge.
 
 `--pr` is opt-in and leaves the plain path alone: a project that releases from its default
-branch never sees it. It cannot be combined with `--first-release` or `--resume`, and the
-Share editor does not offer it.
+branch never sees it. It cannot be combined with `--resume`: a release PR makes no tag to
+resume. The Share editor does not offer it.
 
 ## 8. Common pitfalls
 
