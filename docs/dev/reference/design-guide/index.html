@@ -6098,6 +6098,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#98-aside-column" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.8 Aside Column
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -7830,6 +7841,17 @@
     <span class="md-ellipsis">
       
         9.7 Bottom Area Retraction
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#98-aside-column" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.8 Aside Column
       
     </span>
   </a>
@@ -10023,20 +10045,24 @@ focus. The <code>--editing</code> and <code>--dragging</code> CSS classes handle
 </span><span id="__span-41-10"><a id="__codelineno-41-10" name="__codelineno-41-10" href="#__codelineno-41-10"></a>│      │      │  │     (flex: 1)     │  │      │        │
 </span><span id="__span-41-11"><a id="__codelineno-41-11" name="__codelineno-41-11" href="#__codelineno-41-11"></a>│      │      │  │                   │  │      │        │
 </span><span id="__span-41-12"><a id="__codelineno-41-12" name="__codelineno-41-12" href="#__codelineno-41-12"></a>│      │      │  ├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤  │      │        │
-</span><span id="__span-41-13"><a id="__codelineno-41-13" name="__codelineno-41-13" href="#__codelineno-41-13"></a>│      │      │  │ BottomTabBar ▾    │  │      │        │ ← always-visible when INFO slot has tabs
+</span><span id="__span-41-13"><a id="__codelineno-41-13" name="__codelineno-41-13" href="#__codelineno-41-13"></a>│      │      │  │ BottomTabBar      │  │      │        │ ← always-visible when INFO slot has tabs
 </span><span id="__span-41-14"><a id="__codelineno-41-14" name="__codelineno-41-14" href="#__codelineno-41-14"></a>│      │      │  ├───────────────────┤  │      │        │
-</span><span id="__span-41-15"><a id="__codelineno-41-15" name="__codelineno-41-15" href="#__codelineno-41-15"></a>│      │      │  │  INFO Slot area   │  │      │        │ ← collapsible via chevron or drag
+</span><span id="__span-41-15"><a id="__codelineno-41-15" name="__codelineno-41-15" href="#__codelineno-41-15"></a>│      │      │  │  INFO Slot area   │  │      │        │ ← collapsible via the active tab or drag
 </span><span id="__span-41-16"><a id="__codelineno-41-16" name="__codelineno-41-16" href="#__codelineno-41-16"></a>│      │      │  │   (optional)      │  │      │        │
 </span><span id="__span-41-17"><a id="__codelineno-41-17" name="__codelineno-41-17" href="#__codelineno-41-17"></a>│      │      │  └───────────────────┘  │      │        │
 </span><span id="__span-41-18"><a id="__codelineno-41-18" name="__codelineno-41-18" href="#__codelineno-41-18"></a>├──────┴──────┴─────────────────────────┴──────┴────────────────┤
 </span><span id="__span-41-19"><a id="__codelineno-41-19" name="__codelineno-41-19" href="#__codelineno-41-19"></a>│  StatusBar  (24px)             statusbar-bg, border-top       │
 </span><span id="__span-41-20"><a id="__codelineno-41-20" name="__codelineno-41-20" href="#__codelineno-41-20"></a>└───────────────────────────────────────────────────────────────┘
 </span></code></pre></div>
-<p>Every slot = a <strong>bar</strong> (control strip) + an <strong>area</strong> (content panel). The ACTION
-and CONTEXT slots (left and right edges) have vertical icon bars (ActivityBar /
-ContextBar) classed with <code>hw-slot-bar hw-slot-bar-icons</code>; the EDIT and INFO slots
-(centre and bottom) have horizontal tab bars (MainTabBar / BottomTabBar) classed
-with <code>hw-slot-bar hw-slot-bar-tabs</code>. See §9.7 for the INFO-slot retraction rules.</p>
+<p>Every slot = a <strong>bar</strong> (control strip) + an <strong>area</strong> (content panel). The EDIT,
+INFO and ASIDE slots have horizontal tab bars (MainTabBar / BottomTabBar /
+AsideTabBar): a 36px row classed <code>hw-slot-bar</code> holding tabs classed
+<code>hw-slot-bar-tabs</code>. The ACTION and CONTEXT slots (left and right edges) have
+vertical icon rails (ActivityBar / ContextBar): a 48px column on
+<code>--hw-bg-sidebar</code> that carries no class of its own, holding vertical tabs
+classed <code>hw-icon-bar-tabs</code>. The strip above an ACTION or CONTEXT editor is the
+editor's own <code>hui.slot_header</code> (§8.1a). See §9.7 for the INFO-slot retraction
+rules and §9.8 for the ASIDE column, which the diagram leaves out.</p>
 <h3 id="92-editor-container">9.2 Editor Container<a class="headerlink" href="#92-editor-container" title="Permanent link">&para;</a></h3>
 <p>Every editor is wrapped in a <code>.hw-panel</code> container by the shell. This container
 provides the global text colour cascade and icon dim rules. Editors do not need
@@ -10179,10 +10205,20 @@ never drift.</p>
   contribute to flex layout — so the divider sits directly against the top
   edge of the tab bar row.</li>
 </ul>
-<p><strong>Persistence:</strong> Only the INFO slot snapshot's <code>visible</code>, <code>size</code>, and
-<code>active_key</code> survive save/load cycles. The tab roster itself is re-derived from
-the editor registry on every load so newly-installed INFO-slot editors appear
-automatically without requiring users to reset their workspace.</p>
+<p><strong>Persistence:</strong> A saved layout keeps the INFO slot as it keeps EDIT:
+<code>visible</code>, <code>size</code>, <code>active_key</code> and its <code>on_context</code> and <code>on_payload</code> tabs. Its
+<code>required</code> editors are not saved; they come from the editor registry on every
+load, so a newly installed INFO editor appears without resetting the layout.
+What the layout file holds:
+<a href="../../architecture/studio/app-shell/app-shell-arch/#parts">app-shell architecture</a>.</p>
+<h3 id="98-aside-column">9.8 Aside Column<a class="headerlink" href="#98-aside-column" title="Permanent link">&para;</a></h3>
+<p>The ASIDE slot is a full-height column between the EDIT/INFO column and
+CONTEXT: an AsideTabBar over its area, with no rail. It starts closed and
+360px wide unless the saved layout says otherwise (<code>AppShell._build_managed_slot</code>
+in <code>shell.py</code>); it never narrows below 150px. Closed, the whole column leaves
+the layout, tab bar included, and the TopBar's Aside toggle or a reveal opens
+it again. It resizes by the side slots' drag handle (<code>hw-area-divider</code>, §9.5)
+on its left edge, which leaves the layout with the column.</p>
 <hr />
 <h2 id="10-naming-conventions">10. Naming Conventions<a class="headerlink" href="#10-naming-conventions" title="Permanent link">&para;</a></h2>
 <h3 id="101-terminology">10.1 Terminology<a class="headerlink" href="#101-terminology" title="Permanent link">&para;</a></h3>
@@ -10234,7 +10270,7 @@ bar (SurfaceToolbar). Use these names consistently in code and comments:</p>
 <td>BottomTabBar</td>
 <td>INFO slot (bottom)</td>
 <td>tabs</td>
-<td>INFO slot tab switcher + retract chevron</td>
+<td>INFO slot tab switcher; the active tab folds the area (§9.7)</td>
 </tr>
 <tr>
 <td>AsideTabBar</td>
@@ -10284,15 +10320,15 @@ bars (ActivityBar / ContextBar), not the ACTION/CONTEXT slot content areas.</p>
 </tr>
 <tr>
 <td><code>hw-slot-bar</code></td>
-<td>Base class applied to every slot bar (icons or tabs)</td>
+<td>Tab bar row of EDIT, INFO and ASIDE</td>
 </tr>
 <tr>
 <td><code>hw-slot-bar-tabs</code></td>
-<td>Tabbed slot bar modifier (MainTabBar, BottomTabBar)</td>
+<td>Tabs of that row (MainTabBar, BottomTabBar, AsideTabBar)</td>
 </tr>
 <tr>
-<td><code>hw-slot-bar-icons</code></td>
-<td>Icon slot bar modifier (ActivityBar, ContextBar)</td>
+<td><code>hw-icon-bar-tabs</code></td>
+<td>Vertical tabs of the icon rails (ActivityBar, ContextBar); the rail's column has no class</td>
 </tr>
 <tr>
 <td><code>hw-cm-isolate</code></td>

@@ -8962,7 +8962,7 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>hw-slot-bar</strong></td>
-<td>CSS class of the tab bar row of EDIT and INFO</td>
+<td>CSS class of the tab bar row of EDIT, INFO and ASIDE</td>
 <td>hw-tabs (deprecated)</td>
 </tr>
 <tr>
@@ -9551,7 +9551,7 @@ Macro is registered and placed.</p>
 <li><strong>"panel"</strong> in CSS token names (<code>--hw-panel-*</code>) refers to the <code>.hw-panel</code> editor container, not the <strong>Panel</strong> sub-component concept. The CSS token <code>--hw-panel-bg</code> is the background of the editor container, not a per-Panel background.</li>
 <li><strong>"area" vs "slot"</strong>: <strong>Slot</strong> is the canonical term for workspace positions. <strong>Area</strong> and <strong>canvas_area</strong> are deprecated. The term "area" now refers only to the content region within a slot (the part next to the bar). Each slot = bar + area; use <strong>Slot</strong> for the whole position, "area" (lowercase, informal) only for the content pane if disambiguation is needed.</li>
 <li><strong>slot names — <code>left</code>/<code>right</code>/<code>main</code>/<code>bottom</code> are removed</strong>: the four slots are now the semantic <strong>SlotName</strong> members <strong>ACTION</strong> / <strong>CONTEXT</strong> / <strong>EDIT</strong> / <strong>INFO</strong> (the centre slot, once "middle" then "main", is now <strong>EDIT</strong>). The old position strings — and the older "middle" — are no longer accepted: the <code>@editor</code> decorator raises <code>ValueError</code> on them and <code>workspace_state.json</code> files keyed by the old names fall back to defaults (no migration shim; the rename was a clean break). Use the <code>SlotName</code> member or its lowercase string value (<code>'action'</code>/<code>'context'</code>/<code>'edit'</code>/<code>'info'</code>) in code.</li>
-<li><strong>"hw-tabs" vs "hw-slot-bar-tabs"</strong>: The CSS class <code>hw-tabs</code> is deprecated. Use <code>hw-slot-bar</code> (base) + <code>hw-slot-bar-tabs</code> (horizontal tab bars) or <code>hw-slot-bar-icons</code> (vertical icon bars).</li>
+<li><strong>"hw-tabs" vs "hw-slot-bar-tabs"</strong>: The CSS class <code>hw-tabs</code> is deprecated. Use <code>hw-slot-bar</code> (the tab bar row) + <code>hw-slot-bar-tabs</code> (its tabs); the icon rails' tabs are <code>hw-icon-bar-tabs</code>.</li>
 <li><strong>"session" vs "haystack"</strong>: "Session" in Haywire means a per-browser-connection state object (<strong>Session</strong>, <strong>SessionContext</strong>). A named selection of graphs to work on is a <strong>Haystack</strong>, not a "session" — despite IDE conventions. Do not use "session" to mean a saved graph selection.</li>
 <li><strong>"interpreter"</strong>: Each <strong>GraphEntry</strong> owns its own <strong>Interpreter</strong> instance. References to "the interpreter" should be qualified: "the graph's Interpreter" or "entry.interpreter". The app-level <code>self.interpreter</code> is removed.</li>
 <li><strong>"signal" vs "Signal"</strong>: lowercase "signal" is the generic concept (a thing on the bus). Uppercase <strong>Signal</strong> is the base class. <code>Session.publish</code> previously had a <code>Session.signal = publish</code> alias — that alias was deleted; use <code>publish</code> only. <code>session.signal(...)</code> is no longer valid.</li>

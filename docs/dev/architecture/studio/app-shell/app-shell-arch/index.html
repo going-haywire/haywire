@@ -5712,7 +5712,7 @@ retraction) are in the <a href="../../../../reference/design-guide/#9-layout-ana
 </tr>
 <tr>
 <td>Slots</td>
-<td>The five positions of <a href="../../../../reference/api/SlotName/"><code>SlotName</code></a>. ACTION (left) and CONTEXT (right) are icon slots: a bar of icons, one editor shown, the active icon collapses the area. EDIT (centre) and INFO (below it, foldable) are tab slots. ASIDE (between EDIT and CONTEXT) is a tab slot whose whole column leaves the page while closed; it starts closed and opens from its top-bar toggle or a reveal. Each slot owns its tabs, the active one and its area.</td>
+<td>The five positions of <a href="../../../../reference/api/SlotName/"><code>SlotName</code></a>. ACTION (left) and CONTEXT (right) are icon slots: a bar of icons, one editor shown, the active icon collapses the area. EDIT (centre) and INFO (below it, foldable) are tab slots. ASIDE (between EDIT and CONTEXT) is a tab slot whose whole column leaves the page while closed; it starts closed and 360 px wide (<a href="../../../../reference/design-guide/#98-aside-column">design guide §9.8</a>) and opens from its top-bar toggle or a reveal. Each slot owns its tabs, the active one and its area.</td>
 </tr>
 <tr>
 <td>Tabs</td>
@@ -5744,6 +5744,9 @@ retraction) are in the <a href="../../../../reference/design-guide/#9-layout-ana
   session, for a thing that is gone for everyone.</li>
 <li><code>required</code> editors come from the registry, never from the layout file: each slot adds
   them when it is built, and adds a new one when a library installs it, without a reload.</li>
+<li>A library taken out takes its editors' tabs with it: when an editor class leaves the
+  registry, each slot closes every tab of that editor without a reload, a document's tab
+  included, and asks no save-or-discard question as the tab's close button can.</li>
 <li>The layout is one per project and shared by every session; a new page opens with the
   last saved one. Opening, switching, resizing and folding change only this page; the file
   changes when someone with edit access saves the layout (<a href="../../../../adr/0110-one-workspace-layout-per-project-saved-on-purpose/">ADR 0110</a>). A tab whose editor is no longer
