@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | planned 2026-12-26; decisions 1–3 open |
+| Status | planned 2026-12-26; decisions answered (1 a, 2 a, 3 a) |
 | Issue | [#683](https://github.com/going-haywire/haywire/issues/683) (S3 of its slices; the last slice closes it) |
 | Design | [2026-12-16-docs-review-editor.md](2026-12-16-docs-review-editor.md), *Slices* S3; *The design, as decided*; round 1, 9 a and 10 a; round 1b, 9 b; round 2, 16 a, 18.2 a and 19 a |
 | Branch | going-haywire/haybale-docs-review `feat/s3-agent` (the code); core `docs/review-s3` (this plan and the design's table) |
@@ -167,6 +167,7 @@ are recorded.
    `comments_unreadable` (with the file in `ids`; nothing was written).
    b) The owner's names or fields.
    Recommended: a, the file's names (S2, decision 2) wherever a field is in the file.
+   **Decided 2026-12-26: a.**
 2. **Which lines the tools report.** The file keeps the lines a thread was last found at
    (S2, decision 4); an open agent's own edit moves the text before the person shows the page
    again.
@@ -176,6 +177,7 @@ are recorded.
    b) As the file keeps them: no render, but wrong after any edit above a thread until the
    person opens the page.
    Recommended: a, the agent reads and edits by these numbers.
+   **Decided 2026-12-26: a.**
 3. **Which pages `read_page` and `reveal_page` take.** `DocsSiteState.is_page` takes any
    `.md` file of the checkout (a relative path, no `..`), the pages the page tab opens today;
    it follows a symlink wherever it leads.
@@ -185,8 +187,9 @@ are recorded.
    b) Only the site's pages, under `docs_dir`, until S6 adds single pages: narrower than
    what the tab opens, so a thread could sit on a page the agent cannot read.
    Recommended: a, reading a page changes nothing, and the tab and the tools then agree.
+   **Decided 2026-12-26: a.**
 
-Recommended: 1 a · 2 a · 3 a.
+Recommended: 1 a · 2 a · 3 a. Answered by the owner 2026-12-26: **1 a · 2 a · 3 a**.
 
 ## Tasks
 
