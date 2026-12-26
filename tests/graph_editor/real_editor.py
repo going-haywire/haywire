@@ -96,29 +96,14 @@ def discard_pages() -> None:
         client.delete()
 
 
-def release_graphs(container: Any) -> None:
-    """Release each graph of the haystack in *container* with ``HaystackState.remove_entry``, its Remove.
-
-    Before the states are disabled: ``HaystackState.on_disable`` drops its graphs with their
-    nodes still subscribed to the session library system (#608).
-    """
-    from haybale_haystack.states.haystack_state import HaystackState
-
-    haystack = container.get(HaystackState)
-    if haystack is not None:
-        for entry in haystack.all_entries():
-            haystack.remove_entry(entry)
-
-
 def studio_session(library_service: Any, root: Path) -> Iterator[Studio]:
     """Yield a :class:`Studio` rooted at *root*; after the test, end it as the studio ends a window.
 
     What the pages drew (``Studio.windows``) is cleaned up and the sessions are removed, in the
-    order of ``HaywireApp.on_client_deleted``; each haystack graph is released with
-    ``HaystackState.remove_entry``, the haystack's Remove; then the states are disabled as a
-    library's disable does it, a ``CLASS_REMOVED`` for each state class, which runs its
-    ``on_disable``: ``on_library_disabled`` alone only forgets the library, and a thread a state
-    started would outlive the test (#610).
+    order of ``HaywireApp.on_client_deleted``; then the states are disabled as a library's
+    disable does it, a ``CLASS_REMOVED`` for each state class, which runs its ``on_disable``:
+    the haystack's releases its graphs (#608). ``on_library_disabled`` alone only forgets the
+    library, and a thread a state started would outlive the test (#610).
     """
     from haywire.core.di.context import set_library_state_container, set_session_manager, set_workspace_root
     from haywire.core.registry.lifecycle_event import LifeCycleEvent, LifeCycleEventType
@@ -160,7 +145,6 @@ def studio_session(library_service: Any, root: Path) -> Iterator[Studio]:
     for drawn in studio.windows:
         drawn.cleanup()
     manager.cleanup_all()
-    release_graphs(container)
     states = library_service.injector.get(StateRegistry)
     for library in reversed(loaded):
         container.on_lifecycle_events(
