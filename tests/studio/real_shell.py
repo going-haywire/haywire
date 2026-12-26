@@ -22,26 +22,32 @@ from nicegui.testing import User
 _SLOT_TAB = "slot-tab:"  # the test id a slot gives each tab of its bar (``Slot._stamp_bar_item``)
 
 
-async def open_studio(user: User, studio: Any) -> Any:
-    """Draw the studio's shell for ``studio.session`` on a page and open it; return the shell.
+async def open_studio(user: User, studio: Any, shells: list[Any] | None = None) -> Any:
+    """Draw the studio's shell for ``studio.session`` on a page and open it; return the shell it drew.
 
-    A test takes the ``open_shell`` fixture (``conftest.py``) instead, which cleans the shell up
-    after the test as ``HaywireApp.on_client_deleted`` does for a closed window.
+    Every shell the page draws is appended to ``shells``: this one, and the one of each reload of
+    the page later (a roster change of the principal's tier, the install modal's reload), which
+    draws a new shell, here over the same session. The caller cleans each one up, as
+    ``HaywireApp.on_client_deleted`` does for a closed window.
+
+    A test takes the ``open_shell`` fixture (``conftest.py``) instead, which cleans every shell up
+    after the test.
     """
     from haywire.ui.app.shell import AppShell
     from haywire.ui.editor.registry import EditorRegistry
 
     registry = studio.library_service.injector.get(EditorRegistry)
-    shells: list[Any] = []
+    drawn = [] if shells is None else shells
+    start = len(drawn)
 
     @ui.page("/")
     def _page() -> None:
         shell = AppShell(studio.session, registry)
-        shells.append(shell)
+        drawn.append(shell)
         shell.render()
 
     await user.open("/")
-    (shell,) = shells
+    (shell,) = drawn[start:]
     return shell
 
 

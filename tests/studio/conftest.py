@@ -33,14 +33,15 @@ async def open_shell(studio_user, studio) -> AsyncIterator[Callable[[], Awaitabl
     """Open the studio's shell for the session on a page (``real_shell.py``); cleaned up after the test.
 
     A call, not a value: a test sets up what the shell should find on its first draw, then opens it.
+    Every shell the page drew is cleaned up with ``AppShell.cleanup``, as
+    ``HaywireApp.on_client_deleted`` does for a closed window: a reload's too, which would
+    otherwise stay subscribed to the session library system's registries (#601).
     """
-    opened: list[Any] = []
+    drawn: list[Any] = []
 
     async def open_() -> Any:
-        shell = await open_studio(studio_user, studio)
-        opened.append(shell)
-        return shell
+        return await open_studio(studio_user, studio, drawn)
 
     yield open_
-    for shell in opened:
+    for shell in drawn:
         shell.cleanup()

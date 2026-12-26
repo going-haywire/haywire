@@ -33,7 +33,7 @@ import re
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from nicegui import Client, ui
 from nicegui.testing import User
@@ -44,11 +44,14 @@ class _Project:
     """The parts of the studio app a session reads, taken from the real library service.
 
     The same stand-in the browser harness uses (``tests/ui/harness/routes.py``), with a state
-    container of its own.
+    container of its own. ``workspace_manager`` holds the project's workspace layout, as
+    ``HaywireApp.workspace_manager`` does: the first session's. A session made later reads the
+    file afresh (``studio_session``).
     """
 
-    def __init__(self, library_service: Any, root: Path, container: Any) -> None:
+    def __init__(self, library_service: Any, root: Path, container: Any, workspace_manager: Any) -> None:
         self.workspace_root = str(root)
+        self.workspace_manager = workspace_manager
         self.library_service = library_service
         self.node_registry = library_service.get_node_registry()
         self.node_factory = library_service.get_node_factory()
@@ -59,6 +62,16 @@ class _Project:
 
     def on_client_deleted(self, *args: Any, **kwargs: Any) -> None:
         """Nothing to tear down: the fixture removes the session."""
+
+    def save_workspace(self, shell: Any = None) -> None:
+        """Save the workspace layout, as the top bar's *Save workspace layout* has the studio do.
+
+        The studio's own ``HaywireApp.save_workspace``, which reads nothing of the app but its
+        ``workspace_manager``: the shell's ``collect_snapshot`` merged into the layout last saved.
+        """
+        from haywire_studio.app import HaywireApp
+
+        HaywireApp.save_workspace(cast(Any, self), shell)
 
 
 @dataclass
@@ -126,7 +139,7 @@ def studio_session(library_service: Any, root: Path) -> Iterator[Studio]:
     set_session_manager(manager)
     for library in loaded:
         container.on_library_enabled(library)
-    project = _Project(library_service, root, container)
+    project = _Project(library_service, root, container, WorkspaceManager(project_path=root))
 
     def new_session() -> Any:
         return manager.create_session(
@@ -135,7 +148,7 @@ def studio_session(library_service: Any, root: Path) -> Iterator[Studio]:
 
     studio = Studio(
         library_service=library_service,
-        session=new_session(),
+        session=manager.create_session(app_state=project, workspace_manager=project.workspace_manager),
         new_session=new_session,
         manager=manager,
         dispatcher=dispatcher,
