@@ -61,6 +61,9 @@ class FilePlayerNode(BaseNode):
     Delivery is paced at the file's sample rate. The file's own sample rate and channel count are
     kept: a node that needs another format converts it (Reblock/Resample).
 
+    An MP3 is decoded whole when playback starts and is played from memory, which costs about
+    200 MB for ten minutes of stereo. WAV, FLAC, OGG and AIFF are read from the file as they play.
+
     Inputs:
         start / stop: Begin or end playback
         path: Audio file to play

@@ -1,4 +1,4 @@
-"""FileBlockReader and BlockWriter: round trip, looping, format checks."""
+"""FileBlockReader and BlockWriter: round trip, looping, MP3 decoding, format checks."""
 
 from __future__ import annotations
 
@@ -48,6 +48,53 @@ def test_mp3_round_trips_lossy(tmp_path):
     reader.close()
     assert block is not None
     assert (block.channels, block.sample_rate, block.frames) == (2, 48000, 512)
+
+
+@pytest.fixture
+def vbr_mp3(tmp_path):
+    """A 1 s mono tone written as #643's reproduction does: libsndfile writes variable bitrate."""
+    if "MP3" not in sf.available_formats():
+        pytest.skip("this soundfile's libsndfile cannot write MP3")
+    path = tmp_path / "vbr.mp3"
+    t = np.arange(44100) / 44100
+    sf.write(
+        str(path),
+        (0.4 * np.sin(2 * np.pi * 330 * t)).astype(np.float32),
+        44100,
+        format="MP3",
+        subtype="MPEG_LAYER_III",
+    )
+    return path
+
+
+def test_blocks_of_a_variable_bitrate_mp3_are_its_whole_decode(vbr_mp3):
+    """Read in blocks through soundfile, a VBR MP3 comes back garbled: the File Player cracked (#643)."""
+    whole, _ = sf.read(str(vbr_mp3), dtype="float32", always_2d=True)
+    reader = FileBlockReader(vbr_mp3, 256)
+    blocks = []
+    while (block := reader.read_block()) is not None:
+        blocks.append(block)
+    reader.close()
+
+    frames = whole.shape[0]
+    assert [b.frames for b in blocks] == [256] * (frames // 256) + [frames % 256], "the last is the rest"
+    np.testing.assert_array_equal(np.concatenate([b.data for b in blocks], axis=1), whole.T)
+
+
+def test_an_mp3_loops_to_its_first_block_as_decoded(vbr_mp3):
+    """A looping MP3, served from memory, starts its second pass with the file's first block."""
+    whole, _ = sf.read(str(vbr_mp3), dtype="float32", always_2d=True)
+    frames = whole.shape[0]
+    passes = frames // 256 + 1
+    reader = FileBlockReader(vbr_mp3, 256, loop=True)
+    blocks = [reader.read_block() for _ in range(passes + 2)]
+    reader.close()
+    assert None not in blocks
+    assert [b.frames for b in blocks if b is not None][passes - 1 :] == [frames % 256, 256, 256]
+
+    again = blocks[passes]
+    assert again is not None
+    np.testing.assert_array_equal(again.data, whole[:256].T)
 
 
 def test_reader_loops(tmp_path):
