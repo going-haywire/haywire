@@ -152,7 +152,7 @@ def test_an_app_state_is_disabled_once(app, workspace, before):
             for name in libraries.list_names()
             if (lib := libraries.get_library(name)) is not None and type(lib).__module__ == target
         ]
-        # The steps of LibraryRegistry.disable_library, which refuses a folder library (#404).
+        # The steps of LibraryRegistry.disable_library, which refuses a folder library.
         library.disable()
         app.library_state_container.on_library_disabled(library)
     assert _hooks(workspace, "disable").count(target) == 1

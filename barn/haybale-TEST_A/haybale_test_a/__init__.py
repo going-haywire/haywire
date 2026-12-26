@@ -45,10 +45,6 @@ class Library(BaseLibrary):
         # Register nodes
         self.add_folder_to_registry(folder_path=str(base_path / "nodes"), registry_cls=NodeRegistry)
 
-    def validate(self) -> bool:
-        """Validate that the test library is properly structured"""
-        return True
-
 
 # Export for entry point discovery
 __all__ = ["Library"]

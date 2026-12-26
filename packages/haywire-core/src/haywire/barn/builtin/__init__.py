@@ -41,6 +41,3 @@ class Library(BaseLibrary):
         from haywire.ui.skin.registry import SkinRegistry
 
         self.add_folder_to_registry(folder_path=str(base_path / "skins"), registry_cls=SkinRegistry)
-
-    def validate(self) -> bool:
-        return True

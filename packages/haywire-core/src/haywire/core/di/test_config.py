@@ -146,15 +146,11 @@ def create_test_library_system(
     return service
 
 
-def create_test_settings_registry(
-    predefined_settings: dict | None = None, register_builtins: bool = True
-) -> SettingsRegistry:
+def create_test_settings_registry(predefined_settings: dict | None = None) -> SettingsRegistry:
     """Create an isolated settings registry for unit tests.
 
     Args:
         predefined_settings: Optional dict of {full_key: value} to pre-set.
-        register_builtins: Ignored until #404 is fixed. Every registry takes every
-            FrameworkSettings schema imported so far, and any imported later.
 
     Returns:
         Isolated SettingsRegistry.

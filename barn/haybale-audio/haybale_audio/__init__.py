@@ -38,6 +38,3 @@ class Library(BaseLibrary):
         self.add_folder_to_registry(folder_path=str(base_path / "editors"), registry_cls=EditorRegistry)
         self.add_folder_to_registry(folder_path=str(base_path / "farmhands"), registry_cls=FarmhandRegistry)
         self.add_folder_to_registry(folder_path=str(base_path / "panels"), registry_cls=PanelRegistry)
-
-    def validate(self) -> bool:
-        return True

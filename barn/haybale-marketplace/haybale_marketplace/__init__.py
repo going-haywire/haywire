@@ -49,8 +49,5 @@ class Library(BaseLibrary):
             registry_cls=PanelRegistry,
         )
 
-    def validate(self) -> bool:
-        return True
-
 
 # --8<-- [end:marketplace_library]

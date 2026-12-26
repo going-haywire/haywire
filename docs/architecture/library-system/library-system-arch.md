@@ -78,8 +78,9 @@ never watched.
   component decorated before its `Library` class is refused with an `ImportError`, inside
   the `haywire` package as anywhere else.
 - The builtin library is always loaded before any other, so a library uses its types
-  without declaring it. A folder library, the builtin one included, cannot be disabled
-  until [#404](https://github.com/going-haywire/haywire/issues/404) is fixed.
+  without declaring it. A folder library cannot be disabled: the builtin one, and any
+  library loaded from a `library_paths` folder. To stop loading the latter, take its
+  folder out of `library_paths`.
 - A library that fails to load (an import error, a broken `haybale.toml`) is logged and
   skipped; the others load and the studio starts.
 - Every library loads eagerly at startup, with all its imports.
