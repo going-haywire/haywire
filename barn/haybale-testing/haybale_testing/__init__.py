@@ -79,10 +79,6 @@ class Library(BaseLibrary):
             registry_cls=FarmhandRegistry,
         )
 
-    def validate(self) -> bool:
-        """Validate that the test library is properly structured"""
-        return True
-
 
 # --8<-- [end:testing_library]
 

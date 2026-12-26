@@ -53,10 +53,6 @@ class Library(BaseLibrary):
 
         # --8<-- [end:register_catalog_folder]
 
-    def validate(self) -> bool:
-        """Validate that the test library is properly structured"""
-        return True
-
 
 # --8<-- [end:example_library]
 
