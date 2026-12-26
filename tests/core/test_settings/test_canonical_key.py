@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from haywire.barn.builtin.types import FLOAT, INT
+from haywire.core.di.context import set_settings_registry
 from haywire.core.di.test_config import create_test_settings_registry
 from haywire.core.settings import FrameworkSettings, NodeSettings, setting
 
@@ -118,9 +119,8 @@ def test_storage_key_extended_mode_uses_full_key():
         font_size = setting[INT](12, min=8, max=72, label="Font Size")
 
     registry = create_test_settings_registry()
-    # FrameworkSettings self-wires from the class attribute _registry, populated
-    # as a side effect of SettingsRegistry.__init__ draining _pending_global —
-    # it does NOT take a registry= constructor kwarg (unlike create_test_bag).
+    # A bare FrameworkSettings bag reads the ambient registry; it takes no registry= argument.
+    set_settings_registry(registry)
     bag = _CanonKeyProbe()
 
     desc = type(bag).__dict__["font_size"]

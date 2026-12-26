@@ -73,6 +73,7 @@ the Barns surface of the Properties editor with
   panel or a node it works; at module or class level it runs at import time and yields
   an instance that reads defaults, persists nothing and is never upgraded, without an
   error. To read another library's settings, depend on that library, so it loads first.
+  The bag reads the settings of the studio its process runs: one per process.
 - **A field name never starts with `_`.** Field names become saved keys and panel
   labels, and every framework method on a bag is `_`-prefixed, so a class with such a
   field raises. Hide a field from the panel with `ui_state=UiState.HIDDEN`.

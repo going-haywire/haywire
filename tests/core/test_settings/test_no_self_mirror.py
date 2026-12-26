@@ -7,6 +7,7 @@ registry-owned cell. ``is_mirror`` collapses to ``bool(_mirror_key)``.
 from __future__ import annotations
 
 from haywire.barn.builtin.types import FLOAT
+from haywire.core.di.context import set_settings_registry
 from haywire.core.settings.descriptor import setting, shadow
 from haywire.core.settings.registry import SettingsRegistry
 from haywire.core.settings.settings_framework import FrameworkSettings
@@ -39,6 +40,7 @@ def test_shadow_is_mirror():
 def test_persistent_read_write_still_live_without_mirror_key():
     registry = SettingsRegistry()
     registry.register_schema(_NoMirrorSchema)
+    set_settings_registry(registry)
     bag = _NoMirrorSchema()
 
     assert bag.threshold == 1.5

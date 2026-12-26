@@ -109,17 +109,20 @@ lie outside what it compares.
 
 A fixture that outlives its test must not hold the ambient context past it. The farmhand
 server (`tests/farmhand/conftest.py`) is built once per session, with a library system of its
-own that makes itself ambient and binds each library settings class to its registry. It puts
-those bindings back as soon as it is built and sets them again only for each test that takes
-`farmhand_server` (#672): left in place, a bare `NodeSkinSettings()` in a later test read the
-server's values.
+own that makes itself ambient, its settings registry included. It puts the previous ambient
+context back as soon as it is built and sets its own again only for each test that takes
+`farmhand_server` (#672): left in place, a bare `NodeSkinSettings()` in a later test would read
+the server's values, since a library or framework bag built with no registry reads the ambient
+one.
 
 An earlier test can still leave another library system ambient. A graph builds its nodes
 through the ambient factories, so a fixture whose graph must use the session library system
-takes `own_ambient_di`, as `graph_with_library_system` and the `studio` fixtures do. It binds
-the library settings classes to the session registry too: a fixture that draws cards through
-the session `SkinFactory` takes it, or the skins the factory caches would read another
-registry's settings for the rest of the run.
+takes `own_ambient_di`, as `graph_with_library_system` and the `studio` fixtures do. It points
+the ambient settings registry at the session's too: a fixture that draws cards through the
+session `SkinFactory` takes it, or the skins the factory caches would read another registry's
+settings for the rest of the run. A test that builds a `SettingsRegistry()` of its own for a
+bare library or framework bag makes it ambient with `set_settings_registry`, which the autouse
+`_ambient_settings_registry` puts back after the test.
 
 ## Validation in tests
 

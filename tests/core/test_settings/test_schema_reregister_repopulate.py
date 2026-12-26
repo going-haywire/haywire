@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 from haywire.barn.builtin.types import STRING
+from haywire.core.di.context import set_settings_registry
 from haywire.core.settings import setting
 from haywire.core.settings.registry import SettingsRegistry
 from haywire.core.settings.settings_library import LibrarySettings
@@ -45,6 +46,7 @@ def _make_schema(_namespace_label: str = "testlib"):
 class TestRegisterClassRepopulatesFromToml:
     def test_workspace_value_survives_disable_reenable(self, workspace_toml: Path):
         registry = SettingsRegistry()
+        set_settings_registry(registry)
         registry.load_from_json(workspace_toml, tier="workspace")
 
         Schema = _make_schema()
@@ -73,6 +75,7 @@ class TestRegisterClassRepopulatesFromToml:
         global_path.write_text(json.dumps({"testlib": {"last_name": "from-global"}}))
 
         registry = SettingsRegistry()
+        set_settings_registry(registry)
         registry.load_from_json(global_path, tier="global")
 
         Schema = _make_schema()
@@ -90,6 +93,7 @@ class TestRegisterClassRepopulatesFromToml:
         workspace_path.write_text(json.dumps({"alpha": {"field": "a-value"}, "beta": {"field": "b-value"}}))
 
         registry = SettingsRegistry()
+        set_settings_registry(registry)
         registry.load_from_json(workspace_path, tier="workspace")
 
         class Alpha(LibrarySettings, namespace="alpha"):
@@ -157,6 +161,7 @@ class TestRepopulateHelperDirect:
         )
 
         registry = SettingsRegistry()
+        set_settings_registry(registry)
         registry.load_from_json(path, tier="workspace")
 
         # Register two schemas; pretend their fields' tier values are wiped.

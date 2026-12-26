@@ -9,6 +9,7 @@ import pytest
 
 from haywire.core.debug.configurator import _GROUP_MAP, _ROOT_NAMESPACE, LoggingConfigurator
 from haywire.core.debug.debug_settings import DebugSettings
+from haywire.core.di.context import set_settings_registry
 from haywire.core.settings.registry import SettingsRegistry
 
 # ---------------------------------------------------------------------------
@@ -20,7 +21,7 @@ def _make_registry() -> SettingsRegistry:
     """Create a fresh SettingsRegistry with DebugSettings registered."""
     registry = SettingsRegistry()
     registry.register_schema(DebugSettings)
-    DebugSettings._registry = registry
+    set_settings_registry(registry)
     return registry
 
 
@@ -148,8 +149,6 @@ def restore_logger_levels():
     yield
     for name, level in saved.items():
         logging.getLogger(name).level = level
-    # Also clear DebugSettings class-level registry so tests are isolated
-    DebugSettings._registry = None
 
 
 # ---------------------------------------------------------------------------
