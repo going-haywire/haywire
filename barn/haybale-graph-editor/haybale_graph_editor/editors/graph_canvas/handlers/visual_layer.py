@@ -23,7 +23,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from nicegui import Client, ui
+from nicegui import ui
 
 from haybale_graph_editor.editors.graph_canvas.event_handlers import handles_event
 from haybale_graph_editor.editors.graph_canvas.ui_edge import (
@@ -76,6 +76,7 @@ from haywire.ui.components.graph.event_definitions import (
     SyncSelectionsEvent,
     UserRemoveEvent,
 )
+from haywire.ui.utils import anchor_cleanup_to_element
 
 if TYPE_CHECKING:
     from haywire.api import NodeWrapper
@@ -177,14 +178,10 @@ class VisualLayerHandlers:
         # Set by fit_view_after_validation; the next on_validated fits the view and clears it.
         self._fit_pending = False
 
-        if hasattr(canvas_vue, "client"):
-            self._release_on_client_delete(canvas_vue.client)
-
-    def _release_on_client_delete(self, client: Client) -> None:
-        """Tear this canvas's cards down when *client*'s page is discarded."""
-        # on_delete, not on_disconnect: NiceGUI also runs disconnect handlers on a
-        # websocket drop the browser reconnects from, with the cards still on screen.
-        client.on_delete(self.cleanup)
+        # Tied to the canvas element, which goes with its page or with a remount; a client.on_delete
+        # stays on the page past a remount. Not on_disconnect: NiceGUI also runs disconnect handlers
+        # on a websocket drop the browser reconnects from, with the cards still on screen.
+        anchor_cleanup_to_element(canvas_vue, self.cleanup)
 
     # -------------------------------------------------------------------------
     # Graph sync

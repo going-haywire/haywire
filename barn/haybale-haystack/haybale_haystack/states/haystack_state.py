@@ -98,7 +98,7 @@ class HaystackState(AppState):
                 logger.warning(f"HaystackState.on_enable: HaystackReloaded broadcast failed: {exc}")
 
     def on_disable(self) -> None:
-        """Announce teardown, stop execution on every entry, clear the registry.
+        """Announce teardown, stop execution on every entry, release every graph, clear the registry.
 
         Order matters: snapshot the entry_ids and broadcast
         ``HaystackTeardown`` BEFORE clearing, so HaystackEditor receivers
@@ -106,6 +106,8 @@ class HaystackState(AppState):
         Receivers don't peek at the (about-to-be-cleared) registry — the
         signal binding_id is the source of truth for the teardown set.
 
+        Each graph is then released as ``remove_entry`` releases it: its nodes
+        no longer answer a reload of their classes.
         """
         entry_ids = tuple(self._entries.keys())
 
@@ -125,9 +127,14 @@ class HaystackState(AppState):
                 logger.warning(
                     f"HaystackState.on_disable: stop_execution failed for {entry.display_name}: {exc}"
                 )
-        if self._graph_app_state is not None:
-            for binding_id in list(self._entries.keys()):
-                self._graph_app_state.unregister(binding_id)
+        for entry in list(self._entries.values()):
+            try:
+                self._release(entry)
+            except Exception:
+                # Teardown: a graph that fails to release must not keep the others subscribed.
+                logger.warning(
+                    "HaystackState.on_disable: release failed for %s", entry.display_name, exc_info=True
+                )
         self._entries.clear()
 
     # ------------------------------------------------------------------
@@ -544,17 +551,21 @@ class HaystackState(AppState):
         except Exception as exc:
             logger.warning(f"HaystackState.remove_entry: stop_execution failed: {exc}")
         if entry.binding_id in self._entries and self._entries[entry.binding_id] is entry:
-            if self._graph_app_state is not None:
-                self._graph_app_state.unregister(entry.binding_id)
-            # The history holds the nodes and edges deleted from the graph; graph.cleanup() never sees them.
-            entry.editor.history_manager.clear()
-            entry.graph.cleanup()  # releases its nodes' factory and settings subscriptions
+            self._release(entry)
             del self._entries[entry.binding_id]
             self._broadcast_data_mutated()
             if entry.kind.is_haystack_member():
                 self._mark_haystack_dirty()
             return True
         return False
+
+    def _release(self, entry: GraphEntry) -> None:
+        """Take ``entry`` out of the shared graph registry and release its graph; ``_entries`` keeps it."""
+        if self._graph_app_state is not None:
+            self._graph_app_state.unregister(entry.binding_id)
+        # The history holds the nodes and edges deleted from the graph; graph.cleanup() never sees them.
+        entry.editor.history_manager.clear()
+        entry.graph.cleanup()  # releases its nodes' factory and settings subscriptions
 
     # ------------------------------------------------------------------
     # Execution wrappers — UI call sites route through these so the
