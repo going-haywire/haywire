@@ -1804,6 +1804,46 @@
         }
       ]
     },
+    "haybale-testing:node:OnChangeProbeNode": {
+      "ports": [
+        {
+          "data_type": [
+            "haywire-core:type:FILE_PATH"
+          ],
+          "direction": "inlet",
+          "hidden": false,
+          "id": "path_in",
+          "type": [
+            "haywire-core:type:FILE_PATH"
+          ],
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:FILE_PATH"
+          ],
+          "direction": "config",
+          "hidden": false,
+          "id": "path_config",
+          "type": [
+            "haywire-core:type:FILE_PATH"
+          ],
+          "wire": null
+        },
+        {
+          "data_type": [
+            "haywire-core:type:FILE_PATH"
+          ],
+          "direction": "outlet",
+          "hidden": false,
+          "id": "path_out",
+          "type": [
+            "haywire-core:type:FILE_PATH"
+          ],
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
     "haybale-testing:node:PerformanceProbeNode": {
       "examples": [
         "10x128n_5x112e.haywire",
