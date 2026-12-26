@@ -58,15 +58,16 @@ jobs:
           gh api "repos/$GH_REPO/statuses/$SHA" -f state=pending -f context=intake \
             -f description="Intake is reading the pull request" -f target_url="$RUN_URL" >/dev/null
 
-      # A label added or removed by hand only rechecks the status: labelling again would put
-      # back a label the maintainer just removed. Unless no run has labelled this commit yet
-      # (a run waiting behind another is replaced by the next one, which may be this one).
+      # A label added or removed by hand, or marking the PR ready, only rechecks the status:
+      # labelling again would put back a label the maintainer just removed. Unless no run has
+      # labelled this commit yet (a run waiting behind another is replaced by the next one,
+      # which may be this one).
       - name: Label or recheck
         id: mode
         run: |
           label=true
           case "$AUTHOR" in *'[bot]') label=false ;; esac
-          if [ "$ACTION" = labeled ] || [ "$ACTION" = unlabeled ]; then
+          if [ "$ACTION" = labeled ] || [ "$ACTION" = unlabeled ] || [ "$ACTION" = ready_for_review ]; then
             labelled=$(gh api "repos/$GH_REPO/commits/$SHA/statuses" --paginate \
               --jq '[.[] | select(.context == "intake" and .state != "pending")] | length' \
               | awk '{ n += $1 } END { print n + 0 }')
