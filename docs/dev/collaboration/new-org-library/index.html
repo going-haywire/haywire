@@ -5599,10 +5599,12 @@ that, every clone and every worktree of it works with nothing to install.</p>
     You-&gt;&gt;Org: ② scripts/library-settings.sh going-haywire/haybale-&lt;name&gt; --apply
     Note over GH: from here on, every change is a pull request
     You-&gt;&gt;PyPI: ③ pending publisher, GitHub environment pypi
-    Agent-&gt;&gt;GH: share --first-release
+    Agent-&gt;&gt;GH: share --first-release --pr: the release PR
+    You-&gt;&gt;GH: ④ "publish": the release PR is merged
+    GH-&gt;&gt;PyPI: publish.yml tags the merge commit and creates the project
     Agent-&gt;&gt;GH: PR in the umbrella, request in the curated catalogue
     opt with T3 Code
-        You-&gt;&gt;Lib: ④ add it as a T3 project, import its t3.json scripts
+        You-&gt;&gt;Lib: ⑤ add it as a T3 project, import its t3.json scripts
     end</code></pre>
 <p><strong>The files</strong> come from one command, <code>haywire init --org-files</code> (with a name: into the new
 project's first commit). It writes the library's agent files from core (the harness configs with core's
@@ -5614,7 +5616,9 @@ dependency group (ruff, pytest), the pytest configuration, <code>tests/</code> w
 loads, and <code>uv.lock</code>. What lives where:
 <a href="../agent-tooling/#an-org-library-going-haywirehaybale-name">agent tooling</a>.</p>
 <p><strong>The order of ① and ②</strong> matters: the <em>PR gate</em> ruleset refuses any direct push to the default
-branch, so the first commit goes in before it, and the rulesets need that branch to exist.</p>
+branch, so the first commit goes in before it, and the rulesets need that branch to exist.
+For the same reason the first release, after ② and ③, goes through a release PR like every
+later one: <code>share --first-release --pr</code>, and its merge publishes.</p>
 <p><strong>Moving an existing library</strong> into the organisation: rename a <code>hay-</code> library
 (<a href="../rename-then-share/">Rename, then share</a>); transfer the repository on GitHub (old links keep
 working); add the PyPI trusted publisher for the new owner. Its <code>[tool.uv.sources]</code> gains the paths
@@ -5654,9 +5658,19 @@ library's own, and Dependabot moves their pins.</p>
 <td><a href="https://github.com/going-haywire/.github#calling-a-reusable-workflow">going-haywire/.github: calling a reusable workflow</a></td>
 </tr>
 <tr>
-<td>③ The owner steps for PyPI, the first release</td>
-<td>maintainer, agent</td>
-<td><a href="../../guides/publish-to-pypi/#2-before-you-start-claim-the-name">Publishing to PyPI §2–§6</a></td>
+<td>③ The owner steps for PyPI</td>
+<td>maintainer</td>
+<td><a href="../../guides/publish-to-pypi/#2-before-you-start-claim-the-name">Publishing to PyPI §2–§5</a></td>
+</tr>
+<tr>
+<td>The first release, ④ its merge</td>
+<td>agent, maintainer</td>
+<td><a href="../../guides/publish-to-pypi/#6-the-first-release">Publishing to PyPI §6</a></td>
+</tr>
+<tr>
+<td>A library whose <code>publish.yml</code> predates the first release through a PR</td>
+<td>agent</td>
+<td><a href="../../guides/publish-to-pypi/#4-the-workflow">Publishing to PyPI §4</a></td>
 </tr>
 <tr>
 <td>The umbrella</td>
@@ -5679,7 +5693,7 @@ library's own, and Dependabot moves their pins.</p>
 <td><a href="../../agents/start/">setting someone up</a>, <em>Develop Haywire</em></td>
 </tr>
 <tr>
-<td>④ T3 Code, if it is your orchestrator</td>
+<td>⑤ T3 Code, if it is your orchestrator</td>
 <td>each developer</td>
 <td><a href="../orchestrators/t3/#once-per-repository">T3 Code: once per repository</a></td>
 </tr>

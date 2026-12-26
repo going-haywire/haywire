@@ -6258,9 +6258,10 @@ publishing status — the barn libraries, their lockstep version — and a
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>uv<span class="w"> </span>run<span class="w"> </span>haywire<span class="w"> </span>share<span class="w"> </span>--status<span class="w">       </span><span class="c1"># one state and the next step; writes nothing</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>uv<span class="w"> </span>run<span class="w"> </span>haywire<span class="w"> </span>share<span class="w"> </span>--resume<span class="w">       </span><span class="c1"># finish a release that was committed but not pushed</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>uv<span class="w"> </span>run<span class="w"> </span>haywire<span class="w"> </span>share<span class="w"> </span>--bump<span class="w"> </span>patch<span class="w"> </span>--pr<span class="w">   </span><span class="c1"># release through a pull request (§7.2)</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>uv<span class="w"> </span>run<span class="w"> </span>haywire<span class="w"> </span>share<span class="w"> </span>--first-release<span class="w"> </span>--pr<span class="w">   </span><span class="c1"># the first PyPI release, through a pull request</span>
 </span></code></pre></div>
 <p>One mode, non-interactive. Every answer comes from a flag or takes its inert
-default (every flag: <a href="../../reference/cli/share/"><code>haywire share</code></a>). Requires <code>--bump</code> (<code>patch|minor|major</code> or an explicit <code>X.Y.Z</code>).</p>
+default (every flag: <a href="../../reference/cli/share/"><code>haywire share</code></a>). Requires <code>--bump</code> (<code>patch|minor|major</code> or an explicit <code>X.Y.Z</code>), except with <code>--first-release</code>, which publishes the declared version.</p>
 <p>It does not refuse over dependency drift. An <strong>undeclared import</strong> is declared
 for you — that one breaks a consumer's install and declaring it is
 unambiguously correct — while <strong>unused declarations</strong> and <strong>version floor lag</strong>
@@ -6289,7 +6290,7 @@ refuses to bump again and points at <code>haywire share --resume</code>, which c
 missing tag if needed and pushes. It never writes a new version. A marker file,
 <code>.git/haywire-share.json</code>, records the one state a tag cannot show (a commit
 whose tag step failed); it is removed when the push succeeds.</p>
-<p><code>--first-release</code> creates the PyPI project(s) when the project declares <code>distribute = "pypi"</code>; see <a href="../publish-to-pypi/#6-the-first-release">publish-to-pypi §6</a>.</p>
+<p><code>--first-release</code> creates the PyPI project(s) when the project declares <code>distribute = "pypi"</code>; with <code>--pr</code> it does so through a release PR (§7.2). See <a href="../publish-to-pypi/#6-the-first-release">publish-to-pypi §6</a>.</p>
 <p><code>--status</code> prints the state and ends with a <code>STATE:</code> line: <code>READY</code>, <code>RELEASED</code>,
 <code>NOTHING_TO_RELEASE</code>, <code>UNPUSHED</code>, <code>RELEASE_BRANCH_PUSHED</code>, <code>RELEASE_PR_OPEN</code>,
 <code>RELEASE_MERGED</code>, <code>STALE_MARKER</code>,
@@ -6724,16 +6725,23 @@ and gives the <code>gh pr create</code> command on its <code>NEXT:</code> line.<
 <p>The merge is the release. Two things tag the merge commit and publish it:</p>
 <ul>
 <li><strong>The generated <code>publish.yml</code></strong> (GitHub): a push to the default branch that changes the
-  libraries' versions tests, builds, tags the merge commit and publishes in one run. See
-  <a href="../publish-to-pypi/#4-the-workflow">publish-to-pypi §4</a>. A project created before this
-  copies the two files from a fresh <code>haywire init</code>.</li>
+  libraries' versions, or the merge of a first-release PR, tests, builds, tags the merge
+  commit and publishes in one run. See
+  <a href="../publish-to-pypi/#4-the-workflow">publish-to-pypi §4</a>, which also says how a project
+  whose workflow predates the first release through a PR gets the new one.</li>
 <li><strong><code>share --resume</code></strong> (any host, or a project without the workflow): after pulling the
   merged default branch, <code>share --status</code> reports <code>RELEASE_MERGED</code>; <code>share --resume</code> tags that
-  commit and pushes the tag. It never writes a version.</li>
+  commit and pushes the tag. It never writes a version. It needs an earlier release tag to
+  compare with, so it does not tag a merged first release: the workflow does.</li>
 </ul>
+<p><strong>The first PyPI release</strong> goes the same way once the default branch only accepts pull
+requests: <code>share --first-release --pr</code>, after the owner's steps
+(<a href="../publish-to-pypi/#6-the-first-release">publish-to-pypi §6</a>). Its release PR keeps the
+declared version unless <code>--bump</code> is given too; <code>--status</code> still reports it as
+<code>RELEASE_PR_OPEN</code> until the merge.</p>
 <p><code>--pr</code> is opt-in and leaves the plain path alone: a project that releases from its default
-branch never sees it. It cannot be combined with <code>--first-release</code> or <code>--resume</code>, and the
-Share editor does not offer it.</p>
+branch never sees it. It cannot be combined with <code>--resume</code>: a release PR makes no tag to
+resume. The Share editor does not offer it.</p>
 <h2 id="8-common-pitfalls">8. Common pitfalls<a class="headerlink" href="#8-common-pitfalls" title="Permanent link">&para;</a></h2>
 <p><strong>You want to review dependency findings before publishing.</strong>
 The CLI does not stop for them — it declares undeclared imports and leaves the
