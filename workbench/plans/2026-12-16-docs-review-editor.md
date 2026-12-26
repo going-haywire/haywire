@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | decided 2026-12-24 (round 1, 2026-12-17: 1 c 2 b 3 a 4 a 5 a 6 a 7 a 8 a 10 b 12 a 13 a 14 b; round 1b: 9 b 9.1 a 9.2 a 9.3 a 11 c 15 a; round 2: 16 a 17.1 a 17.2 a 17.3 a 18.1 a 18.2 a 19 a 20 a 21 a 22.1 a 22.2 a); S0 and S1 landed 2026-12-25, S2 landed 2026-12-26, S3–S7 open |
+| Status | decided 2026-12-24 (round 1, 2026-12-17: 1 c 2 b 3 a 4 a 5 a 6 a 7 a 8 a 10 b 12 a 13 a 14 b; round 1b: 9 b 9.1 a 9.2 a 9.3 a 11 c 15 a; round 2: 16 a 17.1 a 17.2 a 17.3 a 18.1 a 18.2 a 19 a 20 a 21 a 22.1 a 22.2 a); S0 and S1 landed 2026-12-25, S2 landed 2026-12-26, S3 planned, S4–S7 open |
 | Issue | [#548](https://github.com/going-haywire/haywire/issues/548), follows the stopped artifact trial [#470](https://github.com/going-haywire/haywire/issues/470) (its log is the first input) |
 
 ## Problem
@@ -513,7 +513,7 @@ be created.
 | S0 Repository | the org repository, its scaffold and CI, the umbrella's entry (round 2, 22.1) | landed 2026-12-25 ([plan](2026-12-25-docs-review-s0.md)): first commit [f3f8ded](https://github.com/going-haywire/haybale-docs-review/commit/f3f8dedd709b293d5c98dc806ef8bbdb5abc71f7), CI [green](https://github.com/going-haywire/haybale-docs-review/actions/runs/51759931925); umbrella [#5](https://github.com/going-haywire/umbrella/pull/5); rulesets and the T3 project set up |
 | S1 Read | the library and its optionality test; the page view with the site's renderer and the block map; the menu as a page picker | landed 2026-12-25 ([plan](2026-12-25-docs-review-s1.md)): [PR-3 (docs-review)](https://github.com/going-haywire/haybale-docs-review/pull/3), merge [876a45a](https://github.com/going-haywire/haybale-docs-review/commit/876a45abcbc01a79e78eebbb5384f5217c15db3a), CI [green](https://github.com/going-haywire/haybale-docs-review/actions/runs/51843009371); live check passed in round 3 |
 | S2 Comment | anchors, threads, storage, re-anchoring, the outdated list | landed 2026-12-26 ([plan](2026-12-25-docs-review-s2.md)): [PR-4 (docs-review)](https://github.com/going-haywire/haybale-docs-review/pull/4), merge [23d27df](https://github.com/going-haywire/haybale-docs-review/commit/23d27df979ebde680c8ca6553406155d18dc7c4d), CI [green](https://github.com/going-haywire/haybale-docs-review/actions/runs/51963452188); live check passed in round 2 |
-| S3 Agent | Farmhand tools: list, reply, resolve, reveal, read a page (9) | open |
+| S3 Agent | Farmhand tools: list, reply, resolve, reveal, read a page (9) | planned 2026-12-26 ([plan](2026-12-26-docs-review-s3.md)) |
 | S4 Edit | click a block to edit it, the whole-file raw mode, saving, a changed file redraws, blocks changed since the last commit marked; the agent's edit tool (9 b) | open |
 | S5 Menu | rearranging `nav:` | open |
 | S6 Single pages | other markdown of the checkout; generated pages read-only | open |
