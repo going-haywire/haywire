@@ -255,16 +255,6 @@ class Slot(ABC):
     # ------------------------------------------------------------------
 
     @property
-    def active_binding(self) -> EditorWrapper | None:
-        """The wrapper currently shown in the area, or ``None`` if empty."""
-        return self._active
-
-    @property
-    def active_key(self) -> str | None:
-        """Registry key of the active wrapper, or ``None`` if empty."""
-        return self._active.editor_key if self._active is not None else None
-
-    @property
     def active_binding_id(self) -> str | None:
         """Full wrapper id (``editor_key`` or ``editor_key::binding_id``) of the active wrapper."""
         return self._active.editor_binding_id if self._active is not None else None
