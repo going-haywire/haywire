@@ -5792,7 +5792,7 @@ own kind. Which libraries are watched is in
 </tr>
 <tr>
 <td>Theme</td>
-<td>Takes effect the next time a theme is applied (picked, or a page loads); nothing applies the active one again on reload until <a href="https://github.com/going-haywire/haywire/issues/404">#404</a> is fixed.</td>
+<td>Each open page writes its workbench theme and the studio's node theme again, on the event loop, when the class of either reloads. A graph's or a node's own node theme takes the new class the next time it is applied (picked, or its graph or card is drawn again). A theme removed stays on the page until another is picked or the page loads.</td>
 </tr>
 </tbody>
 </table>

@@ -5775,7 +5775,8 @@ widgets name tokens in CSS (<code>var(--hw-node-bg)</code>), and the cascade doe
 <p>The tokens and what each is for are in the <a href="../../../reference/design-guide/">design guide</a>,
 section 2. A library registers its themes by adding the folder that holds them to the
 theme registry (<a href="../../../haybale/haybale-canon/">haybale canon</a>); a changed theme file
-reloads like any other component.</p>
+reloads like any other component, and an open page shows the new values at once when the
+theme is its workbench theme or the studio's node theme.</p>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
 <h3 id="a-workbench-theme">A workbench theme<a class="headerlink" href="#a-workbench-theme" title="Permanent link">&para;</a></h3>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nd">@theme</span><span class="p">(</span><span class="n">theme_type</span><span class="o">=</span><span class="s2">&quot;workbench&quot;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Test Dark&quot;</span><span class="p">,</span> <span class="n">hidden</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
