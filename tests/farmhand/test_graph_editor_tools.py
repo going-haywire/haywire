@@ -1545,3 +1545,37 @@ def test_a_value_the_port_converts_is_no_rejection(farmhand_call, tool):
         assert "Whisper" in result.content[0].text
     finally:
         _close(farmhand_call, bid)
+
+
+SAVE_IMAGE_KEY = "haybale-image:node:SaveImageNode"
+
+
+def _bag_rows(result, bag: str) -> list[dict]:
+    """The rows of settings bag ``bag``, at any data depth."""
+    per_bag = result["settings"][bag]
+    if isinstance(per_bag, dict):  # info depth: category -> rows
+        return [row for group in per_bag.values() for row in group]
+    return per_bag
+
+
+def test_set_property_of_a_save_image_path_shows_its_formats_settings(farmhand_call):
+    """A path in its dict form reaches Save Image's handler as a path: only JPEG settings show (#654)."""
+    bid = _new_graph(farmhand_call)
+    try:
+        node_id = _add(farmhand_call, bid, SAVE_IMAGE_KEY)
+        path = {"volume": "haywire-core:volume:project", "relative": "out.jpg"}
+        result = _call(
+            farmhand_call,
+            "haybale-graph-editor_set_property",
+            {"binding_id": bid, "node_id": node_id, "name": "path", "value": path},
+        )
+        assert result.isError is not True, result.content[0].text
+
+        shown = _inspect(farmhand_call, bid, node_id, ["settings"], by_bag=["png", "jpeg"])
+        png, jpeg = _bag_rows(shown, "png"), _bag_rows(shown, "jpeg")
+        assert png
+        assert jpeg
+        assert all(row.get("ui_state") == "hidden" for row in png)
+        assert not any("ui_state" in row for row in jpeg)
+    finally:
+        _close(farmhand_call, bid)

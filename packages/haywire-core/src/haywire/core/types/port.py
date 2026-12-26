@@ -423,7 +423,9 @@ class DataPort(DataTypeIdentity):
         widget or programmatic write. ``out()`` and ``_emit`` never fire it,
         ``as_outlet`` refuses an ``on_change``, and no port built with
         ``as_outlet`` carries one. A fold wrapping outlets may carry one, and
-        its own write through ``set_value`` fires it.
+        its own write through ``set_value`` fires it. An own write reaches
+        ``on_change`` as the field stores it: a ``VolumePath`` written in its
+        dict form arrives as a ``VolumePath``.
 
         For inlets and swinglets:
         - an edge's write to an immediate port goes through ``_fire_immediate``
@@ -467,14 +469,14 @@ class DataPort(DataTypeIdentity):
                     return
                 if self.on_change is not None:
                     # Widget/programmatic change → fire on_change immediately
-                    self._trigger_callback(self.on_change, new_value)
+                    self._trigger_callback(self.on_change, self._data.get_value())
                     return
             # Edge-driven OR no callback → defer to resolve_dirty_data()
             self._mark_as_data_dirty()
         else:
             # Configs, and a fold wrapping outlets, report their write.
             if self.on_change is not None:
-                self._trigger_callback(self.on_change, new_value)
+                self._trigger_callback(self.on_change, self._data.get_value())
             self._after_node_write()
 
     def _emit(self, new_value: Any) -> None:

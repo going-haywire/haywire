@@ -28,6 +28,7 @@
 - `haybale-testing:node:LongLabelProbeNode` — Long Label Probe — Hosts a status label far longer than the node is wide  _tags: label, status, widget, testing_
 - `haybale-testing:node:MixedFoldProbeNode` — Mixed Fold Probe — Tests that a fold spanning two directions raises  _tags: testing, fold_
 - `haybale-testing:node:NestedFoldProbeNode` — Nested Fold Probe — Tests that a fold declared inside another fold raises  _tags: testing, fold_
+- `haybale-testing:node:OnChangeProbeNode` — On Change Probe — Test-only: a file path inlet and config that record what their change handler receives.  _tags: test, on_change, path_
 - `haybale-testing:node:PerformanceProbeNode` — Performance Probe — Helps test performance of execution system  _tags: performance, control, flow, event_
 - `haybale-testing:node:PrintProbeNode` — Print Probe — Test version of Logger — logs a message and continues flow  _tags: test, print, log, message, terminal_
 - `haybale-testing:node:RecordEmitProbeNode` — Record Emit Probe — Test control node emitting to every dataclass subscription in its pool  _tags: test, callback, emit, record_

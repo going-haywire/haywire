@@ -31,6 +31,7 @@ Test library for test support
 - **Long Label Probe** — Hosts a status label far longer than the node is wide
 - **Mixed Fold Probe** — Tests that a fold spanning two directions raises
 - **Nested Fold Probe** — Tests that a fold declared inside another fold raises
+- **On Change Probe** — Test-only: a file path inlet and config that record what their change handler receives.
 - **Performance Probe** — Helps test performance of execution system
 - **Print Probe** — Test version of Logger — logs a message and continues flow
 - **Record Emit Probe** — Test control node emitting to every dataclass subscription in its pool

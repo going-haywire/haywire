@@ -252,3 +252,23 @@ def test_record_false_leaves_no_undo_step(held_editor):
 
     assert wrapper.node.ports["value_a"].get_value() == 42.0
     assert editor.can_undo() is False
+
+
+ON_CHANGE_NODE_KEY = "haybale-testing:node:OnChangeProbeNode"
+
+
+@pytest.mark.parametrize("port_id", ["path_in", "path_config"])
+def test_a_dict_written_to_a_path_port_reaches_on_change_as_a_volume_path(graph_and_editor, port_id):
+    """A write in a value's dict form reaches ``on_change`` as the port stores it (#654).
+
+    The inlet and the config port fire ``on_change`` from different branches of the port's write.
+    """
+    from haywire.core.volumes import VolumePath
+
+    _graph, editor = graph_and_editor
+    wrapper = _add_node(editor, ON_CHANGE_NODE_KEY)
+
+    path = {"volume": "user:volume:scans", "relative": "a.png"}
+    assert editor.set_property(wrapper.node_id, port_id, path)
+
+    assert wrapper.node.heard == [(port_id, VolumePath("user:volume:scans", "a.png"))]
