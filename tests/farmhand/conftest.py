@@ -106,7 +106,7 @@ def _make_server(tmp_root: Path, library_paths: list[str]):
 
 @contextmanager
 def _bound_to(handle: SimpleNamespace) -> Iterator[SimpleNamespace]:
-    """Point the ambient DI context and the library settings classes at *handle*'s server.
+    """Point the ambient DI context, its settings registry included, at *handle*'s server.
 
     What was there before is put back on exit.
     """

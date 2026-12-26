@@ -220,8 +220,7 @@ def cached_packages_distributions():
 # would therefore hijack where later-defined FrameworkSettings register and empty a
 # queue the real session registry still needs.
 #
-# So we snapshot ALL THREE pieces of global state a fallback would touch, plus each
-# LibrarySettings class's registry back-reference
+# So we snapshot ALL THREE pieces of global state a fallback would touch
 # (``di_context._settings_registry``, ``FrameworkSettings._registry``, and the
 # ``_pending_global`` list contents) and restore them verbatim on teardown, leaving
 # a DI-less test's fallback fully contained. When nothing is set, we install a
@@ -230,34 +229,6 @@ def cached_packages_distributions():
 # The session library-system registry (set once via ``provide_settings_registry``)
 # is not re-run per test, so a test that needs that registry in place takes the
 # ``library_system`` fixture (as ``graph_with_library_system`` does).
-_UNSET = object()
-
-
-def _library_settings_classes() -> list[type]:
-    from haywire.core.settings.settings_library import LibrarySettings
-
-    found: list[type] = []
-    pending: list[type] = [LibrarySettings]
-    while pending:
-        cls = pending.pop()
-        found.append(cls)
-        pending.extend(cls.__subclasses__())
-    return found
-
-
-def _snapshot_library_registries() -> dict:
-    """Return each LibrarySettings class's registry back-reference (a library system repoints them)."""
-    return {cls: cls.__dict__.get("_registry", _UNSET) for cls in _library_settings_classes()}
-
-
-def _restore_library_registries(snap: dict) -> None:
-    for cls, registry in snap.items():
-        if registry is not _UNSET:
-            cls._registry = registry
-        elif "_registry" in cls.__dict__:
-            delattr(cls, "_registry")
-
-
 @pytest.fixture(autouse=True)
 def _ambient_settings_registry():
     from haywire.core.di import context as di_context
@@ -267,9 +238,6 @@ def _ambient_settings_registry():
     prev_ambient = di_context._settings_registry
     prev_fw_registry = fw.FrameworkSettings._registry
     prev_pending = list(fw._pending_global)
-    # A second library system's initialize() re-registers every library settings class,
-    # repointing its registry back-reference (cls._registry) at a registry that dies with it.
-    prev_library = _snapshot_library_registries()
 
     if prev_ambient is None:
         # Constructing this drains _pending_global and repoints
@@ -282,7 +250,6 @@ def _ambient_settings_registry():
         di_context._settings_registry = prev_ambient
         fw.FrameworkSettings._registry = prev_fw_registry
         fw._pending_global[:] = prev_pending
-        _restore_library_registries(prev_library)
 
 
 # ==============================================================================
@@ -361,9 +328,6 @@ def _snapshot_ambient_di() -> dict:
 
     snap = {("context", n): getattr(di_context, n) for n in _DI_CONTEXT_GLOBALS}
     snap.update({("config", n): getattr(di_config, n) for n in _DI_CONFIG_GLOBALS})
-    # The ambient settings registry and the classes' back-references move together:
-    # a node reads the first, ``SomeLibrarySettings()`` writes through the second.
-    snap[("library", "registries")] = _snapshot_library_registries()
     return snap
 
 
@@ -373,10 +337,7 @@ def _restore_ambient_di(snap: dict) -> None:
 
     modules = {"context": di_context, "config": di_config}
     for (mod, name), value in snap.items():
-        if mod == "library":
-            _restore_library_registries(value)
-        else:
-            setattr(modules[mod], name, value)
+        setattr(modules[mod], name, value)
 
 
 @pytest.fixture
@@ -429,11 +390,9 @@ def own_ambient_di(library_system):
     in a registry the test's own fixtures never touched. Request this from an autouse fixture
     in a directory whose tests build placements.
 
-    A second library system re-registers every library settings class, so each class's
-    registry back-reference names that system's registry too: a skin built in a later test
-    would read ``NodeSkinSettings()`` there and never see a write to the session's (#651).
-    The back-references move with the ambient settings registry. The farmhand server puts
-    its own bindings back after each test that uses it (#672).
+    A bare ``NodeSkinSettings()`` reads the ambient settings registry, so a skin built in
+    a later test reads the session's too (#651). The farmhand server puts its own bindings
+    back after each test that uses it (#672).
     """
     from haywire.core.di import context as di_context
     from haywire.core.di.config import set_global_injector, set_library_system
@@ -446,10 +405,6 @@ def own_ambient_di(library_system):
     di_context.set_adapter_factory(library_system.get_adapter_factory())
     di_context.set_type_registry(library_system.get_type_registry())
     di_context.set_settings_registry(registry)
-    for cls in _library_settings_classes():
-        identity = getattr(cls, "class_identity", None)
-        if identity is not None and registry.get(identity.registry_key) is cls:
-            cls._registry = registry
     yield
     _restore_ambient_di(snap)
 

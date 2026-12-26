@@ -12,6 +12,7 @@ import pytest
 
 from haywire.api import subscribe, unsubscribe
 from haywire.barn.builtin.types import FLOAT
+from haywire.core.di.context import set_settings_registry
 from haywire.core.settings.descriptor import setting
 from haywire.core.settings.registry import SettingsRegistry
 from haywire.core.settings.settings import Settings
@@ -33,6 +34,7 @@ class _PlainBag(Settings):
 def registry() -> SettingsRegistry:
     reg = SettingsRegistry()
     reg.register_schema(_SubSchema)
+    set_settings_registry(reg)
     return reg
 
 
