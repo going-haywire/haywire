@@ -78,12 +78,14 @@ def test_session_has_no_legacy_lifecycle_callback_slot():
     assert not hasattr(session, "lifecycle")
 
 
-def test_session_cleanup_clears_bus():
-    """After cleanup, the bus is empty."""
+def test_a_cleaned_up_session_delivers_no_signal_to_its_subscribers():
+    """``Session.cleanup`` overrides ``SignalPeer.cleanup``; a handler must not outlive the session."""
     session = _make_session()
-    session.subscribe(SelectionMoved, MagicMock())
+    seen: list[SelectionMoved] = []
+    session.subscribe(SelectionMoved, seen.append)
     session.cleanup()
-    assert session._bus.subscribed_types() == ()
+    session.publish(SelectionMoved())
+    assert seen == []
 
 
 def test_session_cleanup_is_idempotent():
