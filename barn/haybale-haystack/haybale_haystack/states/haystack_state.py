@@ -9,6 +9,7 @@ from haybale_haystack.settings.haystack_settings import HaystackSettings
 from haywire.api.workbench import (
     AppState,
     BaseGraph,
+    BroadcastClose,
     GraphDataMutated,
     GraphUnsavedChanged,
     example_targets,
@@ -105,6 +106,8 @@ class HaystackState(AppState):
         can issue a local ``Close(binding_id=eid)`` for each vanishing tab.
         Receivers don't peek at the (about-to-be-cleared) registry — the
         signal binding_id is the source of truth for the teardown set.
+        A ``BroadcastClose`` per entry then closes its tabs in every window,
+        also one whose Haystack editor is already gone.
 
         Each graph is then released as ``remove_entry`` releases it: its nodes
         no longer answer a reload of their classes.
@@ -119,6 +122,15 @@ class HaystackState(AppState):
                 dispatcher.broadcast(HaystackTeardown(entry_ids=entry_ids))
             except Exception as exc:
                 logger.warning(f"HaystackState.on_disable: HaystackTeardown broadcast failed: {exc}")
+            # While a library is disabled, its Haystack editor can leave a window before this state does.
+            for binding_id in entry_ids:
+                try:
+                    dispatcher.broadcast(BroadcastClose(binding_id=binding_id))
+                except Exception:
+                    # Teardown: one close that fails must not stop the others, nor the release below.
+                    logger.warning(
+                        "HaystackState.on_disable: BroadcastClose(%s) failed", binding_id, exc_info=True
+                    )
 
         for entry in list(self._entries.values()):
             try:
