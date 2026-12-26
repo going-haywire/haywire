@@ -170,7 +170,8 @@ def drop_editor_library(library: EditorLibrary) -> None:
     library.dropped = True
     library.registry.remove_folder(str(library.folder), library.identity)
     prefix = library.identity.module_name
-    for name in [m for m in sys.modules if m == prefix or m.startswith(prefix + ".")]:
+    # A copy first: a thread of the page (a reload's worker) may import while this runs.
+    for name in [m for m in list(sys.modules) if m == prefix or m.startswith(prefix + ".")]:
         del sys.modules[name]
     if str(library.root) in sys.path:
         sys.path.remove(str(library.root))
@@ -300,13 +301,12 @@ def drag_resize(user: User, slot: SlotName, size: int) -> None:
 def save_layout(studio: Any, shell: Any) -> None:
     """Save the workspace layout of ``shell``'s page, as the top bar's *Save workspace layout* does.
 
-    The button calls ``HaywireApp.save_workspace``, which merges the shell's ``collect_snapshot``
-    into the layout last saved and writes it through the session's ``WorkspaceManager``. The test
-    studio's app (``real_editor._Project``) has no ``save_workspace``, so the two steps are taken
-    here, on the real manager and the real shell.
+    The button has the studio's app save it (``real_editor._Project.save_workspace``, which runs
+    ``HaywireApp.save_workspace``): the shell's ``collect_snapshot`` merged into the layout last
+    saved, written through the project's ``WorkspaceManager``. The button's own gate, edit access,
+    is the shell folder's (``tests/ui/shell/test_app_shell.py``).
     """
-    manager = studio.session.workspace_manager
-    manager.save({**manager.snapshot, **shell.collect_snapshot()})
+    studio.session.app_state.save_workspace(shell=shell)
 
 
 def layout_file(root: Path) -> Path:

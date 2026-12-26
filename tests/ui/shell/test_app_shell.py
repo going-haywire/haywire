@@ -15,7 +15,9 @@ closes every tab with its binding id in this session; ``BroadcastClose`` does so
 session"; the top bar's "*Save workspace layout* (edit access)" and "the file changes when someone
 with edit access saves the layout"; the access gate "blocks input in the page below the session's
 level mode"; "When the roster changes the principal's tier, the page tells them and reloads"; "The
-shell's subscriptions end with its page". And from the docstrings of ``AppShell._close_payload``
+shell's subscriptions end with its page". And from ADR 0110: one layout per project, "A new page
+opens with the last saved one", and "The file changes only when someone with edit access chooses
+*Save workspace layout*". And from the docstrings of ``AppShell._close_payload``
 ("across all slots"), ``_save_workspace_layout`` (a principal below edit is told that saving needs
 edit access), ``_mount_access_gate`` (it keeps the gate on ``SessionContext.level_mode``) and
 ``_on_roster_changed`` ("Notify and reload this page when the roster changed its principal's tier;
@@ -31,12 +33,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from nicegui import Client
 
 from haywire.core.access import LevelMode
 from haywire.core.access.tier import AccessTier
 from haywire.core.signals import BroadcastClose, Close, Reveal, RosterChanged
+from haywire.ui.components.access_gate import AccessGate
 from haywire.ui.editor.identity import SlotName
 from tests.ui.shell.on_shell import gate_mode, notices, save_button
+from tests.ui.slots.conftest import open_page  # noqa: F401
 from tests.ui.slots.on_slot import EDITOR_PRELUDE, EditorLibrary, binding, editor_library_in, tabs_in
 from tests.ui.user_wait import eventually
 from tests.ui.widget.on_page import click
@@ -162,6 +167,28 @@ async def test_a_save_clicked_after_a_demotion_writes_no_layout_and_says_so(
     assert not (tmp_path / ".haywire" / "workspace_state.json").exists()
 
 
+async def test_a_save_clicked_at_edit_writes_the_layout_a_page_opened_later_opens_with(
+    studio_user,
+    studio,
+    shell_page,
+    open_page,  # noqa: F811
+    editors,
+    principal,
+):
+    """The page opened later is a new session's, which reads the layout from the project's file."""
+    doc = editors.editor("documents", "Doc")
+    principal(AccessTier.EDIT)
+    await shell_page()
+    _open(studio_user, studio, editors, ("Doc", "a.txt"))
+    button = save_button(studio_user)
+    assert button is not None
+
+    click(studio_user, button)
+    await open_page()
+
+    assert _mine(editors, tabs_in(studio_user, EDIT)) == [binding(doc, "a.txt")]
+
+
 # =============================================================================
 # The access gate
 # =============================================================================
@@ -242,3 +269,46 @@ async def test_a_closed_pages_shell_hears_no_roster_change(studio_user, shell_pa
     other_peer.publish(RosterChanged())
 
     assert len(notices(studio_user)) == before
+
+
+@pytest.fixture
+def pages_whose_shells_end(studio_user, studio) -> Iterator[list[Client]]:
+    """The pages a test names; once ``open_shell`` cleaned up, no page's gate follows the level mode.
+
+    The gate's subscription is its shell's (``AppShell._mount_access_gate``): a shell nobody cleaned
+    up still moves it. A test takes this fixture before ``open_shell``, so that it is torn down
+    after ``open_shell``, and it takes ``studio_user`` so that the pages are still there.
+    """
+    pages: list[Client] = []
+    yield pages
+    assert pages, "the test named no page"
+    drawn = {page.id: _gate_of(page).props["sessionMode"] for page in pages}
+    current = studio.session.context.level_mode
+    studio.session.context.level_mode = next(mode for mode in LevelMode if mode is not current)
+
+    assert {page.id: _gate_of(page).props["sessionMode"] for page in pages} == drawn
+
+
+def _gate_of(page: Client) -> AccessGate:
+    (gate,) = [el for el in page.elements.values() if isinstance(el, AccessGate)]
+    return gate
+
+
+async def test_a_tier_change_reload_leaves_the_shell_of_neither_page_subscribed(
+    pages_whose_shells_end, studio_user, studio, open_shell, principal, other_peer
+):
+    """The page before the reload is still in the user simulation, and its shell with it (#715).
+
+    In the studio, ``HaywireApp.on_client_deleted`` cleans a page's shell up once its browser left
+    it; here ``open_shell`` cleans up each shell its page drew, the reload's too.
+    """
+    studio.session.context.level_mode = LevelMode.EDIT
+    principal(AccessTier.EDIT)
+    await open_shell()
+    first_page = studio_user.client
+
+    principal(AccessTier.VIEW)
+    other_peer.publish(RosterChanged())
+    assert await eventually(lambda: studio_user.client is not first_page)
+
+    pages_whose_shells_end.extend([first_page, studio_user.client])
