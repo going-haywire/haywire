@@ -9,7 +9,8 @@ The expected values come from ``SignalBus``: ``publish`` ("Handlers fire in regi
 Each handler runs in its own ``try/except``: a raising handler lands in the error ledger and the
 next handler still fires. Multiple raisers in one publish do not short-circuit"; "New
 subscriptions made mid-dispatch land in the next publish, not this one") and ``subscribe``'s
-handle ("calling it twice is a no-op").
+handle ("Calling it removes this subscription; calling it twice is a no-op"; "The same handler
+subscribed twice is two subscriptions").
 """
 
 from __future__ import annotations
@@ -123,3 +124,22 @@ def test_an_unsubscribe_handle_called_twice_takes_off_its_own_subscription_alone
     peer.publish(signal)
 
     assert kept == [signal]
+
+
+def test_a_handler_subscribed_twice_keeps_one_subscription_when_one_handle_is_called_twice():
+    """#714: the handle removed its handler by equality, so its second call took the other's."""
+    peer = _peer()
+    heard: list[Signal] = []
+    # Two bound methods of one list: distinct objects that compare equal.
+    unsubscribe = peer.subscribe(Tick, heard.append)
+    peer.subscribe(Tick, heard.append)
+    both = Tick()
+    peer.publish(both)
+    assert heard == [both, both]
+
+    unsubscribe()
+    unsubscribe()
+    one = Tick()
+    peer.publish(one)
+
+    assert heard == [both, both, one]

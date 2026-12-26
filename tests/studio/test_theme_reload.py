@@ -1,4 +1,5 @@
-"""An open page takes on the new class of its active theme when the theme's file is saved (#404).
+"""An open page takes on the new class of its active theme when the theme's file is saved (#404), and
+the merged themes after each pick (#722).
 
 The studio's real shell is drawn for a real session (``real_shell.py``). The themes are a library of
 the test's own, scanned into the session's theme registry from a folder under ``tmp_path`` and
@@ -13,7 +14,10 @@ The expected values come from:
 - the theme classes the test writes: a token's value is the one its class sets;
 - #404 and ``docs/architecture/hot-reload/hot-reload-arch.md``: a reloaded class of the active
   workbench or node theme is applied on an open page at once, without a pick or a page load;
-  a batch that touches neither active theme changes nothing on the page.
+  a batch that touches neither active theme changes nothing on the page;
+- #722: after a pick, in either order, the page shows what a fresh page shows, the workbench
+  theme's tokens with the node theme's over them; a token the picked themes leave out keeps no
+  earlier pick's value.
 """
 
 from __future__ import annotations
@@ -64,7 +68,7 @@ class {name}(BaseTheme):
 """
 
 
-def _node(name: str, node_bg: str) -> str:
+def _node(name: str, node_bg: str, extra: str = "") -> str:
     return f"""
 from haywire.api import BaseTheme, theme
 
@@ -72,6 +76,7 @@ from haywire.api import BaseTheme, theme
 @theme(theme_type="node", label="{name}")
 class {name}(BaseTheme):
     node_bg = "{node_bg}"
+    {extra}
 """
 
 
@@ -105,9 +110,10 @@ def _save(library: ThemeLibrary, stem: str, source: str) -> None:
 
 @pytest.fixture
 def themes(studio, studio_user, tmp_path) -> Iterator[ThemeLibrary]:
-    """Workbench themes ``Live`` and ``Other`` and node theme ``Nodes``; ``Live`` and ``Nodes`` picked.
+    """Workbench themes ``Live`` and ``Other``, node themes ``Nodes`` and ``Bright``; two of them picked.
 
-    Taken out again after the test, and the picks reset.
+    ``Live`` and ``Nodes`` are picked. ``Bright`` also sets ``node_border``, which ``Nodes`` leaves
+    out. Taken out again after the test, and the picks reset.
     """
     from haywire.ui.themes.registry import ThemeRegistry
 
@@ -121,6 +127,7 @@ def themes(studio, studio_user, tmp_path) -> Iterator[ThemeLibrary]:
         "live": _workbench("Live", "#a1a1a1"),
         "other": _workbench("Other", "#c3c3c3"),
         "nodes": _node("Nodes", "#e5e5e5"),
+        "bright": _node("Bright", "#9e9e9e", extra='node_border = "#121212"'),
     }.items():
         (folder / f"{stem}.py").write_text(textwrap.dedent(source))
     sys.path.insert(0, str(tmp_path))
@@ -159,6 +166,19 @@ def _record_scripts(user: Any) -> list[str]:
 
     client.run_javascript = run_javascript
     return scripts
+
+
+def _pick(user: Any, studio: Any, key: str, registry_key: str) -> None:
+    """Pick a theme as the theme picker does: write its setting."""
+    # The page's shell hears the setting and writes to its page, so the page's context is entered.
+    with user:
+        studio.library_service.get_settings_registry().set_global(key, registry_key)
+
+
+def _last_word(scripts: list[str], token: str) -> str:
+    """The last script the page was sent that names ``token``: the one whose write the page keeps."""
+    named = [script for script in scripts if token in script]
+    return named[-1] if named else ""
 
 
 def _told(scripts: list[str], token: str, value: str) -> bool:
@@ -214,3 +234,45 @@ async def test_a_reloaded_inactive_theme_leaves_the_page_as_it_was(studio_user, 
     # Before a negative assertion: give a write the shell queued on the loop a turn to run.
     await asyncio.sleep(0.05)
     assert [s for s in scripts if "--hw-" in s] == []
+
+
+async def test_a_node_pick_after_a_workbench_pick_keeps_the_workbench_pick(
+    studio_user, studio, themes, open_shell
+):
+    await open_shell()
+    scripts = _record_scripts(studio_user)
+
+    _pick(studio_user, studio, WORKBENCH, themes.key("Other"))
+    _pick(studio_user, studio, NODE, themes.key("Bright"))
+
+    assert await eventually(lambda: "#9e9e9e" in _last_word(scripts, "--hw-node-bg")), "Bright's node_bg"
+    assert "#c3c3c3" in _last_word(scripts, "--hw-bg-page"), "Other's bg_page"
+
+
+async def test_a_workbench_pick_after_a_node_pick_keeps_the_node_themes_tokens_on_top(
+    studio_user, studio, themes, open_shell
+):
+    await open_shell()
+    scripts = _record_scripts(studio_user)
+
+    _pick(studio_user, studio, NODE, themes.key("Bright"))
+    _pick(studio_user, studio, WORKBENCH, themes.key("Other"))
+
+    assert await eventually(lambda: "#c3c3c3" in _last_word(scripts, "--hw-bg-page")), "Other's bg_page"
+    node_bg = _last_word(scripts, "--hw-node-bg")
+    assert "#9e9e9e" in node_bg, "Bright's node_bg"
+    assert "#000001" not in node_bg, "the workbench theme's node_bg"
+
+
+async def test_a_node_pick_leaves_no_token_of_the_node_theme_before(studio_user, studio, themes, open_shell):
+    """``Nodes`` sets no ``node_border``, so ``Bright``'s must not stay on the page after the switch."""
+    await open_shell()
+    _pick(studio_user, studio, NODE, themes.key("Bright"))
+    scripts = _record_scripts(studio_user)
+
+    _pick(studio_user, studio, NODE, themes.key("Nodes"))
+
+    assert await eventually(lambda: "#e5e5e5" in _last_word(scripts, "--hw-node-bg")), "Nodes' node_bg"
+    border = _last_word(scripts, "--hw-node-border")
+    assert border, "the page was told about node_border"
+    assert "#121212" not in border, "Bright's node_border"

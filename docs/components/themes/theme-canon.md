@@ -60,8 +60,10 @@ each one emits, their units, and the registry keys.
 - **A subclass of a theme inherits its tokens.** It emits every token its parent themes
   set, and the ones it sets itself override them: derive a variant from a theme and set
   only what differs.
-- **A workbench theme sets every token.** One it leaves out keeps the previous theme's
-  value after a switch, and has none at startup. A node theme sets only what it changes.
+- **A workbench theme sets every token.** One it leaves out shows, after a switch, the
+  value of the theme the page was loaded with, and has none at startup. A node theme sets
+  only what it changes: whichever of the two is picked last, the studio's node theme stays
+  over the workbench theme.
 - **A misspelt token is silent.** A name that is not a token emits nothing and raises
   nothing; check each name against the design guide.
 - **Lengths carry their unit.** Write `"3px"`, never `3`: the value is pasted into CSS
