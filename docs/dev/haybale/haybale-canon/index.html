@@ -5842,11 +5842,6 @@ in the studio is the <a href="../marketplace/marketplace-canon/">marketplace</a>
 <td><a href="../../reference/api/BaseLibrary/#register_components"><code>BaseLibrary.register_components</code></a>, <a href="../../reference/api/BaseLibrary/#add_folder_to_registry"><code>BaseLibrary.add_folder_to_registry</code></a></td>
 </tr>
 <tr>
-<td><code>validate()</code></td>
-<td>required by the base class</td>
-<td><a href="../../reference/api/BaseLibrary/#validate"><code>BaseLibrary.validate</code></a></td>
-</tr>
-<tr>
 <td>compatibility warnings</td>
 <td>notices for graphs saved by an older version</td>
 <td><a href="../../reference/api/BaseLibrary/#compatibility_warnings"><code>BaseLibrary.compatibility_warnings</code></a>, <a href="../../reference/api/CompatibilityWarning/"><code>CompatibilityWarning</code></a></td>
@@ -5900,11 +5895,6 @@ other path under <code>haywire</code> is internal
 </span><span id="__span-1-26"><a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a>
 </span><span id="__span-1-27"><a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a>        <span class="c1"># Register the demo model catalog (.json entries)</span>
 </span><span id="__span-1-28"><a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add_folder_to_registry</span><span class="p">(</span><span class="n">folder_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">base_path</span> <span class="o">/</span> <span class="s2">&quot;catalog&quot;</span><span class="p">),</span> <span class="n">registry_cls</span><span class="o">=</span><span class="n">CatalogRegistry</span><span class="p">)</span>
-</span><span id="__span-1-29"><a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a>
-</span><span id="__span-1-30"><a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a>
-</span><span id="__span-1-31"><a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="__span-1-32"><a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Validate that the test library is properly structured&quot;&quot;&quot;</span>
-</span><span id="__span-1-33"><a id="__codelineno-1-33" name="__codelineno-1-33" href="#__codelineno-1-33"></a>        <span class="k">return</span> <span class="kc">True</span>
 </span></code></pre></div>
 <p>from: <code>Library</code> — registry_key: <code>haybale-example:library:Library</code></p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># Library metadata. Canon for everything descriptive about this haybale;</span>
