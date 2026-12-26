@@ -1560,9 +1560,9 @@ focus. The `--editing` and `--dragging` CSS classes handle this consistently.
 │      │      │  │     (flex: 1)     │  │      │        │
 │      │      │  │                   │  │      │        │
 │      │      │  ├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤  │      │        │
-│      │      │  │ BottomTabBar ▾    │  │      │        │ ← always-visible when INFO slot has tabs
+│      │      │  │ BottomTabBar      │  │      │        │ ← always-visible when INFO slot has tabs
 │      │      │  ├───────────────────┤  │      │        │
-│      │      │  │  INFO Slot area   │  │      │        │ ← collapsible via chevron or drag
+│      │      │  │  INFO Slot area   │  │      │        │ ← collapsible via the active tab or drag
 │      │      │  │   (optional)      │  │      │        │
 │      │      │  └───────────────────┘  │      │        │
 ├──────┴──────┴─────────────────────────┴──────┴────────────────┤
@@ -1570,11 +1570,15 @@ focus. The `--editing` and `--dragging` CSS classes handle this consistently.
 └───────────────────────────────────────────────────────────────┘
 ```
 
-Every slot = a **bar** (control strip) + an **area** (content panel). The ACTION
-and CONTEXT slots (left and right edges) have vertical icon bars (ActivityBar /
-ContextBar) classed with `hw-slot-bar hw-slot-bar-icons`; the EDIT and INFO slots
-(centre and bottom) have horizontal tab bars (MainTabBar / BottomTabBar) classed
-with `hw-slot-bar hw-slot-bar-tabs`. See §9.7 for the INFO-slot retraction rules.
+Every slot = a **bar** (control strip) + an **area** (content panel). The EDIT,
+INFO and ASIDE slots have horizontal tab bars (MainTabBar / BottomTabBar /
+AsideTabBar): a 36px row classed `hw-slot-bar` holding tabs classed
+`hw-slot-bar-tabs`. The ACTION and CONTEXT slots (left and right edges) have
+vertical icon rails (ActivityBar / ContextBar): a 48px column on
+`--hw-bg-sidebar` that carries no class of its own, holding vertical tabs
+classed `hw-icon-bar-tabs`. The strip above an ACTION or CONTEXT editor is the
+editor's own `hui.slot_header` (§8.1a). See §9.7 for the INFO-slot retraction
+rules and §9.8 for the ASIDE column, which the diagram leaves out.
 
 ### 9.2 Editor Container
 
@@ -1726,10 +1730,22 @@ never drift.
   contribute to flex layout — so the divider sits directly against the top
   edge of the tab bar row.
 
-**Persistence:** Only the INFO slot snapshot's `visible`, `size`, and
-`active_key` survive save/load cycles. The tab roster itself is re-derived from
-the editor registry on every load so newly-installed INFO-slot editors appear
-automatically without requiring users to reset their workspace.
+**Persistence:** A saved layout keeps the INFO slot as it keeps EDIT:
+`visible`, `size`, `active_key` and its `on_context` and `on_payload` tabs. Its
+`required` editors are not saved; they come from the editor registry on every
+load, so a newly installed INFO editor appears without resetting the layout.
+What the layout file holds:
+[app-shell architecture](../architecture/studio/app-shell/app-shell-arch.md#parts).
+
+### 9.8 Aside Column
+
+The ASIDE slot is a full-height column between the EDIT/INFO column and
+CONTEXT: an AsideTabBar over its area, with no rail. It starts closed and
+360px wide unless the saved layout says otherwise (`AppShell._build_managed_slot`
+in `shell.py`); it never narrows below 150px. Closed, the whole column leaves
+the layout, tab bar included, and the TopBar's Aside toggle or a reveal opens
+it again. It resizes by the side slots' drag handle (`hw-area-divider`, §9.5)
+on its left edge, which leaves the layout with the column.
 
 ---
 
@@ -1749,7 +1765,7 @@ bar (SurfaceToolbar). Use these names consistently in code and comments:
 | ActivityBar    | ACTION slot (left edge)   | icons    | ACTION slot editor switcher icons            |
 | ContextBar     | CONTEXT slot (right edge) | icons    | CONTEXT slot editor switcher icons           |
 | MainTabBar     | EDIT slot (centre)        | tabs     | EDIT slot tab switcher (horizontal tabs)     |
-| BottomTabBar   | INFO slot (bottom)        | tabs     | INFO slot tab switcher + retract chevron     |
+| BottomTabBar   | INFO slot (bottom)        | tabs     | INFO slot tab switcher; the active tab folds the area (§9.7) |
 | AsideTabBar    | ASIDE slot (between EDIT and CONTEXT) | tabs | ASIDE slot tab switcher; no rail: closed, the whole column leaves the layout and the TopBar's Aside toggle opens it again |
 | SurfaceToolbar | (inside PropertiesEditor) | icons    | Surface switcher icons (36px buttons)        |
 
@@ -1770,9 +1786,9 @@ bars (ActivityBar / ContextBar), not the ACTION/CONTEXT slot content areas.
 | `hw-shell-`         | Shell-specific structural classes                    |
 | `hw-text-`          | Semantic text colour utilities                       |
 | `hw-panel`          | Editor container marker (enables text cascade)       |
-| `hw-slot-bar`       | Base class applied to every slot bar (icons or tabs) |
-| `hw-slot-bar-tabs`  | Tabbed slot bar modifier (MainTabBar, BottomTabBar)  |
-| `hw-slot-bar-icons` | Icon slot bar modifier (ActivityBar, ContextBar)     |
+| `hw-slot-bar`       | Tab bar row of EDIT, INFO and ASIDE                  |
+| `hw-slot-bar-tabs`  | Tabs of that row (MainTabBar, BottomTabBar, AsideTabBar) |
+| `hw-icon-bar-tabs`  | Vertical tabs of the icon rails (ActivityBar, ContextBar); the rail's column has no class |
 | `hw-cm-isolate`     | CodeMirror isolation wrapper (see rule below)        |
 | `hw-heading`, `hw-section-label`, `hw-subject`, `hw-hint` | Label roles (§3.6)  |
 | `hw-indented`, `hw-box` | Indentation column and bordered group (§4.6)     |
