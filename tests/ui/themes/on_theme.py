@@ -90,6 +90,6 @@ def drop_theme_library(library: ThemeLibrary) -> None:
     """Take the library's themes out of its registry, forget its modules and its folder on ``sys.path``."""
     library.registry.remove_folder(str(library.folder), library.identity)
     package = library.identity.module_name
-    for name in [m for m in sys.modules if m == package or m.startswith(package + ".")]:
+    for name in [m for m in list(sys.modules) if m == package or m.startswith(package + ".")]:
         del sys.modules[name]
     sys.path.remove(str(library.root))
