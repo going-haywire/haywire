@@ -76,7 +76,8 @@ def themes(studio, tmp_path) -> Iterator[ThemeLibrary]:
         yield ThemeLibrary(registry=registry, identity=identity, folder=folder)
     finally:
         registry.remove_folder(str(folder), identity)
-        for name in [m for m in sys.modules if m == package or m.startswith(package + ".")]:
+        # A copy first: another thread may import while this loops (#733).
+        for name in [m for m in list(sys.modules) if m == package or m.startswith(package + ".")]:
             del sys.modules[name]
         sys.path.remove(str(tmp_path))
 
