@@ -1077,12 +1077,6 @@
  "tests/ui/test_nested_render_mechanics.py": {
   "private": 7
  },
- "tests/ui/test_panel_redraw_union.py": {
-  "private": 5
- },
- "tests/ui/test_panel_registry.py": {
-  "private": 20
- },
  "tests/ui/widget/_sync_fixtures.py": {
   "private": 1
  },
