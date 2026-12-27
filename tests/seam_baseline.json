@@ -1056,23 +1056,8 @@
  "tests/ui/skin/test_tooltip_triggers.py": {
   "private": 1
  },
- "tests/ui/test_activity_editor.py": {
-  "call_asserts": 2,
-  "mocks": 6,
-  "new": 2,
-  "private": 2
- },
- "tests/ui/test_activity_settings_panel.py": {
-  "mocks": 2,
-  "new": 1
- },
  "tests/ui/test_canvas_edge_props.py": {
   "private": 2
- },
- "tests/ui/test_developer_mode_panel.py": {
-  "mocks": 3,
-  "new": 1,
-  "private": 3
  },
  "tests/ui/test_nested_render_mechanics.py": {
   "private": 7
