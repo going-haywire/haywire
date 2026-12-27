@@ -33,8 +33,9 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import secrets
+import string
 import threading
-import uuid
 from collections.abc import Iterator
 from typing import Any
 
@@ -151,6 +152,15 @@ def _got(user: Any, tab: str) -> str:
     return text_in(user, EDIT, tab, "got")
 
 
+def _command_id() -> str:
+    """A fresh command id of letters only.
+
+    The ledger's fingerprint turns each run of digits into ``#``, so two ids that differ only in
+    their digits would merge into one entry, recorded before the test looked (#733).
+    """
+    return "".join(secrets.choice(string.ascii_lowercase) for _ in range(9))
+
+
 def _keys_of(user: Any, editor: Any) -> dict[str, str]:
     """The combos the page's keymap binds in ``editor``'s tabs, to the command ids they press."""
     return client_keymap(user)["editors"].get(editor.class_identity.registry_key, {})
@@ -183,7 +193,7 @@ async def test_the_keymap_follows_the_editors_a_library_installs_and_takes_out(
 ):
     """The shell rebuilds it on the page's loop, so the page shows it a turn of the loop later."""
     await open_shell()
-    command_id = f"t{uuid.uuid4().hex[:8]}"
+    command_id = _command_id()
 
     with editor_library_in(
         library_system, tmp_path / "rotor", {"rotor": _commands_source(command_id)}
@@ -203,7 +213,7 @@ async def test_a_reload_reported_off_the_loop_rebuilds_the_keymap_on_the_loop(
     Two hops keep it on the loop: the editor registry hands a batch from another thread out on the
     loop (#325), and the shell rebuilds on the loop whatever thread the batch reaches it on.
     """
-    command_id = f"t{uuid.uuid4().hex[:8]}"
+    command_id = _command_id()
     library = editor_library({"rotor": _commands_source(command_id, claims=False)})
     await open_shell()
     assert _keys_of(studio_user, library.editor("rotor", "Rotor")) == {}
@@ -247,7 +257,7 @@ async def test_a_keymap_problem_is_recorded_once_however_many_pages_build_the_ke
     shells: list[Any] = []
     try:
         await _two_windows(studio_user, studio, shells)
-        command_id = f"t{uuid.uuid4().hex[:8]}"
+        command_id = _command_id()
         since = get_error_ledger().current_seq
 
         with editor_library_in(
@@ -271,7 +281,7 @@ async def test_a_closed_pages_keymap_follows_the_registry_no_more(
     try:
         closed, closed_page = await _two_windows(studio_user, studio, shells)
         closed.cleanup()
-        command_id = f"t{uuid.uuid4().hex[:8]}"
+        command_id = _command_id()
 
         with editor_library_in(
             library_system, tmp_path / "rotor", {"rotor": _commands_source(command_id)}
