@@ -27,20 +27,20 @@ from tests.ui.shell.on_shell import status_texts
 @pytest.mark.integration
 @pytest.mark.anyio
 async def test_the_status_bar_names_the_signed_in_principal_and_their_tier(
-    studio_user, shell_page, principal
+    studio_user, open_shell, principal
 ):
     principal(AccessTier.VIEW)
 
-    await shell_page()
+    await open_shell()
 
     assert any("alice" in text and AccessTier.VIEW.value in text for text in status_texts(studio_user))
 
 
 @pytest.mark.integration
 @pytest.mark.anyio
-async def test_with_authentication_off_the_status_bar_names_no_principal(studio_user, shell_page):
+async def test_with_authentication_off_the_status_bar_names_no_principal(studio_user, open_shell):
     """With no principal the access provider answers ``admin``, and the bar does not say so."""
-    await shell_page()
+    await open_shell()
 
     assert not any(AccessTier.ADMIN.value in text for text in status_texts(studio_user))
 

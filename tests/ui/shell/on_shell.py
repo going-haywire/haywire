@@ -1,10 +1,9 @@
 """The studio's shell as a page shows it, besides its slots: its bars, the key listener, the gate.
 
 The shell is the studio's own ``AppShell`` for a real session (``tests/studio/real_shell.py``),
-drawn over the session library system's editor registry. ``draw_shell`` draws it with
-``real_shell.open_studio``, which records every shell its page draws: a page the shell itself
-reloads (a roster change of the principal's tier) draws a second one, which the ``shell_page``
-fixture (``conftest.py``) cleans up with the first.
+drawn over the session library system's editor registry, through the studio folder's ``open_shell``,
+which cleans up every shell its page draws: a page the shell itself reloads (a roster change of the
+principal's tier) draws a second one.
 
 A test acts as the browser does, through ``tests/ui/widget/on_page.py``: the key listener's
 reports (``send_key``, ``aim``), a click on a top-bar button (``click``). It reads back what the
@@ -21,13 +20,11 @@ from nicegui import ui
 from nicegui.testing import User
 
 from haywire.ui import elements as hui
-from tests.studio.real_shell import open_studio
 from tests.ui.widget.on_page import send
 
 __all__ = [
     "aim",
     "client_keymap",
-    "draw_shell",
     "gate_mode",
     "keymap_listener",
     "notices",
@@ -35,14 +32,6 @@ __all__ = [
     "send_key",
     "status_texts",
 ]
-
-
-async def draw_shell(user: User, studio: Any, shells: list[Any]) -> Any:
-    """Draw the studio's shell for ``studio.session`` on a page and open it; return the shell.
-
-    Every shell the page draws, a reload's too, is appended to ``shells`` (``real_shell.open_studio``).
-    """
-    return await open_studio(user, studio, shells)
 
 
 def _only(user: User, kind: type) -> Any:

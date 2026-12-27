@@ -227,6 +227,19 @@ async def test_an_anchor_whose_body_drew_nothing_is_greyed(user, ctx, kind):
 
 
 @_KINDS
+async def test_an_empty_anchor_after_a_panel_at_its_level_is_still_greyed(user, ctx, kind):
+    """An anchor counts its own body only: what its level drew before it is not its content."""
+
+    def draw() -> None:
+        leaf(ctx, "before")
+        _draw_anchor(kind, ctx, content=False)
+
+    menu = await in_popup(user, draw)
+
+    assert greyed(_anchor(menu.box, kind))
+
+
+@_KINDS
 async def test_an_anchor_whose_body_drew_a_panel_stays_live(user, ctx, kind):
     menu = await in_popup(user, lambda: _draw_anchor(kind, ctx))
     anchor = _anchor(menu.box, kind)
