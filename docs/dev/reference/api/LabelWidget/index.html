@@ -5634,6 +5634,10 @@ which suits a status line written while the graph runs.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">on_model_changed</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </span></code></pre></div>
 <p>Show <code>value</code> in the view; called on every change of the value and once at render.</p>
+<p>Always called on NiceGUI's event loop, or while no loop runs. A value written
+on another thread (a node's worker) is shown once the loop gets to it; writes
+made before then are shown together, as the value the model holds by then.
+Not called once the widget is cleaned up.</p>
 <p>The default refreshes every <code>bind()</code>-ed element. Override it to drive the
 view yourself, and call <code>super().on_model_changed(value)</code> first if the
 widget also has <code>bind()</code>-ed elements; without the call, the override
