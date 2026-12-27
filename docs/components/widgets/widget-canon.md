@@ -71,6 +71,13 @@ that the knob follows the port, and that turning the knob writes the port.
   ```
 - **Call `super().on_model_changed(value)` when you also `bind()`.** Without it, an
   override stops refreshing the bound elements.
+- **`on_model_changed()` always runs on the event loop.** A node's worker writes its
+  ports on a thread of its own; the widget is then redrawn once the event loop gets to
+  it, with the value the port holds by then, so a worker writing faster than the page
+  redraws costs one redraw, not one per write. A write made on the event loop, such as
+  a user's edit, is shown before it returns. A widget that has been cleaned up is not
+  redrawn. So the method may update elements freely, and needs no lock or hop of its
+  own.
 - **A control that is dragged keeps the value it shows.** NiceGUI's loopback sends
   every value the browser reports back to it, and a Quasar control shows a value it
   receives even mid-drag, so a late echo becomes the value the release commits. On an
