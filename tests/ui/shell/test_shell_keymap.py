@@ -45,8 +45,9 @@ from haywire.core.di.context import get_error_ledger
 from haywire.core.signals import Copy, Paste, Reveal
 from haywire.ui.components.keymap import KeymapListener
 from haywire.ui.editor.identity import SlotName
+from tests.studio.real_shell import open_studio
 from tests.ui.editors.on_editor import reload_editors, text_in
-from tests.ui.shell.on_shell import aim, client_keymap, draw_shell, notices, send_key
+from tests.ui.shell.on_shell import aim, client_keymap, notices, send_key
 from tests.ui.slots.on_slot import EDITOR_PRELUDE, EditorLibrary, binding, editor_library_in
 from tests.ui.user_wait import eventually
 
@@ -137,10 +138,10 @@ def editors(library_system: Any, tmp_path_factory: pytest.TempPathFactory) -> It
         yield library
 
 
-async def _clip_tab(user: Any, studio: Any, shell_page: Any, editors: EditorLibrary) -> str:
+async def _clip_tab(user: Any, studio: Any, open_shell: Any, editors: EditorLibrary) -> str:
     """Open the shell with ``Clip``'s tab in front; return its tab."""
     clip = editors.editor("clip", "Clip")
-    await shell_page()
+    await open_shell()
     with user:
         studio.session.publish(Reveal(editor=clip))
     return binding(clip)
@@ -165,10 +166,10 @@ def _ledger_entries_naming(since: int, text: str) -> list[Any]:
 
 
 async def test_the_page_is_given_the_keys_of_the_commands_its_editors_claim(
-    studio_user, studio, shell_page, editors
+    studio_user, studio, open_shell, editors
 ):
     """``Paste`` is also listed as the ``paste`` event's: its data comes from the browser's paste."""
-    await _clip_tab(studio_user, studio, shell_page, editors)
+    await _clip_tab(studio_user, studio, open_shell, editors)
 
     assert _keys_of(studio_user, editors.editor("clip", "Clip")) == {
         "Mod+C": Copy.command_id,
@@ -178,10 +179,10 @@ async def test_the_page_is_given_the_keys_of_the_commands_its_editors_claim(
 
 
 async def test_the_keymap_follows_the_editors_a_library_installs_and_takes_out(
-    studio_user, shell_page, library_system, tmp_path
+    studio_user, open_shell, library_system, tmp_path
 ):
     """The shell rebuilds it on the page's loop, so the page shows it a turn of the loop later."""
-    await shell_page()
+    await open_shell()
     command_id = f"t{uuid.uuid4().hex[:8]}"
 
     with editor_library_in(
@@ -194,7 +195,7 @@ async def test_the_keymap_follows_the_editors_a_library_installs_and_takes_out(
 
 
 async def test_a_reload_reported_off_the_loop_rebuilds_the_keymap_on_the_loop(
-    studio_user, shell_page, editor_library
+    studio_user, open_shell, editor_library
 ):
     """The watcher reports on its own thread; the keymap's elements belong to the page's loop.
 
@@ -204,7 +205,7 @@ async def test_a_reload_reported_off_the_loop_rebuilds_the_keymap_on_the_loop(
     """
     command_id = f"t{uuid.uuid4().hex[:8]}"
     library = editor_library({"rotor": _commands_source(command_id, claims=False)})
-    await shell_page()
+    await open_shell()
     assert _keys_of(studio_user, library.editor("rotor", "Rotor")) == {}
     ledger = get_error_ledger()
     since = ledger.current_seq
@@ -230,9 +231,9 @@ async def _two_windows(user: Any, studio: Any, shells: list[Any]) -> tuple[Any, 
 
     The user shows the second page; the first page's client and shell stay, as another window's do.
     """
-    first = await draw_shell(user, studio, shells)
+    first = await open_studio(user, studio, shells)
     first_page = user.client
-    await draw_shell(user, dataclasses.replace(studio, session=studio.new_session()), shells)
+    await open_studio(user, dataclasses.replace(studio, session=studio.new_session()), shells)
     return first, first_page
 
 
@@ -290,9 +291,9 @@ async def test_a_closed_pages_keymap_follows_the_registry_no_more(
 
 
 async def test_a_paste_reaches_its_tab_with_the_text_and_position_the_listener_reported(
-    studio_user, studio, shell_page, editors
+    studio_user, studio, open_shell, editors
 ):
-    tab = await _clip_tab(studio_user, studio, shell_page, editors)
+    tab = await _clip_tab(studio_user, studio, open_shell, editors)
 
     send_key(studio_user, Paste.command_id, tab, position=[3, 4.5], text="pasted")
 
@@ -305,9 +306,9 @@ async def test_a_paste_reaches_its_tab_with_the_text_and_position_the_listener_r
     ids=["not-a-list", "one-number", "not-numbers", "a-truth-value"],
 )
 async def test_a_position_that_is_not_two_numbers_reaches_the_editor_as_none(
-    studio_user, studio, shell_page, editors, position: Any
+    studio_user, studio, open_shell, editors, position: Any
 ):
-    tab = await _clip_tab(studio_user, studio, shell_page, editors)
+    tab = await _clip_tab(studio_user, studio, open_shell, editors)
 
     send_key(studio_user, Paste.command_id, tab, position=position, text="pasted")
 
@@ -315,10 +316,10 @@ async def test_a_position_that_is_not_two_numbers_reaches_the_editor_as_none(
 
 
 async def test_a_press_of_a_command_the_keymap_does_not_hold_reaches_no_tab(
-    studio_user, studio, shell_page, editors
+    studio_user, studio, open_shell, editors
 ):
     """The press after it shows the tab still takes the commands it holds."""
-    tab = await _clip_tab(studio_user, studio, shell_page, editors)
+    tab = await _clip_tab(studio_user, studio, open_shell, editors)
 
     send_key(studio_user, "no_such_command", tab)
     send_key(studio_user, Copy.command_id, tab)
@@ -327,11 +328,11 @@ async def test_a_press_of_a_command_the_keymap_does_not_hold_reaches_no_tab(
 
 
 async def test_a_key_the_principals_tier_lacks_is_refused_with_a_notice_naming_command_and_tier(
-    studio_user, studio, shell_page, editors, principal
+    studio_user, studio, open_shell, editors, principal
 ):
     """``Paste`` needs ``edit``; the ``Copy`` after it shows the tab takes what ``view`` may do."""
     principal(AccessTier.VIEW)
-    tab = await _clip_tab(studio_user, studio, shell_page, editors)
+    tab = await _clip_tab(studio_user, studio, open_shell, editors)
     before = len(notices(studio_user))
 
     send_key(studio_user, Paste.command_id, tab, text="pasted")
@@ -344,9 +345,9 @@ async def test_a_key_the_principals_tier_lacks_is_refused_with_a_notice_naming_c
 
 
 async def test_a_pointer_down_in_a_tab_makes_it_the_sessions_target(
-    studio_user, studio, shell_page, editors
+    studio_user, studio, open_shell, editors
 ):
-    tab = await _clip_tab(studio_user, studio, shell_page, editors)
+    tab = await _clip_tab(studio_user, studio, open_shell, editors)
 
     aim(studio_user, tab)
 

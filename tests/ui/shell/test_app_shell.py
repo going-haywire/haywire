@@ -41,7 +41,6 @@ from haywire.core.signals import BroadcastClose, Close, Reveal, RosterChanged
 from haywire.ui.components.access_gate import AccessGate
 from haywire.ui.editor.identity import SlotName
 from tests.ui.shell.on_shell import gate_mode, notices, save_button
-from tests.ui.slots.conftest import open_page  # noqa: F401
 from tests.ui.slots.on_slot import EDITOR_PRELUDE, EditorLibrary, binding, editor_library_in, tabs_in
 from tests.ui.user_wait import eventually
 from tests.ui.widget.on_page import click
@@ -104,9 +103,9 @@ def _open(user: Any, studio: Any, editors: EditorLibrary, *tabs: tuple[str, str]
 # =============================================================================
 
 
-async def test_close_closes_its_documents_tabs_in_every_slot(studio_user, studio, shell_page, editors):
+async def test_close_closes_its_documents_tabs_in_every_slot(studio_user, studio, open_shell, editors):
     doc, outline = editors.editor("documents", "Doc"), editors.editor("documents", "Outline")
-    await shell_page()
+    await open_shell()
     _open(studio_user, studio, editors, ("Doc", "a.txt"), ("Doc", "b.txt"), ("Outline", "a.txt"))
     assert _mine(editors, tabs_in(studio_user, INFO)) == [binding(outline, "a.txt")]
 
@@ -119,11 +118,11 @@ async def test_close_closes_its_documents_tabs_in_every_slot(studio_user, studio
 
 @pytest.mark.parametrize(("command", "closes"), [(BroadcastClose, True), (Close, False)])
 async def test_only_a_broadcast_close_from_another_session_closes_this_pages_tabs(
-    studio_user, studio, shell_page, editors, command: type[Close], closes: bool
+    studio_user, studio, open_shell, editors, command: type[Close], closes: bool
 ):
     """A thing gone for everyone closes in every window; a ``Close`` is its own session's."""
     doc = editors.editor("documents", "Doc")
-    await shell_page()
+    await open_shell()
     _open(studio_user, studio, editors, ("Doc", "a.txt"))
     other_window = studio.new_session()
 
@@ -140,22 +139,22 @@ async def test_only_a_broadcast_close_from_another_session_closes_this_pages_tab
 
 @pytest.mark.parametrize(("held", "offered"), [(AccessTier.VIEW, False), (AccessTier.EDIT, True)])
 async def test_save_is_offered_from_edit_up(
-    studio_user, shell_page, principal, held: AccessTier, offered: bool
+    studio_user, open_shell, principal, held: AccessTier, offered: bool
 ):
     """The layout file is one per project: a session below edit would drop the editors it cannot see."""
     principal(held)
 
-    await shell_page()
+    await open_shell()
 
     assert (save_button(studio_user) is not None) == offered
 
 
 async def test_a_save_clicked_after_a_demotion_writes_no_layout_and_says_so(
-    studio_user, shell_page, principal, tmp_path: Path
+    studio_user, open_shell, principal, tmp_path: Path
 ):
     """The page was drawn at edit; the click comes before the roster change reloads it."""
     principal(AccessTier.EDIT)
-    await shell_page()
+    await open_shell()
     button = save_button(studio_user)
     assert button is not None
     before = len(notices(studio_user))
@@ -170,15 +169,15 @@ async def test_a_save_clicked_after_a_demotion_writes_no_layout_and_says_so(
 async def test_a_save_clicked_at_edit_writes_the_layout_a_page_opened_later_opens_with(
     studio_user,
     studio,
-    shell_page,
-    open_page,  # noqa: F811
+    open_shell,
+    open_page,
     editors,
     principal,
 ):
     """The page opened later is a new session's, which reads the layout from the project's file."""
     doc = editors.editor("documents", "Doc")
     principal(AccessTier.EDIT)
-    await shell_page()
+    await open_shell()
     _open(studio_user, studio, editors, ("Doc", "a.txt"))
     button = save_button(studio_user)
     assert button is not None
@@ -194,9 +193,9 @@ async def test_a_save_clicked_at_edit_writes_the_layout_a_page_opened_later_open
 # =============================================================================
 
 
-async def test_the_gate_starts_in_the_sessions_level_mode_and_follows_it(studio_user, studio, shell_page):
+async def test_the_gate_starts_in_the_sessions_level_mode_and_follows_it(studio_user, studio, open_shell):
     studio.session.context.level_mode = LevelMode.OPERATE
-    await shell_page()
+    await open_shell()
     assert gate_mode(studio_user) == LevelMode.OPERATE.value
 
     studio.session.context.level_mode = LevelMode.EDIT
@@ -210,14 +209,14 @@ async def test_the_gate_starts_in_the_sessions_level_mode_and_follows_it(studio_
 
 
 async def test_a_roster_change_of_the_principals_tier_tells_them_then_reloads_the_page_at_the_new_tier(
-    studio_user, shell_page, principal, other_peer
+    studio_user, open_shell, principal, other_peer
 ):
     """The notice comes first; the page reloads once it has been readable a while, and is drawn for view.
 
     The clock is read, not waited on: the test waits for the new page, then checks how long it took.
     """
     principal(AccessTier.EDIT)
-    await shell_page()
+    await open_shell()
     first_page = studio_user.client
     before = len(notices(studio_user))
 
@@ -232,11 +231,11 @@ async def test_a_roster_change_of_the_principals_tier_tells_them_then_reloads_th
 
 
 async def test_a_roster_change_that_leaves_the_principals_tier_does_nothing(
-    studio_user, shell_page, principal, other_peer
+    studio_user, open_shell, principal, other_peer
 ):
     """The notice is shown in the handler itself, before the reload is scheduled: no notice, no reload."""
     principal(AccessTier.EDIT)
-    await shell_page()
+    await open_shell()
     before = len(notices(studio_user))
 
     other_peer.publish(RosterChanged())
@@ -249,9 +248,9 @@ async def test_a_roster_change_that_leaves_the_principals_tier_does_nothing(
 # =============================================================================
 
 
-async def test_a_closed_pages_gate_follows_the_level_mode_no_more(studio_user, studio, shell_page):
+async def test_a_closed_pages_gate_follows_the_level_mode_no_more(studio_user, studio, open_shell):
     studio.session.context.level_mode = LevelMode.OPERATE
-    shell = await shell_page()
+    shell = await open_shell()
 
     shell.cleanup()
     studio.session.context.level_mode = LevelMode.EDIT
@@ -259,9 +258,9 @@ async def test_a_closed_pages_gate_follows_the_level_mode_no_more(studio_user, s
     assert gate_mode(studio_user) == LevelMode.OPERATE.value
 
 
-async def test_a_closed_pages_shell_hears_no_roster_change(studio_user, shell_page, principal, other_peer):
+async def test_a_closed_pages_shell_hears_no_roster_change(studio_user, open_shell, principal, other_peer):
     principal(AccessTier.EDIT)
-    shell = await shell_page()
+    shell = await open_shell()
     before = len(notices(studio_user))
 
     shell.cleanup()

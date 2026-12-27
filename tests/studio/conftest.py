@@ -8,6 +8,7 @@ None of them is autouse: the docs generator's tests here run in a subprocess and
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from typing import Any
 
@@ -41,6 +42,26 @@ async def open_shell(studio_user, studio) -> AsyncIterator[Callable[[], Awaitabl
 
     async def open_() -> Any:
         return await open_studio(studio_user, studio, drawn)
+
+    yield open_
+    for shell in drawn:
+        shell.cleanup()
+
+
+@pytest.fixture
+async def open_page(studio_user, studio) -> AsyncIterator[Callable[[], Awaitable[Any]]]:  # noqa: F811
+    """Open the studio's shell on a new page, for a new session of the studio; cleaned up after the test.
+
+    A new session reads the workspace layout the project last saved, as a window opened later
+    does (``real_editor.Studio.new_session``). Every shell the page drew is cleaned up, as
+    ``open_shell`` cleans up its own.
+    """
+    drawn: list[Any] = []
+
+    async def open_() -> Any:
+        return await open_studio(
+            studio_user, dataclasses.replace(studio, session=studio.new_session()), drawn
+        )
 
     yield open_
     for shell in drawn:
