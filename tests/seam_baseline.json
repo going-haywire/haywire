@@ -1056,12 +1056,6 @@
  "tests/ui/skin/test_tooltip_triggers.py": {
   "private": 1
  },
- "tests/ui/test_canvas_edge_props.py": {
-  "private": 2
- },
- "tests/ui/test_nested_render_mechanics.py": {
-  "private": 7
- },
  "tests/ui/widget/_sync_fixtures.py": {
   "private": 1
  },

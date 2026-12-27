@@ -4,7 +4,8 @@ Each guard is a decision that fails silently if it regresses, so each has a test
 ``render_surface`` takes them, from its docstring and the panel canon (*Rules*):
 
 - a surface the panel does not declare in ``hosts=`` draws an inline error, not its panels;
-- a surface already on the render path draws an inline error: the cycle stops there;
+- a surface already on the render path draws an inline error: the cycle stops there; one drawn
+  before it, beside it, has left the path and draws again;
 - a surface whose ``poll()`` is false draws nothing, and no error;
 - the host is piped down (``self.actions``), never inferred, and must satisfy the surface's
   ``provides``, or an inline error draws instead;
@@ -144,6 +145,14 @@ class Pipe(BasePanel):
             self.render_surface(Piped, ctx)
 
 
+@panel(surface=Outer, hosts=(Piped,), label="PipeTwice")
+class PipeTwice(BasePanel):
+    def draw(self, ctx, layout):
+        with layout:
+            self.render_surface(Piped, ctx)
+            self.render_surface(Piped, ctx)
+
+
 @panel(surface=Outer, hosts=(Verbs,), label="NoVerbs")
 class NoVerbs(BasePanel):
     def draw(self, ctx, layout):
@@ -207,6 +216,16 @@ async def test_a_surface_that_draws_itself_stops_one_level_down_with_an_error(us
 
     assert drawn(form.box) == ["Again", "Again"]
     assert len(_errors(form)) == 1
+
+
+async def test_a_surface_drawn_twice_side_by_side_draws_both_times(user, ctx, guards):
+    """The render path holds the surfaces being drawn, not those drawn before: a surface left on it
+    would refuse its next sibling as a cycle.
+    """
+    form = await _mount(user, ctx, guards, "PipeTwice")
+
+    assert drawn(form.box) == ["Reader:NoneType", "Reader:NoneType"]
+    assert _errors(form) == []
 
 
 @pytest.mark.parametrize("host", ["Gated", "BrokenGate"], ids=["polls false", "poll raises"])
