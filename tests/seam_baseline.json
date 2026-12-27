@@ -567,8 +567,8 @@
   "mocks": 3
  },
  "tests/core/test_session/test_session.py": {
-  "mocks": 5,
-  "private": 2
+  "mocks": 4,
+  "private": 1
  },
  "tests/core/test_session_context_target.py": {
   "mocks": 3,
@@ -1077,20 +1077,11 @@
  "tests/ui/test_nested_render_mechanics.py": {
   "private": 7
  },
- "tests/ui/test_node_theme.py": {
-  "private": 9
- },
  "tests/ui/test_panel_redraw_union.py": {
   "private": 5
  },
  "tests/ui/test_panel_registry.py": {
   "private": 20
- },
- "tests/ui/test_theme_registry.py": {
-  "private": 3
- },
- "tests/ui/test_workbench_theme.py": {
-  "private": 9
  },
  "tests/ui/widget/_sync_fixtures.py": {
   "private": 1
