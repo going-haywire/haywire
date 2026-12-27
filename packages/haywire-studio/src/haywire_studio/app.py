@@ -364,17 +364,14 @@ class HaywireApp:
                 "Farmhand: failed to write studio identity sidecar", exc_info=True
             )
 
-    def save_workspace(self, shell=None) -> None:
-        """Save workspace snapshot atomically.
+    def save_workspace(self, shell: AppShell) -> None:
+        """Save ``shell``'s current slot snapshot atomically, merged into the layout last saved.
 
-        Args:
-            shell: The active AppShell. When provided, collects the current slot
-                snapshot from it. When None, re-saves the existing snapshot.
+        Each slot's entry from ``AppShell.collect_snapshot`` replaces the saved one; entries of
+        slots ``shell`` does not report are kept (ADR 0110).
         """
         snapshot = self.workspace_manager.snapshot.copy()
-        if shell is not None:
-            slot_data = shell.collect_snapshot()
-            snapshot.update(slot_data)
+        snapshot.update(shell.collect_snapshot())
         self.workspace_manager.save(snapshot)
 
     # ------------------------------------------------------------------

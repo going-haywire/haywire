@@ -63,7 +63,7 @@ class _Project:
     def on_client_deleted(self, *args: Any, **kwargs: Any) -> None:
         """Nothing to tear down: the fixture removes the session."""
 
-    def save_workspace(self, shell: Any = None) -> None:
+    def save_workspace(self, shell: Any) -> None:
         """Save the workspace layout, as the top bar's *Save workspace layout* has the studio do.
 
         The studio's own ``HaywireApp.save_workspace``, which reads nothing of the app but its

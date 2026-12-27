@@ -38,15 +38,13 @@ class IAppState(Protocol):
     library_state_container: LibraryStateContainer
     """Pool of live LibraryState instances."""
 
-    def save_workspace(self, shell: AppShell | None = None) -> None:
-        """Persist the workspace layout snapshot.
+    def save_workspace(self, shell: AppShell) -> None:
+        """Save ``shell``'s current slot snapshot, merged into the workspace layout last saved.
 
         Declared here because the framework calls it: the topbar's save button
         in ``AppShell._render_topbar`` reaches it through ``session.app_state``,
         which is typed as this protocol. The implementation lives on the host
-        application (``HaywireApp.save_workspace``).
-
-        ``shell`` collects the current slot snapshot when provided; ``None``
-        re-saves the existing one.
+        application (``HaywireApp.save_workspace``). The project's one layout
+        file is described in ADR 0110.
         """
         ...
