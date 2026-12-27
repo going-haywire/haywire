@@ -1,16 +1,16 @@
 """Fixtures for the shell tests: the studio's real shell for a real session, and editors of the test's own.
 
-``studio``, ``studio_user`` and ``open_shell`` are the studio folder's own
+``studio``, ``studio_user``, ``open_shell`` and ``open_page`` are the studio folder's own
 (``tests/studio/conftest.py``), and ``editor_library`` the slot folder's (``tests/ui/slots/conftest.py``),
-imported here as ``tests/ui/editors/conftest.py`` imports them. ``shell_page`` opens the shell as
-``open_shell`` does and also cleans up the shell of a page the shell reloads (``on_shell.py``).
+imported here as ``tests/ui/editors/conftest.py`` imports them. ``open_shell`` cleans up every shell
+its page draws, a reload's too.
 ``principal`` signs a principal in at a tier, and ``other_peer`` is a peer of the studio's
 dispatcher that is no browser session, as the Farmhand host is.
 """
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
@@ -18,25 +18,8 @@ import pytest
 from haywire.core.access import access_provider, set_access_provider
 from haywire.core.access.tier import AccessTier
 from tests.access_stubs import TierStub
-from tests.studio.conftest import open_shell, studio, studio_user  # noqa: F401
-from tests.ui.shell.on_shell import draw_shell
+from tests.studio.conftest import open_page, open_shell, studio, studio_user  # noqa: F401
 from tests.ui.slots.conftest import anyio_backend, editor_library  # noqa: F401
-
-
-@pytest.fixture
-async def shell_page(studio_user: Any, studio: Any) -> AsyncIterator[Callable[[], Awaitable[Any]]]:  # noqa: F811
-    """Open the studio's shell for the session on a page; every shell the page drew is cleaned up after.
-
-    A call, not a value: a test sets up what the shell should find on its first draw, then opens it.
-    """
-    shells: list[Any] = []
-
-    async def open_() -> Any:
-        return await draw_shell(studio_user, studio, shells)
-
-    yield open_
-    for shell in shells:
-        shell.cleanup()
 
 
 @pytest.fixture

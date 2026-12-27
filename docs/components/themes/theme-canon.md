@@ -53,8 +53,8 @@ from: `TestDarkTheme` — registry_key: `haybale-testing:theme:TestDarkTheme`
 from: `TestNodeTheme` — registry_key: `haybale-testing:theme:TestNodeTheme`
 
 `hidden=True` keeps the testing library's themes out of the theme picker.
-`tests/ui/test_workbench_theme.py` and `tests/ui/test_node_theme.py` check the tokens
-each one emits, their units, and the registry keys.
+`tests/ui/themes/test_theme_tokens.py` checks the tokens a theme emits, and
+`tests/ui/themes/test_theme_registry.py` its registry key and the picker's choices.
 
 ## Rules
 

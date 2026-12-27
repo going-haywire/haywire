@@ -1,23 +1,21 @@
 """Fixtures for the slot tests: the studio's real shell for a real session, and editors of the test's own.
 
-``studio``, ``studio_user``, ``open_shell`` and ``tier`` are the studio folder's own
+``studio``, ``studio_user``, ``open_shell``, ``open_page`` and ``tier`` are the studio folder's own
 (``tests/studio/conftest.py``), imported here as ``tests/ui/menus/conftest.py`` imports the panel
-folder's. ``open_page`` opens the shell of a new session, which reads the layout the project last
+folder's; ``open_page`` opens the shell of a new session, which reads the layout the project last
 saved. ``editor_library`` scans a library of the test's own editors into the session library
 system's editor registry for one test (``on_slot.py``).
 """
 
 from __future__ import annotations
 
-import dataclasses
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.studio.conftest import open_shell, studio, studio_user, tier  # noqa: F401
-from tests.studio.real_shell import open_studio
+from tests.studio.conftest import open_page, open_shell, studio, studio_user, tier  # noqa: F401
 from tests.ui.slots.on_slot import EditorLibrary, drop_editor_library, write_editor_library
 
 
@@ -55,22 +53,3 @@ def editor_library(
     yield write
     for library in reversed(written):
         drop_editor_library(library)
-
-
-@pytest.fixture
-async def open_page(studio_user: Any, studio: Any) -> AsyncIterator[Callable[[], Awaitable[Any]]]:  # noqa: F811
-    """Open the studio's shell on a new page, for a new session of the studio; cleaned up after the test.
-
-    A new session reads the workspace layout the project last saved, as a window opened later
-    does (``real_editor.Studio.new_session``). The shell is drawn as ``open_shell`` draws it.
-    """
-    opened: list[Any] = []
-
-    async def open_() -> Any:
-        shell = await open_studio(studio_user, dataclasses.replace(studio, session=studio.new_session()))
-        opened.append(shell)
-        return shell
-
-    yield open_
-    for shell in opened:
-        shell.cleanup()
