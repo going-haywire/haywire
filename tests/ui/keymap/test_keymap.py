@@ -361,7 +361,8 @@ def libs(tmp_path_factory: pytest.TempPathFactory) -> Iterator[_Libraries]:
             )
             registry.add_folder(str(root / package / "editors"), identity)
         yield _Libraries(registry, packages)
-    for module in [m for m in sys.modules if m.startswith(stem)]:
+    # A copy first: another thread may import while this loops (.insights/project_sys_modules_copy.md).
+    for module in [m for m in list(sys.modules) if m.startswith(stem)]:
         del sys.modules[module]
 
 

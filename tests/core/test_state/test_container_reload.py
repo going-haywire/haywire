@@ -96,7 +96,8 @@ def probe(tmp_path: Path) -> Iterator[tuple[BaseLibrary, StateRegistry, LibraryS
         yield library, registry, container, states_file
     finally:
         sys.path.remove(str(tmp_path))
-        for name in [n for n in sys.modules if n == _PACKAGE or n.startswith(f"{_PACKAGE}.")]:
+        # A copy first: another thread may import while this loops (.insights/project_sys_modules_copy.md).
+        for name in [n for n in list(sys.modules) if n == _PACKAGE or n.startswith(f"{_PACKAGE}.")]:
             del sys.modules[name]
 
 

@@ -58,7 +58,8 @@ def package(tmp_path, monkeypatch):
     # Rewrites within one second would otherwise be served from a stale .pyc.
     monkeypatch.setattr(sys, "dont_write_bytecode", True)
     yield root
-    for name in [m for m in sys.modules if m == _PKG or m.startswith(_PKG + ".")]:
+    # A copy first: another thread may import while this loops (.insights/project_sys_modules_copy.md).
+    for name in [m for m in list(sys.modules) if m == _PKG or m.startswith(_PKG + ".")]:
         del sys.modules[name]
 
 

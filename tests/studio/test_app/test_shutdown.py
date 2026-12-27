@@ -95,7 +95,8 @@ def workspace(tmp_path: Path) -> Iterator[Path]:
     try:
         yield tmp_path
     finally:
-        for module in [m for m in sys.modules if m.split(".")[0] in _PROBES]:
+        # A copy first: another thread may import while this loops (.insights/project_sys_modules_copy.md).
+        for module in [m for m in list(sys.modules) if m.split(".")[0] in _PROBES]:
             del sys.modules[module]
 
 

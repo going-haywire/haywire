@@ -139,7 +139,8 @@ class FakeLibraries:
 
 
 def _purge(prefix: str) -> None:
-    for name in [m for m in sys.modules if m == prefix or m.startswith(prefix + ".")]:
+    # A copy first: another thread may import while this loops (.insights/project_sys_modules_copy.md).
+    for name in [m for m in list(sys.modules) if m == prefix or m.startswith(prefix + ".")]:
         del sys.modules[name]
 
 

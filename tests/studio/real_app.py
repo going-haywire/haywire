@@ -91,7 +91,10 @@ def serving(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[dict[str, Any]]]:
     from nicegui.testing.general import nicegui_reset_globals
 
     starts: list[dict[str, Any]] = []
-    kept = {name: module for name, module in sys.modules.items() if name.split(".")[0] == "haywire_studio"}
+    # A copy first: another thread may import while this loops (.insights/project_sys_modules_copy.md).
+    kept = {
+        name: module for name, module in list(sys.modules.items()) if name.split(".")[0] == "haywire_studio"
+    }
     monkeypatch.setattr(ui, "run", lambda *_args, **kwargs: starts.append(kwargs))
     try:
         with nicegui_reset_globals():
