@@ -27,7 +27,8 @@ class ThemeRegistry(BaseRegistry[BaseTheme]):
 
     A hot-reloaded theme class replaces the old one under its key. An open
     page applies it at once when it is the page's workbench theme or the
-    studio's node theme; any other theme takes it the next time it is applied.
+    studio's node theme, and an open canvas when it is its graph's or one of
+    its nodes' node theme.
     """
 
     # =========================================================================

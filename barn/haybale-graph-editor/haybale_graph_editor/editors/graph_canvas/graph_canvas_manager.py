@@ -35,7 +35,9 @@ from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import Visu
 from haybale_graph_editor.states.edit_state import EditState
 from haywire.api import report_failure, subscribe, unsubscribe
 from haywire.api.workbench import LevelMode, SelectionMoved
+from haywire.core.di.config import get_settings_registry, get_theme_registry
 from haywire.core.graph.edit_route import EditRoute
+from haywire.core.graph.scheduler import LoopScheduler
 from haywire.core.graph.types import ValidationResult
 from haywire.core.node.layout import PATCH, LayoutChannel
 from haywire.core.session.session import Session
@@ -60,6 +62,7 @@ from haywire.ui.components.graph.event_definitions import (
     UserResizeEndEvent,
 )
 from haywire.ui.components.zoom.pan import ZoomPanContainer
+from haywire.ui.utils import on_event_loop
 
 logger = logging.getLogger(__name__)
 
@@ -161,6 +164,7 @@ class GraphCanvasManager:
         # In-flight chunked load, if any — cancelled by cleanup(). See
         # start_chunked_sync.
         self._sync_task: asyncio.Task | None = None
+        self._cleaned_up = False
 
         # Vue component references built in _setup_canvas
         self.zoom_container, self.canvas_vue = self._setup_canvas()
@@ -276,13 +280,17 @@ class GraphCanvasManager:
     def _follow_graph_props(self) -> None:
         """Apply the graph's canvas-level props and follow later edits to them.
 
-        :meth:`cleanup` releases the subscriptions made here; the graph outlives
-        every canvas drawn for it.
+        A reload of the class of the graph's or a card's own node theme writes it
+        again, on the event loop. :meth:`cleanup` releases the subscriptions made
+        here; the graph and the theme registry outlive every canvas drawn for it.
         """
         # Graph-tier node theme: written once onto the canvas element, which is
         # an ancestor of every node card, so no per-node work is involved.
         self._apply_graph_node_theme()
         subscribe(self.graph.props, "node_theme", self._on_node_theme_changed)
+        # One subscription per canvas, not per card: a large graph has hundreds of cards.
+        self._theme_registry = get_theme_registry()
+        self._theme_registry.add_batch_event_subscriber(self._on_theme_lifecycle)
 
         # Computed-edge defaults: pushed as canvas props; canvas.vue turns them
         # into CSS vars and path insets, so a change costs one push per canvas.
@@ -295,6 +303,27 @@ class GraphCanvasManager:
 
     def _on_edge_default_changed(self, _value, _old) -> None:
         self._apply_edge_defaults()
+
+    def _on_theme_lifecycle(self, events) -> None:
+        """Hand the keys of the theme classes ``events`` added or reloaded to the event loop."""
+        keys = {event.registry_key for event in events if event.is_successful_event()}
+        if not keys:
+            return
+        if on_event_loop():
+            self._reapply_reloaded_themes(keys)
+        else:
+            # The file watcher's thread delivers the batch; NiceGUI's outbox is not thread-safe.
+            LoopScheduler().schedule(0, lambda: self._reapply_reloaded_themes(keys))
+
+    def _reapply_reloaded_themes(self, keys: set[str]) -> None:
+        """Write the graph's node theme and each card's own again where ``keys`` holds its key."""
+        if self._cleaned_up:
+            return
+        if (getattr(self.graph.props, "node_theme", "") or "") in keys:
+            self._apply_graph_node_theme()
+        for ui_node in self.visual_layer.node_panels.values():
+            if (getattr(ui_node.wrapper.node.props, "node_theme", "") or "") in keys:
+                ui_node._apply_slot_style()
 
     def _apply_edge_defaults(self) -> None:
         """Push this graph's computed-edge arrow head, head size and width to the canvas."""
@@ -318,8 +347,6 @@ class GraphCanvasManager:
             return
 
         try:
-            from haywire.core.di.config import get_settings_registry, get_theme_registry
-
             global_key, _ = get_settings_registry().resolve("ui.node.default.skin.studio_node_theme")
             if graph_key == global_key:
                 self.canvas_vue.style(replace="")
@@ -655,6 +682,7 @@ class GraphCanvasManager:
     def cleanup(self):
         """Unsubscribe from graph validation and release resources."""
         logger.info(f"🔧 Shutting down GraphCanvasManager for {self.session_id} ...")
+        self._cleaned_up = True
 
         # Cancel FIRST: a chunked load still running would otherwise keep
         # mounting nodes into a canvas the teardown below is dismantling, and
@@ -674,6 +702,7 @@ class GraphCanvasManager:
                 unsubscribe(self.graph.props, callback)
             except Exception as exc:
                 logger.warning(f"GraphCanvasManager: props unsubscribe error: {exc}")
+        self._theme_registry.remove_batch_event_subscriber(self._on_theme_lifecycle)
 
         if self.canvas_vue:
             self.canvas_vue.cleanup()

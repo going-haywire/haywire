@@ -42,7 +42,7 @@ own kind. Which libraries are watched is in
 | State | The old instance is disabled and a new one enabled; what it held is lost ([ADR 0103](../../adr/0103-an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh.md), [session and state](../session-and-state/session-and-state-arch.md#invariants)). |
 | Settings | The schema is registered again under the same keys, and the values in both settings files are read back for them. |
 | Panel, editor | The next draw builds it from the new class, and its panel or slot redraws, on the event loop. |
-| Theme | Each open page writes its workbench theme and the studio's node theme again, on the event loop, when the class of either reloads. A graph's or a node's own node theme takes the new class the next time it is applied (picked, or its graph or card is drawn again). A theme removed stays on the page until another is picked or the page loads. |
+| Theme | All three tiers follow a reload, on the event loop. The page: each open page writes its workbench theme and the studio's node theme again when the class of either reloads. The graph: each open canvas writes its graph's own node theme again when that class reloads. The node: each card on an open canvas whose node has a node theme of its own writes it again when that class reloads, and no other card is written. A reload of any other theme changes nothing. A theme removed stays on the page, canvas or card until another is picked or the page loads. |
 
 A structural change in a running graph stops the run; the graph starts again, assembled
 from scratch, under its `autorestart` policy ([execution](../execution/execution-arch.md#invariants)).

@@ -54,6 +54,7 @@ INTERNAL_IMPORTS: dict[str, list[str]] = {
         "haywire.core.graph.clipboard:is_haywire_payload",
         "haywire.core.graph.edit_route:EditRoute",
         "haywire.core.graph.editor:Editor",
+        "haywire.core.graph.scheduler:LoopScheduler",
         "haywire.core.graph.setting_owner:SettingOwner",
         "haywire.core.graph.stacking:Restack",
         "haywire.core.graph.stage:stage_takes_edge",
@@ -197,6 +198,7 @@ INTERNAL_IMPORTS: dict[str, list[str]] = {
         "haywire.ui.surface:Presentation",
         "haywire.ui.surface:surface_by_id",
         "haywire.ui.utils:anchor_cleanup_to_element",
+        "haywire.ui.utils:on_event_loop",
         "haywire.ui.widget.factory_interface:IWidgetFactory",
     ],
     "haybale-haystack": [
