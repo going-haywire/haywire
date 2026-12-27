@@ -5859,8 +5859,8 @@ theme is its workbench theme or the studio's node theme.</p>
 </span></code></pre></div>
 <p>from: <code>TestNodeTheme</code> — registry_key: <code>haybale-testing:theme:TestNodeTheme</code></p>
 <p><code>hidden=True</code> keeps the testing library's themes out of the theme picker.
-<code>tests/ui/test_workbench_theme.py</code> and <code>tests/ui/test_node_theme.py</code> check the tokens
-each one emits, their units, and the registry keys.</p>
+<code>tests/ui/themes/test_theme_tokens.py</code> checks the tokens a theme emits, and
+<code>tests/ui/themes/test_theme_registry.py</code> its registry key and the picker's choices.</p>
 <h2 id="rules">Rules<a class="headerlink" href="#rules" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>A subclass of a theme inherits its tokens.</strong> It emits every token its parent themes
