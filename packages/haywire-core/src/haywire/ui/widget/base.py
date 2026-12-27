@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import logging
+import threading
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from typing import Any
 
 from nicegui.elements.mixins.disableable_element import DisableableElement
 
+from haywire.core.graph.scheduler import LoopScheduler
 from haywire.core.types import WidgetModel
-from haywire.ui.utils import anchor_cleanup_to_element
+from haywire.ui.utils import anchor_cleanup_to_element, on_event_loop
 from haywire.ui.widget.binding import PropertyBinding
 from haywire.ui.widget.converters import BindingConverter, BindingMode, PrimitiveUnwrappingConverter
 from haywire.ui.widget.interface import IWidget
@@ -68,6 +70,9 @@ class BaseWidget(IWidget, ABC):
         # field), so re-reading ``self.port.data`` at cleanup would target the
         # wrong event and raise "x not in list".
         self._dispatch_field: Any | None = None
+        # Set while a redraw handed to the loop by a write from another thread waits to run.
+        self._redraw_pending: bool = False
+        self._redraw_lock = threading.Lock()
         self._cleaned_up: bool = False
         self.logger = logging.getLogger(__name__)
 
@@ -135,6 +140,11 @@ class BaseWidget(IWidget, ABC):
 
     def on_model_changed(self, value: Any) -> None:
         """Show ``value`` in the view; called on every change of the value and once at render.
+
+        Always called on NiceGUI's event loop, or while no loop runs. A value written
+        on another thread (a node's worker) is shown once the loop gets to it; writes
+        made before then are shown together, as the value the model holds by then.
+        Not called once the widget is cleaned up.
 
         The default refreshes every ``bind()``-ed element. Override it to drive the
         view yourself, and call ``super().on_model_changed(value)`` first if the
@@ -219,7 +229,7 @@ class BaseWidget(IWidget, ABC):
                 binding._pending_element = None  # drop the round-trip element reference
 
             # Single model→view dispatch channel → on_model_changed.
-            self._model_dispatch_cb = lambda _: self.on_model_changed(self.port.get_value())
+            self._model_dispatch_cb = lambda _: self._dispatch_model_change()
             self._dispatch_field = self.port.data
             self._dispatch_field.on_changed += self._model_dispatch_cb
 
@@ -232,6 +242,27 @@ class BaseWidget(IWidget, ABC):
                 anchor_cleanup_to_element(self.ui_element, self.cleanup)
 
         return self.ui_element
+
+    def _dispatch_model_change(self) -> None:
+        """Show the model's value: at once on the loop, else once per pending hop to it."""
+        if on_event_loop():
+            self.on_model_changed(self.port.get_value())
+            return
+        # NiceGUI's outbox is not thread-safe: an element updated off the loop races its flush.
+        with self._redraw_lock:
+            if self._redraw_pending:
+                return
+            self._redraw_pending = True
+        LoopScheduler().schedule(0, self._redraw_on_loop)
+
+    def _redraw_on_loop(self) -> None:
+        """Run the pending redraw with the value the model holds now, unless the widget is cleaned up."""
+        # Cleared before the read, so a write after it hops again instead of being lost.
+        with self._redraw_lock:
+            self._redraw_pending = False
+        if self._cleaned_up:
+            return
+        self.on_model_changed(self.port.get_value())
 
     def cleanup(self) -> None:
         """Release the widget: its subscription to the value, its bindings, then ``_on_cleanup()``.
