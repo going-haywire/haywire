@@ -16,7 +16,11 @@ def fake_home(tmp_path, monkeypatch):
 
     Patches haywire_studio.config.GLOBAL_CONFIG_DIR (captured at import time)
     and haybale_marketplace.config.GLOBAL_MARKETPLACE_DIR (now lives there).
+    Both are imported before HOME moves: imported after, they keep the fake home for the worker.
     """
+    import haybale_marketplace.config as mp_cfg
+    import haywire_studio.config as cfg
+
     fake = tmp_path / "fake-home"
     fake.mkdir()
     monkeypatch.setenv("HOME", str(fake))
@@ -31,12 +35,8 @@ def fake_home(tmp_path, monkeypatch):
     monkeypatch.setenv("GIT_COMMITTER_NAME", "Haywire Test")
     monkeypatch.setenv("GIT_COMMITTER_EMAIL", "test@haywire.invalid")
 
-    import haywire_studio.config as cfg
-
     fake_haywire = fake / ".haywire"
     monkeypatch.setattr(cfg, "GLOBAL_CONFIG_DIR", fake_haywire)
-
-    import haybale_marketplace.config as mp_cfg
 
     global_mp_dir = fake_haywire / "db" / "haybale_marketplace"
     global_mp_dir.mkdir(parents=True, exist_ok=True)
