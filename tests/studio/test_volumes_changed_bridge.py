@@ -63,7 +63,10 @@ async def windows(tmp_path: Path, store: VolumeStore) -> AsyncIterator[list[Wind
     stack = ExitStack()
     built: list[Any] = []
     snapshot = _snapshot_ambient_di()
-    kept = {name: module for name, module in sys.modules.items() if name.split(".")[0] == "haywire_studio"}
+    # A copy first: another thread may import while this loops (.insights/project_sys_modules_copy.md).
+    kept = {
+        name: module for name, module in list(sys.modules.items()) if name.split(".")[0] == "haywire_studio"
+    }
     workspace = tmp_path / "workspace"
     workspace.mkdir()
 

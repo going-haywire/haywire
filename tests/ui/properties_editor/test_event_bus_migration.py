@@ -137,7 +137,8 @@ class _ProbeEditor:
 
     def remove(self) -> None:
         self.registry.remove_folder(str(self.folder), self.identity)
-        for module in [m for m in sys.modules if m.startswith(self.package)]:
+        # A copy first: another thread may import while this loops (.insights/project_sys_modules_copy.md).
+        for module in [m for m in list(sys.modules) if m.startswith(self.package)]:
             del sys.modules[module]
 
 

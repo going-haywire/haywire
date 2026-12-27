@@ -315,5 +315,6 @@ def drop_skin_libraries(*libraries: SkinLibrary) -> None:
     for library in libraries:
         library.remove()
     prefixes = tuple(lib.identity.module_name for lib in libraries)
-    for name in [m for m in sys.modules if prefixes and m.startswith(prefixes)]:
+    # A copy first: another thread may import while this loops (.insights/project_sys_modules_copy.md).
+    for name in [m for m in list(sys.modules) if prefixes and m.startswith(prefixes)]:
         del sys.modules[name]

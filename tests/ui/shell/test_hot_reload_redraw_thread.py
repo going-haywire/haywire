@@ -134,7 +134,8 @@ class ProbeSkin(BaseSkin):
 
 
 def _drop_skin_modules() -> None:
-    for name in [m for m in sys.modules if m == _SKIN_PKG or m.startswith(_SKIN_PKG + ".")]:
+    # A copy first: another thread may import while this loops (.insights/project_sys_modules_copy.md).
+    for name in [m for m in list(sys.modules) if m == _SKIN_PKG or m.startswith(_SKIN_PKG + ".")]:
         del sys.modules[name]
 
 

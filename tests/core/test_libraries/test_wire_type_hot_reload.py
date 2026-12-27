@@ -47,7 +47,8 @@ class DemoValue(PrimitiveType[int]):
 
 
 def _drop_demo_modules() -> None:
-    for name in [m for m in sys.modules if m.startswith("haybale_wiredemo")]:
+    # A copy first: another thread may import while this loops (.insights/project_sys_modules_copy.md).
+    for name in [m for m in list(sys.modules) if m.startswith("haybale_wiredemo")]:
         del sys.modules[name]
 
 

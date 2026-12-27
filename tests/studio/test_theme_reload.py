@@ -153,7 +153,8 @@ def themes(studio, studio_user, tmp_path) -> Iterator[ThemeLibrary]:
         settings.reset_global(WORKBENCH)
         settings.reset_global(NODE)
         registry.remove_folder(str(folder), identity)
-        for name in [m for m in sys.modules if m == package or m.startswith(package + ".")]:
+        # A copy first: another thread may import while this loops (.insights/project_sys_modules_copy.md).
+        for name in [m for m in list(sys.modules) if m == package or m.startswith(package + ".")]:
             del sys.modules[name]
         sys.path.remove(str(tmp_path))
 

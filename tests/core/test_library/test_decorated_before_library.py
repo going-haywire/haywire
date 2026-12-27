@@ -60,7 +60,8 @@ def package(
         name = f"haywire.{_NAME}"
         monkeypatch.setattr(haywire, "__path__", [*haywire.__path__, str(tmp_path)])
     yield name
-    for module in [n for n in sys.modules if n == name or n.startswith(f"{name}.")]:
+    # A copy first: another thread may import while this loops (.insights/project_sys_modules_copy.md).
+    for module in [n for n in list(sys.modules) if n == name or n.startswith(f"{name}.")]:
         del sys.modules[module]
 
 

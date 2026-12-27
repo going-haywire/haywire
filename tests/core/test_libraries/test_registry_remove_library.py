@@ -56,11 +56,15 @@ def sys_modules_guard():
     Listing only the planted keys leaves exactly the entry whose loss causes the
     identity failure.
     """
-    saved = {k: v for k, v in sys.modules.items() if k == "haybale_core" or k.startswith("haybale_core")}
+    # A copy first: another thread may import while this loops (.insights/project_sys_modules_copy.md).
+    saved = {
+        k: v for k, v in list(sys.modules.items()) if k == "haybale_core" or k.startswith("haybale_core")
+    }
     try:
         yield
     finally:
-        for key in [k for k in sys.modules if k.startswith("haybale_core")]:
+        # A copy first: another thread may import while this loops (.insights/project_sys_modules_copy.md).
+        for key in [k for k in list(sys.modules) if k.startswith("haybale_core")]:
             if key not in saved:
                 del sys.modules[key]
         sys.modules.update(saved)
