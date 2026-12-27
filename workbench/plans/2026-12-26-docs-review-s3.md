@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | planned 2026-12-26; decisions answered (1 a, 2 a, 3 a) |
+| Status | planned 2026-12-26; decisions answered (1 a, 2 a, 3 a); built 2026-12-27 in [PR-5 (docs-review)](https://github.com/going-haywire/haybale-docs-review/pull/5), live check passed in round 1 |
 | Issue | [#683](https://github.com/going-haywire/haywire/issues/683) (S3 of its slices; the last slice closes it) |
 | Design | [2026-12-16-docs-review-editor.md](2026-12-16-docs-review-editor.md), *Slices* S3; *The design, as decided*; round 1, 9 a and 10 a; round 1b, 9 b; round 2, 16 a, 18.2 a and 19 a |
 | Branch | going-haywire/haybale-docs-review `feat/s3-agent` (the code); core `docs/review-s3` (this plan and the design's table) |
