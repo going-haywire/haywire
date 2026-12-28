@@ -90,7 +90,4 @@
 - `haybale-testing:panel:TestRedrawNodeMenuPanel` — Redraw Node — 
 - `haybale-testing:panel:TestResetNodeMenuPanel` — Reset Node — 
 - `haybale-testing:panel:TestRevalidateNodeMenuPanel` — Revalidate Node — 
-- `haybale-testing:panel:TestSessionStateMenuPanel` — Test SessionState Panel — 
-
-## theme
-- `haybale-testing:theme:TestLightTheme` — Test Light —
+- `haybale-testing:panel:TestSessionStateMenuPanel` — Test SessionState Panel —

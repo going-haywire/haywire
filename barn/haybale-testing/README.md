@@ -97,7 +97,4 @@ Test library for test support
 - **Redraw Node** — 
 - **Reset Node** — 
 - **Revalidate Node** — 
-- **Test SessionState Panel** — 
-
-## Themes
-- **Test Light** —
+- **Test SessionState Panel** —
