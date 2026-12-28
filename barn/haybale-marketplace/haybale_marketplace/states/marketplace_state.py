@@ -6,7 +6,7 @@ import logging
 import threading
 from pathlib import Path
 
-from haywire.api import report_failure
+from haywire.api import library_storage_dir, report_failure
 from haywire.api.workbench import AppState, LibraryCatalogChanged, state
 from haywire.core.library.haybale import Haybale
 from haywire.core.marketstall import (
@@ -140,9 +140,7 @@ class MarketplaceState(AppState):
 
     def _global_path(self) -> Path:
         """Path to ~/.haywire/db/haybale_marketplace/marketplace.toml."""
-        from haybale_marketplace.config import GLOBAL_MARKETPLACE_DIR
-
-        return GLOBAL_MARKETPLACE_DIR / "marketplace.toml"
+        return library_storage_dir(__name__) / "marketplace.toml"
 
     def _project_path(self) -> Path | None:
         if self._workspace_root is None:
