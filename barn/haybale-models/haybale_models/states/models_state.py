@@ -93,17 +93,15 @@ class ModelsState(AppState):
         """Return the latest needs report of every open graph that misses models, by binding id."""
         return self._needs.latest_reports() if self._needs is not None else {}
 
+    # --8<-- [start:models_changed_from_a_thread]
     def _on_models_changed(self) -> None:
-        """Publish ``ModelsChanged`` on the event loop; dropped while no loop runs.
+        """Publish ``ModelsChanged`` (``publish_threadsafe``).
 
-        Called from download threads and under the index's locks, so it only schedules.
+        Called from download threads and under the index's locks.
         """
-        from nicegui import core
+        self.publish_threadsafe(ModelsChanged())
 
-        loop = core.loop
-        if loop is None or not loop.is_running():
-            return
-        loop.call_soon_threadsafe(self._signal_emit, ModelsChanged())
+    # --8<-- [end:models_changed_from_a_thread]
 
     def _scan(self) -> None:
         try:
