@@ -17,6 +17,7 @@ from haybale_marketplace.editors._add_source_flow.panels import (
     _panel_refreshed,
     _panel_resolved,
 )
+from haywire.api import library_storage_dir
 from haywire.api.workbench import hui
 from haywire.core.library.haybale import Haybale
 from haywire.core.marketstall import RefreshReport, ResolvedSource
@@ -38,15 +39,11 @@ class MarketplaceAddSourceTarget:
 
     @property
     def _global_path(self) -> Path:
-        from haybale_marketplace.config import GLOBAL_MARKETPLACE_DIR
-
-        return GLOBAL_MARKETPLACE_DIR / "marketplace.toml"
+        return library_storage_dir(__name__) / "marketplace.toml"
 
     @property
     def _paste_dir(self) -> Path:
-        from haybale_marketplace.config import GLOBAL_MARKETPLACE_DIR
-
-        return GLOBAL_MARKETPLACE_DIR / "stalls"
+        return library_storage_dir(__name__) / "stalls"
 
     def resolve_source(self, user_input: str) -> ResolvedSource:
         from haywire.core.marketstall import resolve_source

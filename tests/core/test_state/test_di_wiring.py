@@ -3,18 +3,25 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
 from haywire.core.di.config import create_haywire_injector
+from haywire.core.di.context import set_workspace_root
 from haywire.core.state import LibraryStateContainer, StateRegistry
 from tests.conftest import _restore_ambient_di, _snapshot_ambient_di
 
 
 @pytest.fixture(autouse=True)
-def _contain_initialize() -> Iterator[None]:
-    """Restore the ambient DI globals that ``LibrarySystemService.initialize()`` repoints."""
+def _contain_initialize(tmp_path: Path) -> Iterator[None]:
+    """Restore the ambient DI globals that ``LibrarySystemService.initialize()`` repoints.
+
+    The workspace root is ``tmp_path`` for the test, as the states that read it in ``on_enable``
+    need one (#742).
+    """
     snap = _snapshot_ambient_di()
+    set_workspace_root(tmp_path)
     yield
     _restore_ambient_di(snap)
 

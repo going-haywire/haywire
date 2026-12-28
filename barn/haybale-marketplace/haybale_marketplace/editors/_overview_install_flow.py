@@ -20,6 +20,7 @@ from haybale_marketplace.editors._overview_actions import (
     is_selected,
     notify_library_changed,
 )
+from haywire.api import library_storage_dir
 from haywire.api.workbench import hui
 from haywire.core.library.haybale import Haybale
 
@@ -44,7 +45,6 @@ def install_with_safety_check(
     list, so the same three decisions happen in one place with the resolver
     run once instead of twice.
     """
-    from haybale_marketplace.config import GLOBAL_MARKETPLACE_DIR
     from haybale_marketplace.editors._install_flow import ManagerInstallSource, show_install_flow
     from haybale_marketplace.states.marketplace_state import MarketplaceState
     from haywire.core.marketstall import resolve_block_target
@@ -54,7 +54,7 @@ def install_with_safety_check(
             ui.notify("Marketplace state not available", type="warning")
             return
         state = context.app_data[MarketplaceState]
-        target = resolve_block_target(GLOBAL_MARKETPLACE_DIR / "marketplace.toml", pkg.via)
+        target = resolve_block_target(library_storage_dir(__name__) / "marketplace.toml", pkg.via)
         if target is None:
             ui.notify(
                 f"Cannot block {pkg.name}: not from a subscription you can edit.",
