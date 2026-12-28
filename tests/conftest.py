@@ -33,6 +33,9 @@ from haywire.core.types.registry import TypeRegistry  # noqa: E402
 from haywire.core.undo.config import UndoConfig  # noqa: E402
 from haywire.core.undo.history_manager import HistoryManager  # noqa: E402
 from haywire.core.undo.interfaces import IHistoryManager  # noqa: E402
+
+# sound_server is a fixture: imported here, every test can take it.
+from tests.audio_clients import AudioClients, NoSoundServer, sound_server  # noqa: E402, F401
 from tests.outside_connections import OutsideConnections  # noqa: E402
 from tests.tiers_apart import TiersApart  # noqa: E402
 
@@ -72,7 +75,7 @@ class _BrowserTestsLast:
 
 
 def pytest_configure(config):
-    """Register custom markers, the browser-last ordering plugin and the two guards of the run."""
+    """Register custom markers, the browser-last ordering plugin and the three guards of the run."""
     config.addinivalue_line("markers", "unit: Unit tests (fast, isolated)")
     config.addinivalue_line("markers", "integration: Integration tests (slower, full system)")
     config.addinivalue_line("markers", "slow: Slow running tests")
@@ -87,6 +90,8 @@ def pytest_configure(config):
     config.pluginmanager.register(TiersApart(), "tiers-apart")
     # Code under test may catch the refused connection, so the guard fails the test itself.
     config.pluginmanager.register(OutsideConnections(), "outside-connections")
+    # Code under test takes a refused import for a missing library, so the guard fails the test itself.
+    config.pluginmanager.register(AudioClients(), "audio-clients")
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -397,6 +402,21 @@ def own_ambient_di(library_system):
     di_context.set_settings_registry(registry)
     yield
     _restore_ambient_di(snap)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _no_sound_server() -> Generator[None, None, None]:
+    """List every ``AudioDevicesState``'s devices through ``NoSoundServer`` for the session (#745).
+
+    An autouse fixture of the session sets up before ``library_system``, so the session library
+    system's state, and every state a test builds, finds no device and opens no client on this
+    computer's sound server. A test that needs the server takes ``sound_server``.
+    """
+    from haybale_audio.states import devices_state  # a library of the barn: loaded once a test runs
+
+    with pytest.MonkeyPatch.context() as session:
+        session.setattr(devices_state, "sound_system", NoSoundServer)
+        yield
 
 
 @pytest.fixture(scope="session")

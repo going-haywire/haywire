@@ -820,16 +820,8 @@ class AudioDevicesState(AppState):
         self._signal()
 
     def _signal(self) -> None:
-        """Publish ``AudioDevicesChanged`` on the event loop; dropped while no loop runs or unbound.
-
-        Only schedules, so any thread may call it.
-        """
-        if not hasattr(self, "_dispatcher"):
-            return  # not bound to an app (a standalone instance): nobody to tell
-        loop = core.loop
-        if loop is None or not loop.is_running():
-            return
-        loop.call_soon_threadsafe(self._signal_emit, AudioDevicesChanged())
+        """Publish ``AudioDevicesChanged`` (``publish_threadsafe``); any thread may call it."""
+        self.publish_threadsafe(AudioDevicesChanged())
 
 
 def _named_label(name: str, entry: DeviceEntry | None, kind: Kind) -> str:
