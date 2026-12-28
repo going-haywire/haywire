@@ -166,7 +166,8 @@ def test_max_history_clamps_to_at_least_one():
     assert tee.get_history_text().splitlines() == ["kept"]
 
 
-def test_console_print_routes_through_real_print(monkeypatch, capsys):
+def test_console_print_routes_through_real_print(monkeypatch):
+    """No ``capsys``: ``monkeypatch`` would put its stream back after ``capsys`` closed it."""
     fake = StdoutTee(sys.stdout)
     monkeypatch.setattr(sys, "stdout", fake)
     received: list[str] = []
