@@ -1,4 +1,11 @@
-"""Tests for StdoutTee (formerly ConsoleBridge)."""
+"""``StdoutTee``: every print reaches the real stream unchanged, and each whole line every sink.
+
+The real ``sys.stdout`` is the edge: a ``FakeStream`` stands in for it and records what reaches it.
+The expected values come from the docstrings of ``haywire.ui.console_bridge`` and ``StdoutTee``
+(the real stream first, always; a sink that prints must not recurse; ``install`` is idempotent;
+``add_sink`` returns a detach callable; ``max_history`` trims at once when it shrinks and is
+clamped to at least 1) and the comment on its sinks' loop (a broken sink never breaks ``print``).
+"""
 
 from __future__ import annotations
 
@@ -101,17 +108,16 @@ def test_sink_that_prints_does_not_recurse():
     assert "".join(fake.data) == "outer\nfrom sink\n"
 
 
-def test_install_twice_leaves_exactly_one_wrapper(monkeypatch):
+def test_a_second_install_leaves_the_first_tee_in_place(monkeypatch):
+    """A tee built over an installed one (the module imported again) would tee every line twice."""
     fake = FakeStream()
     monkeypatch.setattr(sys, "stdout", fake)
-    tee = StdoutTee(cast(Any, fake))
+    first = StdoutTee(cast(Any, fake))
+    first.install()
 
-    tee.install()
-    first = sys.stdout
-    tee.install()
+    StdoutTee(sys.stdout).install()
 
     assert sys.stdout is first
-    assert isinstance(sys.stdout, StdoutTee)
 
 
 def test_detach_unregisters_sink():
