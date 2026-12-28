@@ -1685,6 +1685,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#an-app-state-that-changes-on-another-thread" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        An app state that changes on another thread
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -5707,6 +5718,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#an-app-state-that-changes-on-another-thread" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        An app state that changes on another thread
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -5773,6 +5795,11 @@ session and every graph; a <strong>session state</strong> is one instance per br
 <td>fields that notify</td>
 <td>a write publishes a signal that editors redraw on</td>
 <td><a href="../../../reference/api/signal_field/"><code>signal_field</code></a></td>
+</tr>
+<tr>
+<td>a change on another thread</td>
+<td>a signal published on the event loop</td>
+<td><a href="../../../reference/api/AppState/#publish_threadsafe"><code>AppState.publish_threadsafe</code></a></td>
 </tr>
 <tr>
 <td>lifecycle hooks</td>
@@ -5844,6 +5871,20 @@ every session, that an editor redraws on with <code>@redraw_on(ExampleCacheState
 <code>tests/barn/test_state_example.py</code> checks both: the app state enabled with its library
 and shared by every lookup, its eviction and its <code>on_disable</code>, and two sessions holding
 two session states but one app state.</p>
+<h3 id="an-app-state-that-changes-on-another-thread">An app state that changes on another thread<a class="headerlink" href="#an-app-state-that-changes-on-another-thread" title="Permanent link">&para;</a></h3>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">_on_models_changed</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Publish ``ModelsChanged`` (``publish_threadsafe``).</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="sd">    Called from download threads and under the index&#39;s locks.</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="sd">    &quot;&quot;&quot;</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">publish_threadsafe</span><span class="p">(</span><span class="n">ModelsChanged</span><span class="p">())</span>
+</span></code></pre></div>
+<p>from: <code>ModelsState</code> — registry_key: <code>haybale-models:state:ModelsState</code></p>
+<p>The download queue, the file index and the fetch records call this listener from download
+threads and while they hold their own locks. <code>publish_threadsafe</code> only schedules the signal
+on the event loop, where the editors that subscribe to it redraw; it drops the signal while
+no loop runs. A signal field is for a write on the event loop: its signal is published on
+the writer's thread.</p>
 <h2 id="rules">Rules<a class="headerlink" href="#rules" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Acquire in <code>on_enable()</code>, release in <code>on_disable()</code>.</strong> <code>on_enable</code> runs once every
@@ -5868,6 +5909,10 @@ two session states but one app state.</p>
 <li><strong>Assign a signal field; never change its value in place.</strong> A write publishes unless
   the new value is the very object the field holds, so <code>self.devices.append(d)</code> tells
   nobody, and <code>self.devices = [*self.devices, d]</code> does (<a href="../../../guides/signals/#in-place-mutation-does-not-fire">signals</a>).</li>
+<li><strong>Publish a change made on another thread with <code>publish_threadsafe</code>.</strong> A download, a
+  watcher or a device callback runs on its own thread, and NiceGUI may only be called from
+  its event loop; <a href="../../../reference/api/AppState/#publish_threadsafe"><code>publish_threadsafe</code></a>
+  hands the signal to the loop. A signal field assigned there would publish on that thread.</li>
 <li><strong>A worker reaches app states only.</strong> <code>ExecutionContext</code> has <code>app_data</code> and no <code>data</code>:
   a graph runs for the whole app, not for one session.</li>
 <li><strong>A session state holds no library settings.</strong> A
