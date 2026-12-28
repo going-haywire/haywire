@@ -201,6 +201,26 @@ test caught the error. A test that needs a server serves one on loopback (`FakeS
 `tests/models/conftest.py`). The guard covers the pytest process only: a subprocess connects
 unguarded. No test is exempt; a test that truly needs the network is a question for the owner.
 
+**No test opens a client on the sound server.** A JACK client on PipeWire can hang the whole
+worker when it closes ([.insights/project_pipewire_jack_cancel_hang.md](../.insights/project_pipewire_jack_cancel_hang.md)),
+and CI has no sound server, so only a developer's run would show it. `tests/audio_clients.py` does
+two things:
+
+- The session autouse `_no_sound_server` (`tests/conftest.py`) makes `NoSoundServer`, a sound
+  system with no device and no watch, the one every `AudioDevicesState` lists its devices
+  through: the session library system's, and every state a test builds. A test that gives a state
+  a sound system of its own sets `state.system`, as `tests/audio` does.
+- The guard refuses to import `jack` (JACK-Client) and `sounddevice` (which starts PortAudio as it
+  is imported), as on a computer without them, and fails the test phase during which an import
+  was tried, naming the test, even when the code under test took the refusal for a missing
+  library. A fake a test puts into `sys.modules` itself (`tests/audio/conftest.py`'s
+  `no_jack_server`) is never refused, and neither is a lookup that imports nothing
+  (`importlib.util.find_spec`).
+
+A test that needs the server takes the `sound_server` fixture: the libraries import, and a state
+built during the test lists the real devices; on CI it finds none. No test takes it today. The
+guard covers the pytest process only: a subprocess (`pactl`) reaches the server unguarded.
+
 ## Nightly mutation testing
 
 A test can pass and protect nothing ([CS-V9](../docs/reference/coding-standards.md#cs-v9-a-test-can-fail)).
