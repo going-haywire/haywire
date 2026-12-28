@@ -42,16 +42,8 @@ def fake_home(tmp_path, monkeypatch):
     monkeypatch.setenv("GIT_COMMITTER_NAME", "Haywire Test")
     monkeypatch.setenv("GIT_COMMITTER_EMAIL", "test@haywire.invalid")
 
-    import haywire_studio.config as cfg
-
-    fake_haywire = fake / ".haywire"
-    monkeypatch.setattr(cfg, "GLOBAL_CONFIG_DIR", fake_haywire)
-
     import haybale_marketplace.config as mp_cfg
 
-    global_mp_dir = fake_haywire / "db" / "haybale_marketplace"
-    global_mp_dir.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setattr(mp_cfg, "GLOBAL_MARKETPLACE_DIR", global_mp_dir)
     mp_cfg.ensure_marketplace_config()
     return fake
 

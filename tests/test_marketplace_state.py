@@ -7,18 +7,14 @@ import pytest
 
 @pytest.fixture
 def fake_home(tmp_path, monkeypatch):
-    """Sandbox ~/.haywire/ to a tmp dir and patch haybale_marketplace.config.GLOBAL_MARKETPLACE_DIR."""
+    """Sandbox ~/.haywire/ to a tmp dir, the global marketplace file with it."""
     fake = tmp_path / "fake-home"
     fake.mkdir()
     monkeypatch.setenv("HOME", str(fake))
     monkeypatch.setattr("pathlib.Path.home", lambda: fake)
 
-    # Patch GLOBAL_MARKETPLACE_DIR to ensure tests don't collide with other fixtures
-    import haybale_marketplace.config as mp_cfg
-
     global_mp_dir = fake / ".haywire" / "db" / "haybale_marketplace"
     global_mp_dir.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setattr(mp_cfg, "GLOBAL_MARKETPLACE_DIR", global_mp_dir)
     # Seed an empty marketplace.toml (no subscriptions) so _auto_refresh_if_empty
     # short-circuits and tests don't hit the network.
     (global_mp_dir / "marketplace.toml").write_text("")
@@ -144,7 +140,7 @@ def test_is_subscribed_to_matches_any_curated_channel(
     import haybale_marketplace.config as mp_cfg
 
     state, _ = state_with_workspace
-    global_mp = mp_cfg.GLOBAL_MARKETPLACE_DIR / "marketplace.toml"
+    global_mp = fake_home / ".haywire" / "db" / "haybale_marketplace" / "marketplace.toml"
     global_mp.write_text(mp_cfg._DEFAULT_MARKETPLACE_TOML if text is None else text)
 
     assert state.is_subscribed_to(mp_cfg.CURATED_FEED_BASE) is subscribed
