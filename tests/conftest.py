@@ -267,16 +267,6 @@ def _isolated_volume_store(tmp_path):
     set_volume_store(None)
 
 
-# `haywire init` records each project it scaffolds in the developer's real
-# ~/.haywire/recent_projects.toml (and creates ~/.haywire/config.toml). Every test
-# gets a global config folder on tmp_path.
-@pytest.fixture(autouse=True)
-def _isolated_global_config(tmp_path, monkeypatch):
-    import haywire_studio.config as cfg
-
-    monkeypatch.setattr(cfg, "GLOBAL_CONFIG_DIR", tmp_path / "global-haywire")
-
-
 # ==============================================================================
 # Path Fixtures
 # ==============================================================================
@@ -410,21 +400,28 @@ def own_ambient_di(library_system):
 
 
 @pytest.fixture(scope="session")
-def library_system(project_root: Path, test_library_path: Path):
+def library_system(project_root: Path, test_library_path: Path, tmp_path_factory: pytest.TempPathFactory):
     """Provide fully initialized library system for integration tests.
 
     This is expensive, so it's session-scoped and shared across tests.
     Mark tests using this with @pytest.mark.integration
     """
     # Import here to avoid circular imports at module level
+    from haywire.core.di import context as di_context
     from haywire.core.di.config import set_global_injector, set_library_system
 
-    service = create_test_library_system(
-        workspace_root=str(project_root),
-        library_paths=[str(test_library_path)],
-        load_libraries=True,
-        enable_file_watching=False,
-    )
+    # The boot enables the states, and those that read the workspace root in on_enable
+    # (HaystackState, MarketplaceState) fail without one (#742). A folder of the session's own, so
+    # they write nothing into the repository; put back after the boot, since a root left set makes a
+    # later test of the worker see an open project (#410).
+    with pytest.MonkeyPatch.context() as boot:
+        boot.setattr(di_context, "_workspace_root", tmp_path_factory.mktemp("workspace"))
+        service = create_test_library_system(
+            workspace_root=str(project_root),
+            library_paths=[str(test_library_path)],
+            load_libraries=True,
+            enable_file_watching=False,
+        )
 
     # IMPORTANT: Set global library system for graph operations
     set_library_system(service)

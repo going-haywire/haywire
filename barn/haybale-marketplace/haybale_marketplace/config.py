@@ -1,12 +1,8 @@
-"""Marketplace-specific path constants and bootstrap."""
+"""The marketplace's feed addresses, and the bootstrap of its global subscription file."""
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from haywire.api import library_storage_dir
-
-GLOBAL_MARKETPLACE_DIR: Path = library_storage_dir(__name__)
 
 #: The framework's own feed. Carries the lockstep `barn/*` libraries that ship
 #: with haywire itself, published by the monorepo on every release tag.
@@ -71,6 +67,6 @@ def ensure_marketplace_config() -> None:
     Only ever writes when the file is absent, so an existing user's
     subscriptions — and any hand-edit they made — are never touched.
     """
-    marketplace_file = GLOBAL_MARKETPLACE_DIR / "marketplace.toml"
+    marketplace_file = library_storage_dir(__name__) / "marketplace.toml"
     if not marketplace_file.exists():
         marketplace_file.write_text(_DEFAULT_MARKETPLACE_TOML, encoding="utf-8")

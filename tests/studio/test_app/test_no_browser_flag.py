@@ -17,6 +17,7 @@ import pytest
 
 from haywire_studio.security.operations import set_farmhand_enabled
 from tests.conftest import _restore_ambient_di, _snapshot_ambient_di
+from tests.session_home import MARKETPLACE_FILE
 from tests.studio.real_app import serving, watchers_stopped
 
 pytestmark = pytest.mark.integration
@@ -33,6 +34,10 @@ def haywire(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Callabl
 
     home = tmp_path / "home"
     (home / ".haywire").mkdir(parents=True)
+    # Subscribed to nothing: with no file the marketplace writes the default, and its first refresh
+    # fetches the real feeds (tests/README.md, *Home and network*).
+    (home / MARKETPLACE_FILE).parent.mkdir(parents=True)
+    (home / MARKETPLACE_FILE).write_text("", encoding="utf-8")
     monkeypatch.setattr(Path, "home", lambda: home)
     set_farmhand_enabled(False, path=home / ".haywire" / "security.json")
     workspace = tmp_path / "workspace"
