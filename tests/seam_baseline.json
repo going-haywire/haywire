@@ -968,7 +968,7 @@
   "new": 1
  },
  "tests/models/test_models_state.py": {
-  "private": 7
+  "private": 6
  },
  "tests/models/test_needs.py": {
   "private": 41

@@ -6,10 +6,13 @@ from dataclasses import dataclass, field
 from typing import Any, cast
 
 import pytest
+from nicegui import core
 
 from haybale_graph_editor.notices import GraphNotice, GraphNoticesChanged
 from haybale_graph_editor.states.graph_app_state import GraphAppState
+from haywire.core.signals import GraphHistoryChanged, SignalDispatcher, SignalPeer
 from haywire.core.undo.no_op_history_manager import NoOpHistoryManager
+from tests.bound_state import bound_app_state
 
 
 @dataclass
@@ -33,20 +36,25 @@ class _Loop:
 
 
 @pytest.fixture
-def app_state(monkeypatch):
-    from nicegui import core
-
-    monkeypatch.setattr(core, "loop", _Loop())
-    state = GraphAppState()
-    monkeypatch.setattr(state, "_signal_emit", lambda signal: None)
-    return state
+def dispatcher() -> SignalDispatcher:
+    return SignalDispatcher()
 
 
 @pytest.fixture
-def emitted(app_state, monkeypatch):
+def app_state(monkeypatch, dispatcher):
+    monkeypatch.setattr(core, "loop", _Loop())
+    return bound_app_state(GraphAppState, dispatcher)
+
+
+@pytest.fixture
+def emitted(dispatcher):
+    """Each signal of the graph registry a session receives."""
+    peer = SignalPeer(dispatcher)
     signals: list[Any] = []
-    monkeypatch.setattr(app_state, "_signal_emit", signals.append)
-    return signals
+    peer.subscribe(GraphNoticesChanged, signals.append)
+    peer.subscribe(GraphHistoryChanged, signals.append)
+    yield signals
+    peer.cleanup()
 
 
 @pytest.fixture
