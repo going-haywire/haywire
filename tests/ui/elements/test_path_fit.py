@@ -13,7 +13,6 @@ text without one; showing what the line already shows changes nothing) and of ``
 from __future__ import annotations
 
 import json
-import re
 from pathlib import PurePath, PurePosixPath, PureWindowsPath
 
 import pytest
@@ -23,7 +22,6 @@ from nicegui.testing import User
 from haywire.ui import elements as hui
 from haywire.ui.elements.path_fit import FIT_CLASS, PARTS_ATTR, PATH_FIT_CSS, TEXT_ATTR, parts_attr
 from tests.ui.panel.on_form import draw_form
-from tests.ui.user_wait import eventually
 
 pytestmark = pytest.mark.unit
 
@@ -85,24 +83,26 @@ async def test_set_path_and_set_text_replace_what_is_shown(user: User) -> None:
 async def test_the_script_is_sent_once_per_page_however_many_lines(user: User, lines: int) -> None:
     """Every line needs the script; a page of three gets it once, as a page of one does.
 
-    The browser records each script it is sent; a last one, sent once the page is drawn, marks
-    the end of what drawing the page sent.
+    What the page sends the browser to run is recorded where it leaves the client, the edge.
     """
     sent: list[str] = []
-    user.javascript_rules[re.compile("(?s).*")] = lambda match: sent.append(match.group(0))
 
     @ui.page("/")
     def page() -> None:
+        client = ui.context.client
+        run = client.run_javascript
+
+        def record(code: str, **kwargs):
+            sent.append(code)
+            return run(code, **kwargs)
+
+        client.run_javascript = record  # type: ignore[method-assign]
         for i in range(lines):
             hui.fitted_path(PurePosixPath(f"/a/b/{i}"))
 
     await user.open("/")
-    assert user.client is not None
-    user.client.run_javascript("'the page is drawn'")
 
-    assert await eventually(lambda: bool(sent) and sent[-1] == "'the page is drawn'")
-    scripts = [code for code in sent[:-1] if FIT_CLASS in code]
-    assert len(scripts) == 1
+    assert len([code for code in sent if FIT_CLASS in code]) == 1
 
 
 def test_the_stylesheet_ships_with_the_studio() -> None:
