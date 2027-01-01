@@ -1,11 +1,12 @@
 """A home folder of the test session's own, so no test reads or writes the real ``~/.haywire`` (#594).
 
-Modules bind paths under the home folder when they are imported
-(``haywire_studio.config.GLOBAL_CONFIG_DIR``, ``haybale_marketplace.config.GLOBAL_MARKETPLACE_DIR``),
-so ``tests/conftest.py`` calls :func:`enter_session_home` before it imports anything of Haywire's.
-Each pytest process, the controller and every xdist worker, makes a home of its own: a worker
-never shares its files with another. A subprocess a test starts (the browser tier's harness
-server, a CLI run) inherits the process's home through the environment.
+``tests/conftest.py`` calls :func:`enter_session_home` before it imports anything of Haywire's.
+Code reads the home when it uses a path under it, never at import, so ``Path.home()``,
+``~/.haywire`` and ``library_storage_dir()`` resolve under the session's home, and a test that
+moves ``HOME`` moves them for all it runs. Each pytest process, the controller and every xdist
+worker, makes a home of its own: a worker never shares its files with another. A subprocess a
+test starts (the browser tier's harness server, a CLI run) inherits the process's home through
+the environment.
 
 The home's marketplace file subscribes to nothing, so the marketplace state every real shell
 enables fetches no feed. Two tool caches the suite needs keep their place under the real home:
