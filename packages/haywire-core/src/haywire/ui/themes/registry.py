@@ -21,9 +21,9 @@ class ThemeRegistry(BaseRegistry[BaseTheme]):
     ``theme_type=`` kwarg on ``@theme`` — see decorator.py. Every method
     below branches on that field.
 
-    Built-in themes are registered via register_workbench() / register_node_theme().
-    Library themes are discovered automatically when a library calls
-    theme_registry.add_folder(path, identity).
+    Every theme, the studio's own included, comes from a library: the
+    library's folder scan, ``add_folder(path, identity)``, registers each
+    ``@theme`` class it finds.
 
     A hot-reloaded theme class replaces the old one under its key. An open
     page applies it at once when it is the page's workbench theme or the
@@ -59,22 +59,6 @@ class ThemeRegistry(BaseRegistry[BaseTheme]):
         return super()._unregister(registry_key)
 
     # =========================================================================
-    # Typed registration helpers
-    # =========================================================================
-
-    def register_workbench(
-        self, cls: type[BaseTheme], library_identity: LibraryIdentity | None = None
-    ) -> str | None:
-        """Register a BaseTheme class authored with @theme(theme_type='workbench')."""
-        return self._register_class(cls, library_identity)
-
-    def register_node_theme(
-        self, cls: type[BaseTheme], library_identity: LibraryIdentity | None = None
-    ) -> str | None:
-        """Register a BaseTheme class authored with @theme(theme_type='node')."""
-        return self._register_class(cls, library_identity)
-
-    # =========================================================================
     # Typed accessors
     # =========================================================================
 
@@ -100,14 +84,6 @@ class ThemeRegistry(BaseRegistry[BaseTheme]):
             if cls.class_identity.theme_type == "workbench"
         )
 
-    def list_workbench_themes(self) -> list[tuple[str, str]]:
-        """Return sorted list of(registry_key, label) pairs for ALL workbench themes."""
-        return sorted(
-            (cls.class_identity.registry_key, cls.class_identity.label)
-            for cls in self._classes.values()
-            if cls.class_identity.theme_type == "workbench"
-        )
-
     def list_visible_workbench_themes(self) -> list[tuple[str, str]]:
         """Return sorted (registry_key, label) pairs for non-hidden workbench themes.
 
@@ -123,14 +99,6 @@ class ThemeRegistry(BaseRegistry[BaseTheme]):
         """Return sorted list of registered node theme registry_keys."""
         return sorted(
             cls.class_identity.registry_key
-            for cls in self._classes.values()
-            if cls.class_identity.theme_type == "node"
-        )
-
-    def list_node_themes(self) -> list[tuple[str, str]]:
-        """Return sorted (registry_key, label) pairs for ALL node themes."""
-        return sorted(
-            (cls.class_identity.registry_key, cls.class_identity.label)
             for cls in self._classes.values()
             if cls.class_identity.theme_type == "node"
         )
