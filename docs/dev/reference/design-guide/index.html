@@ -9985,7 +9985,10 @@ a right-aligned action row. Cancel is flat/unstyled; the confirm button uses
 <p><strong><code>hui.action_row()</code></strong> — the right-aligned button row that ends any dialog,
 popup or flow step, and <strong><code>hui.confirm_button(label, on_click=None)</code></strong> — the
 <code>flat dense</code> button in <code>var(--hw-positive)</code> that carries out its intent.
-<code>dialog_actions</code> is built from the two.</p>
+<code>dialog_actions</code> is built from the two. The row carries the class
+<code>hw-action-row</code>, by which a test finds a dialog's closing buttons by their
+place (<code>tests/ui/dialog_buttons.py</code>); a row of buttons that ends a dialog is
+always <code>hui.action_row()</code>, so the tests find it.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-40-1"><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a><span class="k">with</span> <span class="n">hui</span><span class="o">.</span><span class="n">action_row</span><span class="p">():</span>
 </span><span id="__span-40-2"><a id="__codelineno-40-2" name="__codelineno-40-2" href="#__codelineno-40-2"></a>    <span class="n">ui</span><span class="o">.</span><span class="n">button</span><span class="p">(</span><span class="s2">&quot;Close&quot;</span><span class="p">,</span> <span class="n">on_click</span><span class="o">=</span><span class="n">popup</span><span class="o">.</span><span class="n">close</span><span class="p">)</span><span class="o">.</span><span class="n">props</span><span class="p">(</span><span class="s2">&quot;flat dense&quot;</span><span class="p">)</span>
 </span><span id="__span-40-3"><a id="__codelineno-40-3" name="__codelineno-40-3" href="#__codelineno-40-3"></a>    <span class="n">hui</span><span class="o">.</span><span class="n">confirm_button</span><span class="p">(</span><span class="s2">&quot;Apply&quot;</span><span class="p">,</span> <span class="n">on_click</span><span class="o">=</span><span class="n">apply</span><span class="p">)</span>
