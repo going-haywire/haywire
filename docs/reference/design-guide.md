@@ -798,7 +798,7 @@ until it is edited; Save As stays available. Ctrl+S works either way.
 Tailwind 4's preflight leaves its colour `currentColor`, so the line is drawn
 in the text colour — near-white on the dark theme. Write
 `border-bottom: 1px solid var(--hw-border)` (`_BORDER` in `elements.py`).
-`tests/ui/test_slot_bars.py` fails on a bare one in an editor or the shell.
+`tests/ui/elements/test_slot_bars.py` fails on a bare one in an editor or the shell.
 
 ```python
 with hui.slot_header("Files", icon="folder"):

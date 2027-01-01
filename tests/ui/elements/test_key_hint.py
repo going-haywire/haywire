@@ -1,7 +1,7 @@
 """``hui.key_hint`` and ``hui.icon_action(command=...)``: a command's shortcut, shown where it is offered.
 
 Drawn on a page under NiceGUI's user simulation; the test reads the text and classes of what was
-drawn, and the stylesheet the shell serves.
+drawn. Which spelling shows is the browser's: ``test_key_hint_browser.py``.
 
 The expected values come from the design guide: §8.8b (``Copy``'s suffix is ``⌘C`` / ``Ctrl+C``;
 an icon action's tooltip gains ``(Ctrl+C)``, the non-macOS spelling on every platform) and the
@@ -12,33 +12,17 @@ with no default keys) and ``icon_action``.
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 from typing import ClassVar
 
 import pytest
 from nicegui import ui
-from nicegui.testing import User
-from nicegui.testing.user_simulation import user_simulation
 
 from haywire.core.signals import Copy, EditorCommand
 from haywire.ui import elements as hui
-from haywire.ui.app.shell import STATIC_CSS
 from tests.ui.panel.on_form import draw_form
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
-
-
-@pytest.fixture
-def anyio_backend() -> str:
-    return "asyncio"
-
-
-@pytest.fixture
-async def user() -> AsyncGenerator[User, None]:
-    """A simulated user, who opens the page the element is drawn on."""
-    async with user_simulation() as u:
-        yield u
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -89,10 +73,3 @@ async def test_an_icon_action_appends_the_shortcut_to_its_tooltip(user):
         if isinstance(el, ui.tooltip) and el.props.get("target") == f"#{button.html_id}"
     ]
     assert tips == ["Copy (Ctrl+C)"]
-
-
-def test_the_shell_shows_only_the_spelling_of_the_platform():
-    assert (
-        'html[data-hw-platform="mac"] .hw-keys-other, html:not([data-hw-platform="mac"]) .hw-keys-mac'
-        " { display: none; }"
-    ) in STATIC_CSS

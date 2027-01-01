@@ -81,33 +81,37 @@ def _shown(page: Page, line_id: str) -> tuple[str, str | None]:
     )
 
 
-def _sweep(page: Page, line_id: str, widths: list[int], texts: list[str]) -> dict:
-    """Resize the line through ``widths``; return what it showed at each and every text's DOM width."""
+def _sweep(page: Page, path: PurePath, style: str, widths: list[int], texts: list[str]) -> dict:
+    """Lay out one line of ``path`` at each of ``widths``; return what each shows and every text's DOM width.
+
+    The lines are fitted side by side, in one layout, rather than one line resized again and
+    again (a frame each): the rule is the same at each width, and resizing is
+    ``test_a_resized_line_chooses_again``'s.
+    """
+    _install(page, "".join(_line(f"w{w}", path, style, w) for w in widths))
+    _settle(page)
     return page.evaluate(
-        """async ([id, widths, texts]) => {
-            const line = document.querySelector('#' + id);
+        """([widths, texts]) => {
+            const first = document.querySelector('#w' + widths[0]);
             const probe = document.createElement('span');
             probe.style.cssText = 'position:absolute; visibility:hidden; white-space:pre; font:inherit';
             document.body.appendChild(probe);
-            probe.style.font = getComputedStyle(line).font
-                || [getComputedStyle(line).fontStyle, getComputedStyle(line).fontWeight,
-                    getComputedStyle(line).fontSize, getComputedStyle(line).fontFamily].join(' ');
+            probe.style.font = getComputedStyle(first).font
+                || [getComputedStyle(first).fontStyle, getComputedStyle(first).fontWeight,
+                    getComputedStyle(first).fontSize, getComputedStyle(first).fontFamily].join(' ');
             const measured = {};
             for (const t of texts) {
                 probe.textContent = t;
                 measured[t] = probe.getBoundingClientRect().width;
             }
             probe.remove();
-            const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-            const shown = [];
-            for (const w of widths) {
-                line.style.width = w + 'px';
-                await frame();
-                shown.push([w, line.clientWidth, line.textContent, line.getAttribute('data-hw-fit')]);
-            }
+            const shown = widths.map(w => {
+                const line = document.querySelector('#w' + w);
+                return [w, line.clientWidth, line.textContent, line.getAttribute('data-hw-fit')];
+            });
             return {measured, shown};
         }""",
-        [line_id, widths, texts],
+        [widths, texts],
     )
 
 
@@ -139,14 +143,11 @@ _PATHS = [
 
 @pytest.mark.parametrize("style", [_MONO, _SANS], ids=["mono", "sans"])
 @pytest.mark.parametrize("path", _PATHS, ids=["long", "relative", "windows", "very-long"])
-def test_the_line_shows_the_longest_split_that_fits_as_it_grows(
-    page: Page, path: PurePath, style: str
-) -> None:
+def test_a_line_shows_the_longest_split_that_fits_its_width(page: Page, path: PurePath, style: str) -> None:
     ranked = _ranked(path)
-    _install(page, _line("p", path, style, 40))
     widths = list(range(40, 1400, 15))
-    ranks = _assert_rule(ranked, _sweep(page, "p", widths, [t for t, _ in ranked]))
-    # Parts come back one at a time: the shown rank never worsens as the line grows ...
+    ranks = _assert_rule(ranked, _sweep(page, path, style, widths, [t for t, _ in ranked]))
+    # Parts come back one at a time: the shown rank never worsens as the line is wider ...
     assert ranks == sorted(ranks, reverse=True)
     # ... the ends of the sweep are the start-cut tail and the full path ...
     assert ranks[0] == len(ranked) - 1
@@ -156,8 +157,7 @@ def test_the_line_shows_the_longest_split_that_fits_as_it_grows(
 
 
 def test_intermediate_splits_of_a_deep_path_appear(page: Page) -> None:
-    _install(page, _line("p", _LONG, _MONO, 40))
-    sweep = _sweep(page, "p", list(range(150, 700, 7)), [])
+    sweep = _sweep(page, _LONG, _MONO, list(range(150, 700, 7)), [])
     shown = {text for _, _, text, _ in sweep["shown"]}
     # Steps of 7 px are finer than a 12px monospace character, so every split length gets its turn.
     assert "/Volumes/Ddrive/../haybale-core/nodes/graph_node.py" in shown
