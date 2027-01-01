@@ -8023,6 +8023,10 @@ will scroll for you.</p>
 <code>hui</code>. Copy-pasting class strings between editors is a design debt that compounds.</p>
 <hr />
 <h2 id="2-colour-system">2. Colour System<a class="headerlink" href="#2-colour-system" title="Permanent link">&para;</a></h2>
+<p>A workbench theme sets every token of this section and of §4.5 (the compact fields)
+except the ones marked optional, which the studio does without. The optional tokens are
+listed in <a href="../api/BaseTheme/"><code>BaseTheme</code></a><code>.optional_tokens</code>
+(<code>packages/haywire-core/src/haywire/ui/themes/workbench.py</code>); the marks below follow it.</p>
 <h3 id="21-background-elevation">2.1 Background Elevation<a class="headerlink" href="#21-background-elevation" title="Permanent link">&para;</a></h3>
 <p>Haywire uses colour-stepped elevation rather than box shadows. Each layer in the
 visual stack uses a progressively lighter (or more opaque) background.</p>
@@ -8196,6 +8200,10 @@ and editor UI must use <code>var(--hw-border)</code> via inline style or an appr
 <td>Caution, attention.</td>
 </tr>
 <tr>
+<td><code>--hw-warning-dim</code></td>
+<td>A quieter caution: a note the user may act on later (<code>.hw-text-warning-dim</code>).</td>
+</tr>
+<tr>
 <td><code>--hw-success</code></td>
 <td>Confirmation, success state (indicators, labels).</td>
 </tr>
@@ -8271,7 +8279,7 @@ mirroring the one panels get from <code>.hw-panel</code>.</p>
 </tr>
 <tr>
 <td><code>--hw-edge-selected-extra</code></td>
-<td>Not applied: a selected edge keeps its own width</td>
+<td>Optional. Not applied: a selected edge keeps its own width</td>
 </tr>
 <tr>
 <td><code>--hw-edge-glow-size</code></td>
@@ -8287,7 +8295,7 @@ mirroring the one panels get from <code>.hw-panel</code>.</p>
 </tr>
 <tr>
 <td><code>--hw-edge-active-extra</code></td>
-<td>Not applied: an active edge keeps its own width</td>
+<td>Optional. Not applied: an active edge keeps its own width</td>
 </tr>
 <tr>
 <td><code>--hw-canvas-bg</code></td>
@@ -8304,6 +8312,10 @@ mirroring the one panels get from <code>.hw-panel</code>.</p>
 <tr>
 <td><code>--hw-danger-bg</code></td>
 <td>Error node background fill (used by error skin)</td>
+</tr>
+<tr>
+<td><code>--hw-node-backdrop-blur</code></td>
+<td>Optional <code>backdrop-filter</code> of a translucent node card, a full filter value (<code>blur(10px)</code>; default <code>none</code>). Costly: see §9.6 and theme-canon</td>
 </tr>
 </tbody>
 </table>
