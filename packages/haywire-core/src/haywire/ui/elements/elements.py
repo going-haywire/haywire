@@ -1378,13 +1378,16 @@ def dialog_actions(
 def action_row() -> ui.row:
     """The right-aligned row of buttons that ends a dialog, popup or flow step.
 
+    The row carries the class ``hw-action-row``, by which a test finds the buttons that
+    close a dialog by their place in it rather than by their words.
+
     Usage::
 
         with hui.action_row():
             ui.button("Close", on_click=popup.close).props("flat dense")
             hui.confirm_button("Apply", on_click=apply)
     """
-    return ui.row().classes("w-full justify-end gap-2")
+    return ui.row().classes("hw-action-row w-full justify-end gap-2")
 
 
 def confirm_button(label: str, *, on_click: Callable | None = None) -> ui.button:

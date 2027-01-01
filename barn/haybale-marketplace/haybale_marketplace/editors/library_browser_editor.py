@@ -416,7 +416,7 @@ class LibraryBrowserEditor(BaseEditor):
                 )
                 for url in urls:
                     ui.label(url).classes("text-xs hw-text-default font-mono")
-                with ui.row().classes("w-full justify-end mt-2"):
+                with hui.action_row().classes("mt-2"):
                     ui.button("Close", on_click=dialog.close).props("flat")
         dialog.open()
 
