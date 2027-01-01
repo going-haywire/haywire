@@ -9359,7 +9359,7 @@ until it is edited; Save As stays available. Ctrl+S works either way.</p>
 Tailwind 4's preflight leaves its colour <code>currentColor</code>, so the line is drawn
 in the text colour — near-white on the dark theme. Write
 <code>border-bottom: 1px solid var(--hw-border)</code> (<code>_BORDER</code> in <code>elements.py</code>).
-<code>tests/ui/test_slot_bars.py</code> fails on a bare one in an editor or the shell.</p>
+<code>tests/ui/elements/test_slot_bars.py</code> fails on a bare one in an editor or the shell.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="k">with</span> <span class="n">hui</span><span class="o">.</span><span class="n">slot_header</span><span class="p">(</span><span class="s2">&quot;Files&quot;</span><span class="p">,</span> <span class="n">icon</span><span class="o">=</span><span class="s2">&quot;folder&quot;</span><span class="p">):</span>
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>    <span class="n">hui</span><span class="o">.</span><span class="n">icon_action</span><span class="p">(</span><span class="s2">&quot;refresh&quot;</span><span class="p">,</span> <span class="n">tooltip</span><span class="o">=</span><span class="s2">&quot;Refresh&quot;</span><span class="p">,</span> <span class="n">on_click</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_refresh</span><span class="p">)</span>
 </span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>
