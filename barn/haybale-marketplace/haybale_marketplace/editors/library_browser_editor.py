@@ -40,6 +40,7 @@ from haybale_marketplace.library_actions import (
 )
 from haybale_marketplace.library_origin import LibraryOrigin, compute_library_origin
 from haybale_marketplace.states.marketplace_state import MarketplaceState
+from haywire.api import library_storage_dir
 from haywire.api.workbench import (
     BaseEditor,
     LibraryCatalogChanged,
@@ -386,9 +387,7 @@ class LibraryBrowserEditor(BaseEditor):
         here is to let the user repair such files. Click Refresh after saving to
         re-apply.
         """
-        from haybale_marketplace.config import GLOBAL_MARKETPLACE_DIR
-
-        mp = GLOBAL_MARKETPLACE_DIR / "marketplace.toml"
+        mp = library_storage_dir(__name__) / "marketplace.toml"
 
         session = context.session
         if session is None:

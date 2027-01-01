@@ -1,24 +1,26 @@
-"""The label hierarchy — heading, section label, subject, hint — comes from ``hui``, not hand-set classes.
+"""The label hierarchy, heading, section label, subject and hint, comes from ``hui``, not hand-set classes.
 
-Design guide §3.6. A label with a hand-written heading style drifts from the
-others the moment one of them changes, which is how five heading styles came to
-exist.
+Design guide §3.6: each role is a class of the shell stylesheet and a ``hui`` helper, and the
+helper is how it is drawn; §4.6: ``hui.indented`` and ``hui.box`` carry ``hw-indented`` and
+``hw-box``. A label with a hand-written heading style drifts from the others the moment one of
+them changes, which is how five heading styles came to exist: the two source scans fail on one.
+The helpers are drawn on a page under NiceGUI's user simulation and read back by their classes
+and style; a subject's ``tone`` is from ``hui.subject``'s docstring.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import AsyncGenerator
 from pathlib import Path
 
 import pytest
 from nicegui import ui
 from nicegui.testing import User
-from nicegui.testing.user_simulation import user_simulation
 
 from haywire.ui import elements as hui
+from tests.ui.panel.on_form import draw_form
 
-_REPO = Path(__file__).resolve().parents[2]
+_REPO = Path(__file__).resolve().parents[3]
 
 # A ui.label styled as a heading or section label by hand. Spans lines, so a
 # .classes( call split over several is read whole.
@@ -32,7 +34,6 @@ _ALLOWED = {
     ("packages/haywire-core/src/haywire/ui/app/shell.py", "text-lg"),
     ("packages/haywire-core/src/haywire/ui/components/popup/popup.py", "text-2xl"),
     ("barn/haybale-marketplace/haybale_marketplace/editors/library_overview_editor.py", "text-2xl"),
-    ("barn/haybale-studio/haybale_studio/editors/component_docs_editor.py", "text-base"),
 }
 
 
@@ -49,8 +50,10 @@ def _ui_sources() -> list[Path]:
 
 @pytest.mark.unit
 def test_no_ui_code_styles_a_heading_by_hand() -> None:
+    sources = _ui_sources()
+    assert len(sources) > 100, "the scan found no sources"
     hits = []
-    for path in _ui_sources():
+    for path in sources:
         text = path.read_text(encoding="utf-8")
         rel = path.relative_to(_REPO).as_posix()
         for match in _HAND_HEADING.finditer(text):
@@ -66,17 +69,18 @@ _LABEL_CLASSES = re.compile(
     r"""ui\.label\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*\.classes\(\s*"([^"]*)"\s*\)"""
 )
 
-# A label that switches its own colour (.hw-hint's would win), and a bold key label.
+# A bold key label.
 _HINT_ALLOWED = {
-    "barn/haybale-graph-editor/haybale_graph_editor/editors/graph_editor.py",
     "packages/haywire-core/src/haywire/ui/errors/haywire_exception.py",
 }
 
 
 @pytest.mark.unit
 def test_no_ui_code_styles_a_hint_by_hand() -> None:
+    sources = _ui_sources()
+    assert len(sources) > 100, "the scan found no sources"
     hits = []
-    for path in _ui_sources():
+    for path in sources:
         rel = path.relative_to(_REPO).as_posix()
         if rel in _HINT_ALLOWED:
             continue
@@ -89,40 +93,43 @@ def test_no_ui_code_styles_a_hint_by_hand() -> None:
     assert not hits, f"hand-styled hint, use hui.hint: {hits}"
 
 
-@pytest.fixture
-def anyio_backend() -> str:
-    return "asyncio"
+@pytest.mark.unit
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("draw", "classes"),
+    [
+        (lambda: hui.heading("Review"), {"hw-heading"}),
+        (lambda: hui.section_label("Version"), {"hw-section-label"}),
+        (lambda: hui.subject("numpy-tools"), {"hw-subject"}),
+        (lambda: hui.subject("numpy-tools", mono=True), {"hw-subject", "font-mono"}),
+        (lambda: hui.hint("Nothing is written yet."), {"hw-hint"}),
+        (hui.indented, {"hw-indented"}),
+        (hui.box, {"hw-box"}),
+    ],
+    ids=["heading", "section label", "subject", "mono subject", "hint", "indented", "box"],
+)
+async def test_each_tier_carries_its_class(user: User, draw, classes: set[str]) -> None:
+    drawn: list[ui.element] = []
+    await draw_form(user, lambda: drawn.append(draw()))
+    (element,) = drawn
 
-
-@pytest.fixture
-async def user() -> AsyncGenerator[User, None]:
-    async with user_simulation() as u:
-        yield u
+    assert classes <= set(element.classes)
 
 
 @pytest.mark.unit
 @pytest.mark.anyio
-async def test_each_label_tier_carries_its_class(user: User) -> None:
-    built: dict[str, ui.element] = {}
-    labels: dict[str, ui.label] = {}
+async def test_a_section_label_keeps_its_text_as_written(user: User) -> None:
+    """The stylesheet uppercases it; the text stays readable, for a screen reader and a copy."""
+    labels: list[ui.label] = []
+    await draw_form(user, lambda: labels.append(hui.section_label("Version")))
 
-    @ui.page("/")
-    def page() -> None:
-        built["heading"] = hui.heading("Review")
-        built["section"] = labels["section"] = hui.section_label("Version")
-        built["subject"] = hui.subject("numpy-tools", mono=True, tone="--hw-positive")
-        built["hint"] = hui.hint("Nothing is written yet.")
-        built["indented"] = hui.indented()
-        with hui.box() as box:
-            built["box"] = box
+    assert labels[0].text == "Version"
 
-    await user.open("/")
 
-    assert "hw-heading" in built["heading"].classes
-    assert "hw-section-label" in built["section"].classes
-    assert labels["section"].text == "Version"  # CSS uppercases it; the text stays readable
-    assert {"hw-subject", "font-mono"} <= set(built["subject"].classes)
-    assert built["subject"].style["color"] == "var(--hw-positive) !important"
-    assert "hw-hint" in built["hint"].classes
-    assert "hw-indented" in built["indented"].classes
-    assert "hw-box" in built["box"].classes
+@pytest.mark.unit
+@pytest.mark.anyio
+async def test_a_subjects_tone_replaces_the_body_colour(user: User) -> None:
+    labels: list[ui.label] = []
+    await draw_form(user, lambda: labels.append(hui.subject("+ numpy-tools", tone="--hw-positive")))
+
+    assert labels[0].style["color"] == "var(--hw-positive) !important"

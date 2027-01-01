@@ -108,13 +108,8 @@ class GraphAppState(AppState):
             return list(self._notices.get(binding_id, {}).values())
 
     def _emit_notices_changed(self) -> None:
-        """Publish ``GraphNoticesChanged`` on the event loop; dropped while no loop runs."""
-        from nicegui import core
-
-        loop = core.loop
-        if loop is None or not loop.is_running():
-            return
-        loop.call_soon_threadsafe(self._signal_emit, GraphNoticesChanged())
+        """Publish ``GraphNoticesChanged`` (``publish_threadsafe``)."""
+        self.publish_threadsafe(GraphNoticesChanged())
 
     def register(self, container: GraphContainer) -> None:
         """Add or replace a container under its current ``binding_id``."""
@@ -144,14 +139,9 @@ class GraphAppState(AppState):
             self._notify_graphs()
 
     def _on_history_changed(self) -> None:
-        """Publish ``GraphHistoryChanged`` on the event loop; dropped while no loop runs."""
-        from nicegui import core
-
-        loop = core.loop
-        if loop is None or not loop.is_running():
-            return
+        """Publish ``GraphHistoryChanged`` (``publish_threadsafe``)."""
         # Always deferred: the history calls this mid-operation, and on any thread.
-        loop.call_soon_threadsafe(self._signal_emit, GraphHistoryChanged())
+        self.publish_threadsafe(GraphHistoryChanged())
 
     def get(self, binding_id: str) -> GraphContainer | None:
         """Look up a container by ``binding_id``. Returns None when absent."""

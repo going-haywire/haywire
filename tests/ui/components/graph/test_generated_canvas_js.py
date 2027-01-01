@@ -1,4 +1,10 @@
-"""The canvas's generated JavaScript matches its Python source (scripts/generate_vue_events.py)."""
+"""The canvas's generated JavaScript matches its Python source, and the canvas loads every file of it.
+
+``generators.GENERATED_FILES`` writes each file from the Python event definitions;
+``scripts/generate_vue_events.py`` runs it. A Python change without the script run leaves the
+browser on the old events, which only the browser tier would show, late and without the cause.
+The canvas's ``canvas.vue`` is read for its imports: a scan for that one invariant.
+"""
 
 from __future__ import annotations
 

@@ -97,15 +97,12 @@ def _first_refresh_running() -> bool:
 @pytest.fixture
 def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[_Env]:
     """A home, a global marketplace file and a project of the test's own, and loopback feeds."""
-    import haybale_marketplace.config as mp_cfg
     from haywire.core.di import context as di_context
 
     home = tmp_path / "home"
-    home.mkdir()
-    monkeypatch.setenv("HOME", str(home))  # the HTTP cache, ~/.haywire/cache
-    global_dir = tmp_path / "global"
-    global_dir.mkdir()
-    monkeypatch.setattr(mp_cfg, "GLOBAL_MARKETPLACE_DIR", global_dir)
+    monkeypatch.setenv("HOME", str(home))  # the HTTP cache, ~/.haywire/cache, and the global file
+    global_dir = home / ".haywire" / "db" / "haybale_marketplace"
+    global_dir.mkdir(parents=True)
     workspace = tmp_path / "project"
     (workspace / ".haywire").mkdir(parents=True)
     monkeypatch.setattr(di_context, "get_workspace_root", lambda: workspace)

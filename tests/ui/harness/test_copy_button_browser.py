@@ -9,8 +9,9 @@ context (``navigator.clipboard`` is available), so this test can only exercise
 the ``navigator.clipboard.writeText()`` happy path — it does not and cannot
 exercise the ``document.execCommand('copy')`` fallback used outside secure
 contexts (e.g. a LAN-exposed studio over plain http). That fallback is
-covered by the unit tests in tests/ui/test_copy_button.py (Task 1) and by
-manual LAN verification (Task 4). See .insights/feedback_clipboard_secure_context.md.
+covered by tests/ui/elements/test_clipboard_script_browser.py, the outcome's
+report by tests/ui/elements/test_copy_button.py, and by manual LAN
+verification (Task 4). See .insights/feedback_clipboard_secure_context.md.
 """
 
 from __future__ import annotations

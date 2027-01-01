@@ -130,10 +130,14 @@ def test_state_bridges_queue_and_index_to_models_changed(models_env):
     from nicegui import core
 
     from haybale_models.signals import ModelsChanged
+    from haywire.core.signals import SignalDispatcher, SignalPeer
+    from tests.bound_state import bound_app_state
 
-    state = ModelsState()
+    dispatcher = SignalDispatcher()
+    state = bound_app_state(ModelsState, dispatcher)
+    session = SignalPeer(dispatcher)
     emitted: list[object] = []
-    state._signal_emit = emitted.append  # type: ignore[method-assign,assignment]
+    session.subscribe(ModelsChanged, emitted.append)
     loop = asyncio.new_event_loop()
     thread = threading.Thread(target=loop.run_forever, daemon=True)
     thread.start()
@@ -149,6 +153,7 @@ def test_state_bridges_queue_and_index_to_models_changed(models_env):
         core.loop = previous
         loop.call_soon_threadsafe(loop.stop)
         thread.join(10)
+        session.cleanup()
     assert len(emitted) == 2
     assert all(isinstance(s, ModelsChanged) for s in emitted)
     assert ModelsChanged.cross_session is True

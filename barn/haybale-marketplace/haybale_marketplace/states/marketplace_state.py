@@ -6,9 +6,7 @@ import logging
 import threading
 from pathlib import Path
 
-from nicegui import core
-
-from haywire.api import report_failure
+from haywire.api import library_storage_dir, report_failure
 from haywire.api.workbench import AppState, LibraryCatalogChanged, state
 from haywire.core.library.haybale import Haybale
 from haywire.core.marketstall import (
@@ -134,19 +132,7 @@ class MarketplaceState(AppState):
             # The thread's boundary: without it the failure reaches no one.
             report_failure(exc, operation="Refresh libraries", project=str(project_path))
             return
-        self._announce_catalog_changed()
-
-    def _announce_catalog_changed(self) -> None:
-        """Publish ``LibraryCatalogChanged`` on the event loop; dropped while no loop runs or unbound.
-
-        Only schedules, so any thread may call it.
-        """
-        if not hasattr(self, "_dispatcher"):
-            return  # not bound to an app (a standalone instance): nobody to tell
-        loop = core.loop
-        if loop is None or not loop.is_running():
-            return
-        loop.call_soon_threadsafe(self._signal_emit, LibraryCatalogChanged())
+        self.publish_threadsafe(LibraryCatalogChanged())
 
     # ------------------------------------------------------------------
     # Path helpers
@@ -154,9 +140,7 @@ class MarketplaceState(AppState):
 
     def _global_path(self) -> Path:
         """Path to ~/.haywire/db/haybale_marketplace/marketplace.toml."""
-        from haybale_marketplace.config import GLOBAL_MARKETPLACE_DIR
-
-        return GLOBAL_MARKETPLACE_DIR / "marketplace.toml"
+        return library_storage_dir(__name__) / "marketplace.toml"
 
     def _project_path(self) -> Path | None:
         if self._workspace_root is None:

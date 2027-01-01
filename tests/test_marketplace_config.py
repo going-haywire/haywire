@@ -1,31 +1,30 @@
-"""Smoke-test that GLOBAL_MARKETPLACE_DIR lives in haybale_marketplace.config."""
+"""The global marketplace file: where it lives, and what a first run writes into it."""
 
 from __future__ import annotations
-
-import importlib
 
 import pytest
 
 
-def _reload_under(mp_cfg, home, monkeypatch) -> None:
-    """Reload the config module with *home* as the home folder, and put its folder back after the test.
+def _home_after_import(home, monkeypatch):
+    """Import the config module, then move the home folder to *home*; return the module."""
+    import haybale_marketplace.config as mp_cfg
 
-    The reloaded module keeps the folder it derived: left in place, every later marketplace state
-    of the worker reads this test's file, which subscribes to the real feeds (#594).
-    """
-    monkeypatch.setattr(mp_cfg, "GLOBAL_MARKETPLACE_DIR", mp_cfg.GLOBAL_MARKETPLACE_DIR)
-    monkeypatch.setattr("pathlib.Path.home", lambda: home)
-    importlib.reload(mp_cfg)
+    monkeypatch.setenv("HOME", str(home))
+    return mp_cfg
 
 
 @pytest.mark.unit
-def test_global_marketplace_dir_is_haybale_marketplace(tmp_path, monkeypatch):
-    import haybale_marketplace.config as mp_cfg
+def test_the_marketplace_file_follows_a_home_set_after_import(tmp_path, monkeypatch):
+    """The file is found under the home as it is when used, not as it was at import (#742).
 
-    _reload_under(mp_cfg, tmp_path, monkeypatch)
+    A folder fixed at import kept whichever home the first import of the process saw: a test's fake
+    home made the next studio session read that test's subscriptions and fetch the real feeds.
+    """
+    mp_cfg = _home_after_import(tmp_path, monkeypatch)
 
-    expected = tmp_path / ".haywire" / "db" / "haybale_marketplace"
-    assert mp_cfg.GLOBAL_MARKETPLACE_DIR == expected
+    mp_cfg.ensure_marketplace_config()
+
+    assert (tmp_path / ".haywire" / "db" / "haybale_marketplace" / "marketplace.toml").is_file()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -40,12 +39,10 @@ def test_global_marketplace_dir_is_haybale_marketplace(tmp_path, monkeypatch):
 
 @pytest.fixture
 def fresh_config(tmp_path, monkeypatch):
-    """A reloaded config module rooted at a throwaway home."""
-    import haybale_marketplace.config as mp_cfg
-
-    _reload_under(mp_cfg, tmp_path, monkeypatch)
+    """The config module with a throwaway home, and the file its first run wrote there."""
+    mp_cfg = _home_after_import(tmp_path, monkeypatch)
     mp_cfg.ensure_marketplace_config()
-    return mp_cfg, (mp_cfg.GLOBAL_MARKETPLACE_DIR / "marketplace.toml")
+    return mp_cfg, (tmp_path / ".haywire" / "db" / "haybale_marketplace" / "marketplace.toml")
 
 
 @pytest.mark.unit
