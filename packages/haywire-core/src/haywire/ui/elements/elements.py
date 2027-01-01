@@ -1404,39 +1404,46 @@ def confirm_button(label: str, *, on_click: Callable | None = None) -> ui.button
 
 
 def clipboard_script(value: str) -> str:
-    """JS that copies ``value``, evaluating to ``true`` on success.
+    """JS that copies ``value``, evaluating to a promise of whether the copy worked.
 
-    ``navigator.clipboard`` needs a secure context, which ``localhost`` and
-    ``127.0.0.1`` satisfy over plain http but a LAN address does not — so a
-    studio reached at ``http://192.168.1.5:8124`` falls back to a hidden
-    ``<textarea>`` and ``document.execCommand('copy')``. That fallback is
-    deprecated and can be refused, so the result is a boolean to report, never
-    an assumption of success (see :func:`_perform_copy`). Every local
-    development path is a secure context, so the fallback goes untested there.
+    The promise resolves to ``true`` once the copy is made and to ``false`` when
+    the browser refuses it, never rejecting: a write the Clipboard API rejects
+    (the page lacks focus, or the permission is denied) and a fallback that
+    fails or raises are all ``false``. ``navigator.clipboard`` needs a secure
+    context, which ``localhost`` and ``127.0.0.1`` satisfy over plain http but
+    a LAN address does not, so a studio reached at ``http://192.168.1.5:8124``
+    falls back to a hidden ``<textarea>`` and ``document.execCommand('copy')``.
+    The text area is removed from the page whatever the fallback does. See
+    :func:`perform_copy` for reporting the result.
 
     ``value`` is JSON-encoded rather than interpolated, so quotes and newlines
     in a token or source text are safe.
     """
     encoded = _json.dumps(value)
-    return f"""(function () {{
+    return f"""(async function () {{
     const text = {encoded};
     if (navigator.clipboard && window.isSecureContext) {{
-        navigator.clipboard.writeText(text);
-        return true;
+        try {{
+            await navigator.clipboard.writeText(text);
+            return true;
+        }} catch (error) {{
+            return false;
+        }}
     }}
+    const area = document.createElement('textarea');
     try {{
-        const area = document.createElement('textarea');
         area.value = text;
         area.setAttribute('readonly', '');
         area.style.position = 'fixed';
         area.style.top = '-1000px';
         document.body.appendChild(area);
         area.select();
-        const ok = document.execCommand('copy');
-        document.body.removeChild(area);
-        return ok;
+        return document.execCommand('copy');
     }} catch (error) {{
         return false;
+    }} finally {{
+        // The text area holds the copied value, so it never stays in the page.
+        area.remove();
     }}
 }})()"""
 

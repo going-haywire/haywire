@@ -3,13 +3,15 @@
 The script ``clipboard_script`` returns is run in Chromium on a plain page. The clipboard is the
 edge: ``navigator.clipboard.writeText`` and ``document.execCommand('copy')`` are replaced in the
 page by recorders, which note the text that would reach the clipboard (for ``execCommand``, the
-selected text of the element that is focused when it is called) and answer as the test says.
+selected text of the element that is focused when it is called) and answer as the test says:
+``writeText`` resolves, or rejects as a browser does when the page lacks focus or permission.
 A secure context is made or taken away by redefining ``window.isSecureContext`` and
 ``navigator.clipboard``, as a page at ``http://<lan-ip>`` has them.
 
 The expected values come from ``clipboard_script``'s docstring: the Clipboard API in a secure
 context, else a hidden ``<textarea>`` and ``execCommand('copy')``; the script evaluates to whether
-the copy worked; the value is JSON-encoded, so quotes and newlines in a token or a source text
+the copy worked, ``false`` for a write the browser refuses; the text area is taken away whatever
+``execCommand`` does; the value is JSON-encoded, so quotes and newlines in a token or a source text
 are safe; and from ``.insights/feedback_clipboard_secure_context.md``.
 """
 
@@ -28,7 +30,12 @@ _EDGE = """([secure, answer]) => {
     Object.defineProperty(window, 'isSecureContext', {value: secure, configurable: true});
     if (secure) {
         Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {
-            writeText: (text) => { window.copied.push(['api', text]); return Promise.resolve(); },
+            writeText: (text) => {
+                window.copied.push(['api', text]);
+                return answer === 'reject'
+                    ? Promise.reject(new DOMException('Document is not focused.', 'NotAllowedError'))
+                    : Promise.resolve();
+            },
         }});
     } else {
         Object.defineProperty(navigator, 'clipboard', {value: undefined, configurable: true});
@@ -57,6 +64,13 @@ def test_a_secure_context_copies_through_the_clipboard_api(page: Page) -> None:
     assert _copy(page, "hw_token_1234", secure=True) == (True, [["api", "hw_token_1234"]], 0)
 
 
+def test_a_write_the_clipboard_api_refuses_evaluates_to_false(page: Page) -> None:
+    result, copied, _left = _copy(page, "hw_token_1234", secure=True, answer="reject")
+
+    assert copied == [["api", "hw_token_1234"]]
+    assert result is False
+
+
 def test_outside_a_secure_context_a_hidden_text_area_is_copied_and_taken_away(page: Page) -> None:
     assert _copy(page, "hw_token_1234", secure=False) == (True, [["copy", "hw_token_1234"]], 0)
 
@@ -74,6 +88,13 @@ def test_a_copy_that_raises_evaluates_to_false(page: Page) -> None:
 
     assert result is False
     assert copied == []
+
+
+def test_a_copy_that_raises_leaves_no_text_area_in_the_page(page: Page) -> None:
+    """The text area holds the value, a token perhaps, so it must not stay in the page."""
+    _copy(page, "hw_token_1234", secure=False, answer="throw")
+
+    assert page.evaluate("() => document.querySelectorAll('textarea').length") == 0
 
 
 @pytest.mark.parametrize("secure", [True, False], ids=["secure", "not secure"])
