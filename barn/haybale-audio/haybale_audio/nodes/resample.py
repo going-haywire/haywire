@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from haybale_audio.dsp.resample import StreamResampler
-from haybale_audio.emitter import deliver_to_subscribers, set_status
+from haybale_audio.emitter import deliver_to_subscribers, post_setting
 from haybale_audio.value import AudioBlock
 from haywire.api import (
     CHOICES,
@@ -14,7 +14,9 @@ from haywire.api import (
     LabelWidget,
     NodeSettings,
     NodeType,
+    PortType,
     Promotable,
+    StoreStrategy,
     bag,
     node,
     setting,
@@ -42,6 +44,19 @@ class ResampleSettings(NodeSettings):
         description="Fast costs about 0.25% of real time for stereo and is clean for speech and music.",
         widget_config={"options": list(_QUALITY)},
         promotable=Promotable.CONFIG,
+    )
+    status = setting[STRING](
+        "Idle",
+        label="Status",
+        category="Resample",
+        description=(
+            "The rate it converts from and to. On the card by default; promote it to an outlet to "
+            "read it in the graph."
+        ),
+        widget=LabelWidget.config(),
+        promotable=Promotable.OUTLET | Promotable.CONFIG,
+        promote_default=PortType.CONFIG,
+        store=StoreStrategy.NEVER,
     )
 
 
@@ -104,7 +119,6 @@ class ResampleNode(BaseNode):
                 "callbacks", label="Subscribers", description="Connect to an Audio Event node."
             )
         )
-        self.add(STRING.as_config("status", default="Idle", label="Status", widget=LabelWidget.config()))
         self.add(AUDIO_EXEC.as_outlet("next", label="Next"))
 
     def post_init(self) -> None:
@@ -136,7 +150,7 @@ class ResampleNode(BaseNode):
             )
             self.hb_delivered += 1
             self.hb_seconds += converted.duration
-        set_status(self, f"{audio.sample_rate} to {self.resample.target_rate} Hz")
+        post_setting(self, self.resample, "status", f"{audio.sample_rate} to {self.resample.target_rate} Hz")
         return "next"
 
     def _make_resampler(self) -> StreamResampler:

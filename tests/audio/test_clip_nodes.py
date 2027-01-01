@@ -237,7 +237,7 @@ def test_clip_segmenter_without_subscriber_sends_nothing(graph_with_library_syst
     ctx = _context("add")
     _feed(node, ctx, _tone(20) + _silence(10))
     assert ctx.emit_callback.call_count == 0
-    assert node.ports["status"].get_value().endswith("sent 1, discarded 0 (no subscriber)")
+    assert node.segmenting.status.endswith("sent 1, discarded 0 (no subscriber)")
 
 
 def test_clip_segmenter_without_audio_is_an_error(graph_with_library_system):
@@ -290,7 +290,7 @@ def test_clip_queue_drops_the_oldest_past_max_clips(graph_with_library_system):
     node = _queue(graph_with_library_system, max_clips=2)
     _push_all(node, [_block(v) for v in (1.0, 2.0, 3.0)])
     assert node.ports["count"].get_value() == 2
-    assert node.ports["status"].get_value() == "2 clips waiting (1 dropped)"
+    assert node.queue.status == "2 clips waiting (1 dropped)"
     assert _pop_values(node, 2) == [2.0, 3.0]
 
 

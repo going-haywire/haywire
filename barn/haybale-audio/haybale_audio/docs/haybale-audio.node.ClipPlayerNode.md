@@ -37,7 +37,7 @@ Outputs:
 
 ## Config
 
-- **Status** · `STRING` — Text data
+- **Status** · `STRING` — What the player does now: Idle, Playing with the clip's length, channels and rate, Silence until the next clip, Finished, No subscriber, Stopped, or Error. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Outlets
 
@@ -49,8 +49,9 @@ Outputs:
 - **Block Size** (playback) · default `256` — Samples per block. The clip's own sample rate and channels are kept.
 - **Loop** (playback) · default `False` — Start again at the end of the clip instead of stopping.
 - **Keep Running** (playback) · default `False` — After the clip, send silent blocks until Stop instead of stopping. For a player wired to an Audio Mixer: the mixer sees one source that never ends, so a clip's end is no stall.
+- **Status** (playback) · default `'Idle'` — What the player does now: Idle, Playing with the clip's length, channels and rate, Silence until the next clip, Finished, No subscriber, Stopped, or Error. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Reference
 
-- Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `clip` (`haybale-audio:type:AUDIO_CLIP`), `callbacks` (`haybale-core:type:POOLED`), `finish_callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`)
-- Settings: `playback.block_size`, `playback.loop`, `playback.keep_running`
+- Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `clip` (`haybale-audio:type:AUDIO_CLIP`), `callbacks` (`haybale-core:type:POOLED`), `finish_callbacks` (`haybale-core:type:POOLED`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`), `playback.status` (`haywire-core:type:STRING`)
+- Settings: `playback.block_size`, `playback.loop`, `playback.keep_running`, `playback.status`

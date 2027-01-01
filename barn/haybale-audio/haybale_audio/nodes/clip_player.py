@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from haybale_audio.emitter import BlockPump, deliver_to_subscribers, set_status
+from haybale_audio.emitter import BlockPump, deliver_to_subscribers, post_setting
 from haybale_audio.value import AudioBlock
 from haywire.api import (
     BOOL,
@@ -20,8 +20,10 @@ from haywire.api import (
     LabelWidget,
     NodeSettings,
     NodeType,
+    PortType,
     Promotable,
     Refusal,
+    StoreStrategy,
     bag,
     node,
     setting,
@@ -56,6 +58,20 @@ class ClipPlayerSettings(NodeSettings):
             "an Audio Mixer: the mixer sees one source that never ends, so a clip's end is no stall."
         ),
         promotable=Promotable.CONFIG,
+    )
+    status = setting[STRING](
+        "Idle",
+        label="Status",
+        category="Playback",
+        description=(
+            "What the player does now: Idle, Playing with the clip's length, channels and rate, "
+            "Silence until the next clip, Finished, No subscriber, Stopped, or Error. On the card by "
+            "default; promote it to an outlet to read it in the graph."
+        ),
+        widget=LabelWidget.config(),
+        promotable=Promotable.OUTLET | Promotable.CONFIG,
+        promote_default=PortType.CONFIG,
+        store=StoreStrategy.NEVER,
     )
 
 
@@ -116,7 +132,6 @@ class ClipPlayerNode(BaseNode):
                 description="Tick Event Listen outlets whose flows run when a clip has played to its end",
             )
         )
-        self.add(STRING.as_config("status", default="Idle", label="Status", widget=LabelWidget.config()))
         self.add(EXEC.as_outlet("started", label="Started"))
         self.add(EXEC.as_outlet("stopped", label="Stopped"))
 
@@ -135,7 +150,7 @@ class ClipPlayerNode(BaseNode):
             return self.hb_start(context, clip)
         if context.control_pin == "stop":
             self.hb_stop()
-            set_status(self, "Stopped")
+            post_setting(self, self.playback, "status", "Stopped")
             return "stopped"
         return None
 
@@ -143,10 +158,15 @@ class ClipPlayerNode(BaseNode):
         if clip is None:
             raise Refusal("Clip Player has no clip to play: connect one to Clip.")
         if not (self.value("callbacks") or {}):
-            set_status(self, "No subscriber")
+            post_setting(self, self.playback, "status", "No subscriber")
             return None
         # The status first: a short clip's end may be reported before this method returns.
-        set_status(self, f"Playing {clip.duration:.1f} s, {clip.channels} ch at {clip.sample_rate} Hz")
+        post_setting(
+            self,
+            self.playback,
+            "status",
+            f"Playing {clip.duration:.1f} s, {clip.channels} ch at {clip.sample_rate} Hz",
+        )
         running = self.hb_pump is not None and self.hb_pump.running
         if not (running and self.hb_reader is not None and self.hb_reader.play(clip)):
             self.hb_stop()
@@ -172,13 +192,13 @@ class ClipPlayerNode(BaseNode):
 
     def hb_on_end(self, context: ExecutionContext, reader: _ClipReader, error: Exception | None) -> None:
         if error is not None:
-            set_status(self, f"Error: {error}")
+            post_setting(self, self.playback, "status", f"Error: {error}")
         elif reader.ended:  # played to its end; a Stop leaves the reader running
             reader.finish(lambda: self.hb_finished(context, "Finished"))
 
     def hb_finished(self, context: ExecutionContext, status: str) -> None:
         """Show ``status`` and run the Tick Events wired to `On Finish`."""
-        set_status(self, status)
+        post_setting(self, self.playback, "status", status)
         names = [name for name in (self.value("finish_callbacks") or {}).values() if name]
         if names:
             context.emit_callback(event_name=names, payload=None)

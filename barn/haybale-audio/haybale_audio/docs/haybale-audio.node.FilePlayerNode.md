@@ -27,7 +27,7 @@ Outputs:
 
 ## Config
 
-- **Status** · `STRING` — Text data
+- **Status** · `STRING` — What the player does now: Idle, Playing with the file's channels and rate, Finished, No subscriber, Stopped, or Error. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Outlets
 
@@ -38,8 +38,9 @@ Outputs:
 
 - **Block Size** (playback) · default `256` — Samples per block. The file's own sample rate and channels are kept.
 - **Loop** (playback) · default `False` — Start again at the end of the file instead of stopping.
+- **Status** (playback) · default `'Idle'` — What the player does now: Idle, Playing with the file's channels and rate, Finished, No subscriber, Stopped, or Error. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Reference
 
-- Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `path` (`haywire-core:type:FILE_PATH`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`)
-- Settings: `playback.block_size`, `playback.loop`
+- Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `path` (`haywire-core:type:FILE_PATH`), `callbacks` (`haybale-core:type:POOLED`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`), `playback.status` (`haywire-core:type:STRING`)
+- Settings: `playback.block_size`, `playback.loop`, `playback.status`

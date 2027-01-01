@@ -43,7 +43,7 @@ Outputs:
 
 ## Config
 
-- **Status** · `STRING` — Text data
+- **Status** · `STRING` — How many blocks it delivered, and their size. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Outlets
 
@@ -52,8 +52,9 @@ Outputs:
 ## Settings
 
 - **Block Size** (reblock) · default `256` — Samples per delivered block.
+- **Status** (reblock) · default `'Idle'` — How many blocks it delivered, and their size. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Reference
 
-- Ports: `write` (`haybale-audio:type:AUDIO_EXEC`), `audio` (`haybale-audio:type:AUDIO`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`)
-- Settings: `reblock.block_size`
+- Ports: `write` (`haybale-audio:type:AUDIO_EXEC`), `audio` (`haybale-audio:type:AUDIO`), `callbacks` (`haybale-core:type:POOLED`), `next` (`haybale-audio:type:AUDIO_EXEC`), `reblock.status` (`haywire-core:type:STRING`)
+- Settings: `reblock.block_size`, `reblock.status`

@@ -37,7 +37,7 @@ Outputs:
 
 ## Config
 
-- **Status** · `STRING` — Text data
+- **Status** · `STRING` — How many clips wait, and how many a full queue dropped. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Outlets
 
@@ -52,8 +52,9 @@ Outputs:
 
 - **Order** (queue) · default `'Oldest first'` — Oldest first plays clips in the order they came. Newest first takes the latest clip. Newest only keeps just the latest clip: a Push replaces the one waiting.
 - **Max Clips** (queue) · default `16` — How many clips the queue holds; a Push to a full queue drops the oldest clip.
+- **Status** (queue) · default `'Empty'` — How many clips wait, and how many a full queue dropped. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Reference
 
-- Ports: `push` (`haywire-core:type:EXEC`), `pop` (`haywire-core:type:EXEC`), `clear` (`haywire-core:type:EXEC`), `clip` (`haybale-audio:type:AUDIO_CLIP`), `status` (`haywire-core:type:STRING`), `pushed` (`haywire-core:type:EXEC`), `popped` (`haywire-core:type:EXEC`), `empty` (`haywire-core:type:EXEC`), `cleared` (`haywire-core:type:EXEC`), `clip_out` (`haybale-audio:type:AUDIO_CLIP`), `count` (`haywire-core:type:INT`)
-- Settings: `queue.order`, `queue.max_clips`
+- Ports: `push` (`haywire-core:type:EXEC`), `pop` (`haywire-core:type:EXEC`), `clear` (`haywire-core:type:EXEC`), `clip` (`haybale-audio:type:AUDIO_CLIP`), `pushed` (`haywire-core:type:EXEC`), `popped` (`haywire-core:type:EXEC`), `empty` (`haywire-core:type:EXEC`), `cleared` (`haywire-core:type:EXEC`), `clip_out` (`haybale-audio:type:AUDIO_CLIP`), `count` (`haywire-core:type:INT`), `queue.status` (`haywire-core:type:STRING`)
+- Settings: `queue.order`, `queue.max_clips`, `queue.status`

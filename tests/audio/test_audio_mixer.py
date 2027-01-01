@@ -693,7 +693,7 @@ def test_the_status_is_one_word_and_says_dropouts_once_an_input_ran_dry_twice(
     for _ in range(200):
         event.out("audio", _block(0.4))
         tick(STEP)
-    assert mixer.node.value("status") == "Playing"
+    assert mixer.node.mixer.status == "Playing"
 
     for _ in range(2):  # the source stops twice, each long enough to run its input dry
         for _ in range(20):
@@ -702,4 +702,4 @@ def test_the_status_is_one_word_and_says_dropouts_once_an_input_ran_dry_twice(
             event.out("audio", _block(0.4))
             tick(STEP)
 
-    assert mixer.node.value("status") == DROPOUTS
+    assert mixer.node.mixer.status == DROPOUTS

@@ -38,7 +38,7 @@ Outputs:
 
 ## Config
 
-- **Status** · `STRING` — Text data
+- **Status** · `STRING` — What the clock does now: Idle, Running with the length of its blocks, No subscriber, Stopped, or Error. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Outlets
 
@@ -49,8 +49,9 @@ Outputs:
 
 - **Sample Rate** (clock) · default `48000` — Samples per second of the blocks.
 - **Block Size** (clock) · default `256` — Samples per block. 256 at 48 kHz is a block every 5.3 ms.
+- **Status** (clock) · default `'Idle'` — What the clock does now: Idle, Running with the length of its blocks, No subscriber, Stopped, or Error. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Reference
 
-- Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`)
-- Settings: `clock.sample_rate`, `clock.block_size`
+- Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `callbacks` (`haybale-core:type:POOLED`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`), `clock.status` (`haywire-core:type:STRING`)
+- Settings: `clock.sample_rate`, `clock.block_size`, `clock.status`

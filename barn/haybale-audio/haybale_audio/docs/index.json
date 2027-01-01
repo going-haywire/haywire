@@ -112,18 +112,6 @@
         },
         {
           "data_type": [
-            "haywire-core:type:STRING"
-          ],
-          "direction": "config",
-          "hidden": false,
-          "id": "status",
-          "type": [
-            "haywire-core:type:STRING"
-          ],
-          "wire": null
-        },
-        {
-          "data_type": [
             "haywire-core:type:EXEC"
           ],
           "direction": "outlet",
@@ -145,6 +133,18 @@
             "haywire-core:type:EXEC"
           ],
           "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:STRING"
+          ],
+          "direction": "config",
+          "hidden": false,
+          "id": "clock.status",
+          "type": [
+            "haywire-core:type:STRING"
+          ],
+          "wire": null
         }
       ]
     },
@@ -247,18 +247,6 @@
         },
         {
           "data_type": [
-            "haywire-core:type:STRING"
-          ],
-          "direction": "config",
-          "hidden": false,
-          "id": "status",
-          "type": [
-            "haywire-core:type:STRING"
-          ],
-          "wire": null
-        },
-        {
-          "data_type": [
             "haybale-audio:type:AUDIO_EXEC"
           ],
           "direction": "outlet",
@@ -280,6 +268,18 @@
             "haybale-audio:type:AUDIO"
           ],
           "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:STRING"
+          ],
+          "direction": "config",
+          "hidden": false,
+          "id": "mixer.status",
+          "type": [
+            "haywire-core:type:STRING"
+          ],
+          "wire": null
         }
       ]
     },
@@ -413,18 +413,6 @@
         },
         {
           "data_type": [
-            "haywire-core:type:STRING"
-          ],
-          "direction": "config",
-          "hidden": false,
-          "id": "status",
-          "type": [
-            "haywire-core:type:STRING"
-          ],
-          "wire": null
-        },
-        {
-          "data_type": [
             "haywire-core:type:EXEC"
           ],
           "direction": "outlet",
@@ -446,6 +434,18 @@
             "haywire-core:type:EXEC"
           ],
           "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:STRING"
+          ],
+          "direction": "config",
+          "hidden": false,
+          "id": "playback.status",
+          "type": [
+            "haywire-core:type:STRING"
+          ],
+          "wire": null
         }
       ]
     },
@@ -498,18 +498,6 @@
             "haybale-audio:type:AUDIO_CLIP"
           ],
           "wire": "haywire-core:wire:DataWire"
-        },
-        {
-          "data_type": [
-            "haywire-core:type:STRING"
-          ],
-          "direction": "config",
-          "hidden": false,
-          "id": "status",
-          "type": [
-            "haywire-core:type:STRING"
-          ],
-          "wire": null
         },
         {
           "data_type": [
@@ -582,6 +570,18 @@
             "haywire-core:type:INT"
           ],
           "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:STRING"
+          ],
+          "direction": "config",
+          "hidden": false,
+          "id": "queue.status",
+          "type": [
+            "haywire-core:type:STRING"
+          ],
+          "wire": null
         }
       ]
     },
@@ -638,18 +638,6 @@
         },
         {
           "data_type": [
-            "haywire-core:type:STRING"
-          ],
-          "direction": "config",
-          "hidden": false,
-          "id": "status",
-          "type": [
-            "haywire-core:type:STRING"
-          ],
-          "wire": null
-        },
-        {
-          "data_type": [
             "haybale-audio:type:AUDIO_EXEC"
           ],
           "direction": "outlet",
@@ -659,6 +647,18 @@
             "haybale-audio:type:AUDIO_EXEC"
           ],
           "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:STRING"
+          ],
+          "direction": "config",
+          "hidden": false,
+          "id": "segmenting.status",
+          "type": [
+            "haywire-core:type:STRING"
+          ],
+          "wire": null
         }
       ]
     },
@@ -986,18 +986,6 @@
         },
         {
           "data_type": [
-            "haywire-core:type:STRING"
-          ],
-          "direction": "config",
-          "hidden": false,
-          "id": "status",
-          "type": [
-            "haywire-core:type:STRING"
-          ],
-          "wire": null
-        },
-        {
-          "data_type": [
             "haywire-core:type:EXEC"
           ],
           "direction": "outlet",
@@ -1019,6 +1007,18 @@
             "haywire-core:type:EXEC"
           ],
           "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:STRING"
+          ],
+          "direction": "config",
+          "hidden": false,
+          "id": "playback.status",
+          "type": [
+            "haywire-core:type:STRING"
+          ],
+          "wire": null
         }
       ]
     },
@@ -1120,18 +1120,6 @@
         },
         {
           "data_type": [
-            "haywire-core:type:STRING"
-          ],
-          "direction": "config",
-          "hidden": false,
-          "id": "status",
-          "type": [
-            "haywire-core:type:STRING"
-          ],
-          "wire": null
-        },
-        {
-          "data_type": [
             "haybale-audio:type:AUDIO_EXEC"
           ],
           "direction": "outlet",
@@ -1141,6 +1129,18 @@
             "haybale-audio:type:AUDIO_EXEC"
           ],
           "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:STRING"
+          ],
+          "direction": "config",
+          "hidden": false,
+          "id": "reblock.status",
+          "type": [
+            "haywire-core:type:STRING"
+          ],
+          "wire": null
         }
       ]
     },
@@ -1273,18 +1273,6 @@
         },
         {
           "data_type": [
-            "haywire-core:type:STRING"
-          ],
-          "direction": "config",
-          "hidden": false,
-          "id": "status",
-          "type": [
-            "haywire-core:type:STRING"
-          ],
-          "wire": null
-        },
-        {
-          "data_type": [
             "haybale-audio:type:AUDIO_EXEC"
           ],
           "direction": "outlet",
@@ -1294,6 +1282,18 @@
             "haybale-audio:type:AUDIO_EXEC"
           ],
           "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:STRING"
+          ],
+          "direction": "config",
+          "hidden": false,
+          "id": "resample.status",
+          "type": [
+            "haywire-core:type:STRING"
+          ],
+          "wire": null
         }
       ]
     },

@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 
 from haybale_audio.dsp.segmenter import Segment, Segmenter
-from haybale_audio.emitter import STATUS_INTERVAL, deliver_clip_to_subscribers, set_status
+from haybale_audio.emitter import STATUS_INTERVAL, deliver_clip_to_subscribers, post_setting
 from haybale_audio.value import AudioBlock
 from haywire.api import (
     EXEC,
@@ -18,8 +18,10 @@ from haywire.api import (
     LabelWidget,
     NodeSettings,
     NodeType,
+    PortType,
     Promotable,
     Refusal,
+    StoreStrategy,
     bag,
     node,
     setting,
@@ -85,6 +87,20 @@ class SegmentingSettings(NodeSettings):
         category="Segmenting",
         description="Longest clip; a longer one is cut there and the sound goes on in the next.",
         promotable=Promotable.CONFIG,
+    )
+    status = setting[STRING](
+        "Idle",
+        label="Status",
+        category="Segmenting",
+        description=(
+            "What the segmenter hears now: Listening or Speaking, the level, and the clips sent and "
+            "discarded. The level helps to set the Threshold. On the card by default; promote it to "
+            "an outlet to read it in the graph."
+        ),
+        widget=LabelWidget.config(),
+        promotable=Promotable.OUTLET | Promotable.CONFIG,
+        promote_default=PortType.CONFIG,
+        store=StoreStrategy.NEVER,
     )
 
 
@@ -168,7 +184,6 @@ class ClipSegmenterNode(BaseNode):
                 description="Connect to the Clip Event nodes that get the clips.",
             )
         )
-        self.add(STRING.as_config("status", default="Idle", label="Status", widget=LabelWidget.config()))
         self.add(AUDIO_EXEC.as_outlet("next", label="Next"))
 
     def post_init(self) -> None:
@@ -224,4 +239,4 @@ class ClipSegmenterNode(BaseNode):
         text = (
             f"{state}, level {segmenter.level:.3f}, sent {segmenter.sent}, discarded {segmenter.discarded}"
         )
-        set_status(self, f"{text} ({note})" if note else text)
+        post_setting(self, self.segmenting, "status", f"{text} ({note})" if note else text)
