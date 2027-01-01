@@ -52,7 +52,7 @@ def info_modal(
                 if detail:
                     hui.hint(detail).classes("italic")
 
-        with ui.row().classes("w-full justify-end mt-3"):
+        with hui.action_row().classes("mt-3"):
             ui.button(ok_label, on_click=popup.close).props("flat dense")
 
     popup.open()

@@ -1,10 +1,10 @@
 """The buttons that close a dialog, found by where they sit rather than by their words (CS-V6).
 
-Every Haywire dialog ends in ``hui.action_row``: the button that acts last, the one that
-dismisses just before it (``hui.dialog_actions``, ``confirm_modal``); a dialog may put a
-third button at the row's far left (the volume dialog's Delete). These helpers find that row
-in the open dialog and click by position, so a button can be renamed without a test
-noticing.
+Every Haywire dialog ends in ``hui.action_row``, a row marked with the class ``hw-action-row``:
+the button that acts last, the one that dismisses just before it (``hui.dialog_actions``,
+``confirm_modal``); a dialog may put a third button at the row's far left (the volume dialog's
+Delete), and an info dialog has its one button alone. These helpers find that row in the open
+dialog and click by position, so a button can be renamed without a test noticing.
 """
 
 from __future__ import annotations
@@ -16,6 +16,8 @@ from nicegui.testing.user_interaction import UserInteraction
 from haywire.ui.components.popup.popup import Popup
 from tests.ui.user_wait import eventually
 
+_ACTION_ROW = "hw-action-row"
+
 
 def _is_open(element: ui.element) -> bool:
     if isinstance(element, Popup):
@@ -25,36 +27,43 @@ def _is_open(element: ui.element) -> bool:
     return False
 
 
-def _action_row(user: User) -> list[ui.button]:
-    """The buttons of the open dialog's last row, in the order they were drawn; empty if none is open."""
+def _shown(element: ui.element) -> bool:
+    return element.visible and all(a.visible for a in element.ancestors())
+
+
+def _action_row(user: User) -> list[ui.button] | None:
+    """The shown buttons of the newest shown action row in an open dialog, left to right, or ``None``."""
     client = user.client
     assert client is not None, "the user has opened no page"
-    buttons = [
-        b
-        for b in client.layout.descendants()
-        if isinstance(b, ui.button) and any(_is_open(a) for a in b.ancestors())
+    rows = [
+        r
+        for r in client.layout.descendants()
+        if _ACTION_ROW in r.classes and _shown(r) and any(_is_open(a) for a in r.ancestors())
     ]
-    if not buttons:
-        return []
-    row = _row_of(max(buttons, key=lambda b: b.id))
-    return sorted((b for b in buttons if _row_of(b) is row), key=lambda b: b.id)
+    if not rows:
+        return None
+    row = max(rows, key=lambda r: r.id)
+    return [b for b in row.default_slot.children if isinstance(b, ui.button) and b.visible]
 
 
-def _row_of(button: ui.button) -> ui.element | None:
-    slot = button.parent_slot
-    return slot.parent if slot is not None else None
+async def _click(user: User, index: int, needs: int) -> None:
+    """Click the button at *index* of the open dialog's action row, once it has *needs* buttons.
 
-
-async def _click(user: User, index: int) -> None:
-    assert await eventually(lambda: len(_action_row(user)) >= 2), "no open dialog with an action row"
-    UserInteraction(user, {_action_row(user)[index]}, None).click()
+    ``UserInteraction`` is built by hand: NiceGUI has no public way to click one element a test
+    already holds, only those ``user.find`` selects by kind, marker or content.
+    """
+    ready = await eventually(lambda: len(_action_row(user) or []) >= needs)
+    buttons = _action_row(user)
+    assert buttons is not None, f"no open dialog has an action row (hui.action_row, class {_ACTION_ROW})"
+    assert ready, f"the open dialog's action row has {len(buttons)} button(s), {needs} wanted"
+    UserInteraction(user, {buttons[index]}, None).click()
 
 
 async def confirm(user: User) -> None:
-    """Click the open dialog's acting button: the last in its action row."""
-    await _click(user, -1)
+    """Click the open dialog's acting button: the last in its action row, alone or not."""
+    await _click(user, -1, needs=1)
 
 
 async def dismiss(user: User) -> None:
     """Click the open dialog's dismissing button: the one just before the acting one."""
-    await _click(user, -2)
+    await _click(user, -2, needs=2)

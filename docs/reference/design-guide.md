@@ -1500,7 +1500,10 @@ a right-aligned action row. Cancel is flat/unstyled; the confirm button uses
 **`hui.action_row()`** — the right-aligned button row that ends any dialog,
 popup or flow step, and **`hui.confirm_button(label, on_click=None)`** — the
 `flat dense` button in `var(--hw-positive)` that carries out its intent.
-`dialog_actions` is built from the two.
+`dialog_actions` is built from the two. The row carries the class
+`hw-action-row`, by which a test finds a dialog's closing buttons by their
+place (`tests/ui/dialog_buttons.py`); a row of buttons that ends a dialog is
+always `hui.action_row()`, so the tests find it.
 
 ```python
 with hui.action_row():
