@@ -203,6 +203,9 @@ class BaseTheme:
         "compact_row_min_h": "--hw-compact-row-min-h",
     }
 
+    tokens: ClassVar[frozenset[str]] = frozenset(_CSS_TOKEN_MAP.values())
+    """Every token, by CSS name, that a theme can set; ``optional_tokens`` is a subset."""
+
     def __init_subclass__(cls, **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)
         # Fresh dict per class, collected along the MRO: the nearest class that
