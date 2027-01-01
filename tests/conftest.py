@@ -33,6 +33,9 @@ from haywire.core.types.registry import TypeRegistry  # noqa: E402
 from haywire.core.undo.config import UndoConfig  # noqa: E402
 from haywire.core.undo.history_manager import HistoryManager  # noqa: E402
 from haywire.core.undo.interfaces import IHistoryManager  # noqa: E402
+
+# sound_server is a fixture: imported here, every test can take it.
+from tests.audio_clients import AudioClients, NoSoundServer, sound_server  # noqa: E402, F401
 from tests.outside_connections import OutsideConnections  # noqa: E402
 from tests.tiers_apart import TiersApart  # noqa: E402
 
@@ -72,7 +75,7 @@ class _BrowserTestsLast:
 
 
 def pytest_configure(config):
-    """Register custom markers, the browser-last ordering plugin and the two guards of the run."""
+    """Register custom markers, the browser-last ordering plugin and the three guards of the run."""
     config.addinivalue_line("markers", "unit: Unit tests (fast, isolated)")
     config.addinivalue_line("markers", "integration: Integration tests (slower, full system)")
     config.addinivalue_line("markers", "slow: Slow running tests")
@@ -87,6 +90,8 @@ def pytest_configure(config):
     config.pluginmanager.register(TiersApart(), "tiers-apart")
     # Code under test may catch the refused connection, so the guard fails the test itself.
     config.pluginmanager.register(OutsideConnections(), "outside-connections")
+    # Code under test takes a refused import for a missing library, so the guard fails the test itself.
+    config.pluginmanager.register(AudioClients(), "audio-clients")
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -267,16 +272,6 @@ def _isolated_volume_store(tmp_path):
     set_volume_store(None)
 
 
-# `haywire init` records each project it scaffolds in the developer's real
-# ~/.haywire/recent_projects.toml (and creates ~/.haywire/config.toml). Every test
-# gets a global config folder on tmp_path.
-@pytest.fixture(autouse=True)
-def _isolated_global_config(tmp_path, monkeypatch):
-    import haywire_studio.config as cfg
-
-    monkeypatch.setattr(cfg, "GLOBAL_CONFIG_DIR", tmp_path / "global-haywire")
-
-
 # ==============================================================================
 # Path Fixtures
 # ==============================================================================
@@ -409,22 +404,44 @@ def own_ambient_di(library_system):
     _restore_ambient_di(snap)
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _no_sound_server() -> Generator[None, None, None]:
+    """List every ``AudioDevicesState``'s devices through ``NoSoundServer`` for the session (#745).
+
+    An autouse fixture of the session sets up before ``library_system``, so the session library
+    system's state, and every state a test builds, finds no device and opens no client on this
+    computer's sound server. A test that needs the server takes ``sound_server``.
+    """
+    from haybale_audio.states import devices_state  # a library of the barn: loaded once a test runs
+
+    with pytest.MonkeyPatch.context() as session:
+        session.setattr(devices_state, "sound_system", NoSoundServer)
+        yield
+
+
 @pytest.fixture(scope="session")
-def library_system(project_root: Path, test_library_path: Path):
+def library_system(project_root: Path, test_library_path: Path, tmp_path_factory: pytest.TempPathFactory):
     """Provide fully initialized library system for integration tests.
 
     This is expensive, so it's session-scoped and shared across tests.
     Mark tests using this with @pytest.mark.integration
     """
     # Import here to avoid circular imports at module level
+    from haywire.core.di import context as di_context
     from haywire.core.di.config import set_global_injector, set_library_system
 
-    service = create_test_library_system(
-        workspace_root=str(project_root),
-        library_paths=[str(test_library_path)],
-        load_libraries=True,
-        enable_file_watching=False,
-    )
+    # The boot enables the states, and those that read the workspace root in on_enable
+    # (HaystackState, MarketplaceState) fail without one (#742). A folder of the session's own, so
+    # they write nothing into the repository; put back after the boot, since a root left set makes a
+    # later test of the worker see an open project (#410).
+    with pytest.MonkeyPatch.context() as boot:
+        boot.setattr(di_context, "_workspace_root", tmp_path_factory.mktemp("workspace"))
+        service = create_test_library_system(
+            workspace_root=str(project_root),
+            library_paths=[str(test_library_path)],
+            load_libraries=True,
+            enable_file_watching=False,
+        )
 
     # IMPORTANT: Set global library system for graph operations
     set_library_system(service)

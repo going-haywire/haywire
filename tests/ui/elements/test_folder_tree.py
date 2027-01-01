@@ -1,33 +1,30 @@
-"""Tests for the eager-then-lazy FolderTreeModel and its tree."""
+"""The eager-then-lazy ``FolderTreeModel`` over a real folder in ``tmp_path``, and its tree on a page.
+
+The expected values come from the docstrings of ``haywire.ui.elements.folder_tree`` (``batch_depth``
+levels up front, three by default, and a sentinel under every folder that still has unloaded
+contents; symlinked folders are leaves; excluded names and dot-entries but ``.haywire`` are
+skipped), of ``FolderTreeModel`` (``extensions`` matched ignoring case; ``rebuild`` resets every
+sentinel; ``expand_sentinel`` returns whether children were loaded) and of ``folder_tree`` (the
+next levels are read in a worker thread). The file system is the edge: a folder that cannot be
+read is a real one with its permissions taken away, and a slow read is held at ``Path.iterdir``.
+"""
 
 from __future__ import annotations
 
+import os
 import sys
 import threading
-from collections.abc import AsyncGenerator
 from pathlib import Path
 
 import pytest
 from nicegui import ui
 from nicegui.testing import User
-from nicegui.testing.user_simulation import user_simulation
 
 from haywire.ui import elements as hui
 from haywire.ui.elements.folder_tree import FolderTreeModel
 from tests.ui.user_wait import eventually
 
 pytestmark = pytest.mark.unit
-
-
-@pytest.fixture
-def anyio_backend() -> str:
-    return "asyncio"
-
-
-@pytest.fixture
-async def user() -> AsyncGenerator[User, None]:
-    async with user_simulation() as u:
-        yield u
 
 
 def _deep(root: Path) -> Path:
@@ -51,8 +48,8 @@ def test_three_levels_eager_then_sentinel(tmp_path: Path) -> None:
     assert len(c["children"]) == 1
     sentinel = c["children"][0]
     assert model.is_sentinel(sentinel["id"])
-    assert sentinel["id"] == f"{tmp_path / 'a' / 'b' / 'c'}::__load_more__"
     assert not model.is_sentinel(c["id"])
+    assert model.has_sentinel_child(c["id"])
 
 
 def test_expand_sentinel_loads_three_more_levels(tmp_path: Path) -> None:
@@ -106,17 +103,18 @@ def test_symlinked_dir_is_leaf(tmp_path: Path) -> None:
     assert "children" not in link
 
 
-def test_permission_error_yields_no_children(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    (tmp_path / "locked").mkdir()
-    real_iterdir = Path.iterdir
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX permissions")
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root reads any folder")
+def test_a_folder_that_cannot_be_read_has_no_children(tmp_path: Path) -> None:
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    (locked / "inner.txt").write_text("x")
+    locked.chmod(0)
+    try:
+        model = FolderTreeModel(tmp_path)
+    finally:
+        locked.chmod(0o755)
 
-    def fake_iterdir(self: Path):
-        if self.name == "locked":
-            raise PermissionError("denied")
-        return real_iterdir(self)
-
-    monkeypatch.setattr(Path, "iterdir", fake_iterdir)
-    model = FolderTreeModel(tmp_path)
     assert _find(model.nodes, "locked")["children"] == []
 
 
@@ -145,27 +143,71 @@ def test_extensions_limit_files_ignoring_case(tmp_path: Path) -> None:
 async def test_a_deeper_folder_is_read_while_the_page_goes_on(
     user: User, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The next levels are read in a worker thread: the expand returns before the read ends."""
+    """The next levels are read in a worker thread: the expand returns before the read ends.
+
+    The read of the folder is held at the file system, as a slow disk holds it.
+    """
     _deep(tmp_path)
     model = FolderTreeModel(tmp_path)
+    c = tmp_path / "a" / "b" / "c"
     gate = threading.Event()
-    read = model.read_children
+    iterdir = Path.iterdir
 
-    def held(node_id: str) -> list[dict] | None:
-        gate.wait(timeout=10)
-        return read(node_id)
+    def held(self: Path):
+        if self == c:
+            gate.wait(timeout=10)
+        return iterdir(self)
 
-    monkeypatch.setattr(model, "read_children", held)
+    monkeypatch.setattr(Path, "iterdir", held)
 
     @ui.page("/")
     def page() -> None:
         hui.folder_tree(model, on_select=lambda _path: None)
 
     await user.open("/")
-    c_id = str(tmp_path / "a" / "b" / "c")
+    c_id = str(c)
 
-    user.find(kind=ui.tree).trigger("update:expanded", [c_id])
-    assert model.has_sentinel_child(c_id)
+    tree = user.find(kind=ui.tree)
+    (shown,) = tree.elements
+    before = _sentinel_label(shown, model, c_id)
+    tree.trigger("update:expanded", [c_id])
+
+    # While the read is held, the page goes on: the tree is sent its sentinel marked as loading.
+    assert await eventually(lambda: _sentinel_label(shown, model, c_id) not in (before, None))
     gate.set()
 
     assert await eventually(lambda: not model.has_sentinel_child(c_id))
+
+
+def _sentinel_label(tree: ui.tree, model: FolderTreeModel, folder_id: str) -> str | None:
+    """The label of the sentinel under ``folder_id`` in the nodes the tree was last sent, if it has one."""
+    stack = list(tree.props["nodes"])
+    while stack:
+        node = stack.pop()
+        if node["id"] == folder_id:
+            children = node.get("children") or []
+            sentinels = [child for child in children if model.is_sentinel(child["id"])]
+            return sentinels[0]["label"] if sentinels else None
+        stack.extend(node.get("children") or [])
+    return None
+
+
+@pytest.mark.anyio
+async def test_a_click_on_a_sentinel_loads_its_folder(user: User, tmp_path: Path) -> None:
+    _deep(tmp_path)
+    model = FolderTreeModel(tmp_path)
+    c_id = str(tmp_path / "a" / "b" / "c")
+    picked: list[Path] = []
+
+    @ui.page("/")
+    def page() -> None:
+        hui.folder_tree(model, on_select=picked.append)
+
+    await user.open("/")
+    (sentinel,) = model.node(c_id)["children"]  # type: ignore[index]
+
+    user.find(kind=ui.tree).trigger("update:selected", sentinel["id"])
+
+    assert await eventually(lambda: not model.has_sentinel_child(c_id))
+    assert [n["label"] for n in model.node(c_id)["children"]] == ["d"]  # type: ignore[index]
+    assert picked == []

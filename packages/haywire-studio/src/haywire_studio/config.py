@@ -11,8 +11,6 @@ from pathlib import Path
 
 import toml
 
-GLOBAL_CONFIG_DIR = Path.home() / ".haywire"
-
 DEFAULT_GLOBAL_CONFIG = {
     "haywire": {
         "version": "0.1.0",
@@ -23,15 +21,21 @@ DEFAULT_GLOBAL_CONFIG = {
 }
 
 
+def _global_config_dir() -> Path:
+    """Return ``~/.haywire``, under the home folder as it is now."""
+    return Path.home() / ".haywire"
+
+
 def ensure_global_config():
     """Create ~/.haywire/ with defaults if missing."""
-    GLOBAL_CONFIG_DIR.mkdir(exist_ok=True)
+    global_dir = _global_config_dir()
+    global_dir.mkdir(exist_ok=True)
 
-    config_file = GLOBAL_CONFIG_DIR / "config.toml"
+    config_file = global_dir / "config.toml"
     if not config_file.exists():
         config_file.write_text(toml.dumps(DEFAULT_GLOBAL_CONFIG))
 
-    recent_file = GLOBAL_CONFIG_DIR / "recent_projects.toml"
+    recent_file = global_dir / "recent_projects.toml"
     if not recent_file.exists():
         recent_file.write_text(toml.dumps({"projects": []}))
 
@@ -39,20 +43,20 @@ def ensure_global_config():
 def get_global_config() -> dict:
     """Read ~/.haywire/config.toml."""
     ensure_global_config()
-    return toml.loads((GLOBAL_CONFIG_DIR / "config.toml").read_text())
+    return toml.loads((_global_config_dir() / "config.toml").read_text())
 
 
 def get_recent_projects() -> list[str]:
     """Read ~/.haywire/recent_projects.toml."""
     ensure_global_config()
-    data = toml.loads((GLOBAL_CONFIG_DIR / "recent_projects.toml").read_text())
+    data = toml.loads((_global_config_dir() / "recent_projects.toml").read_text())
     return data.get("projects", [])
 
 
 def add_recent_project(project_path: str):
     """Add a project path to the recent projects list."""
     ensure_global_config()
-    recent_file = GLOBAL_CONFIG_DIR / "recent_projects.toml"
+    recent_file = _global_config_dir() / "recent_projects.toml"
     data = toml.loads(recent_file.read_text())
     projects = data.get("projects", [])
 

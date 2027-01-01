@@ -178,9 +178,8 @@ A check after the test, in a fixture's teardown, comes before the re-freeze.
 ## Home and network
 
 **The session has a home folder of its own.** `tests/conftest.py` calls
-`tests/session_home.py`'s `enter_session_home()` before it imports anything of Haywire's,
-since modules bind paths under the home when imported (`GLOBAL_CONFIG_DIR`,
-`GLOBAL_MARKETPLACE_DIR`). Each pytest process, the controller and every xdist worker, gets an
+`tests/session_home.py`'s `enter_session_home()` before it imports anything of Haywire's.
+Each pytest process, the controller and every xdist worker, gets an
 empty folder of its own as `HOME`, removed when it exits; a subprocess a test starts inherits
 it. So `Path.home()`, `~/.haywire` and `library_storage_dir()` resolve under it, and a run reads
 nothing of the developer's settings, volumes or security document. Its marketplace file
@@ -189,10 +188,11 @@ Playwright's browsers and uv's cache keep their place under the real home
 (`PLAYWRIGHT_BROWSERS_PATH`, `UV_CACHE_DIR`). A test that needs a home of its own still takes
 one on `tmp_path` (`monkeypatch.setenv("HOME", …)`, as `tests/models/conftest.py` does).
 
-A test that reloads a module with the home patched (`importlib.reload(haybale_marketplace.config)`)
-puts the module's paths back after it: the reloaded module keeps the folder it derived, and every
-later test of the worker reads that test's files (`_reload_under` in
-`tests/test_marketplace_config.py`).
+Code reads the home when it uses a path under it, never at import (#742), so a test that moves
+`HOME` moves `~/.haywire` for all it runs, and nothing outlives the test. A marketplace state
+enabled under such a home finds no marketplace file there and writes the default, which
+subscribes to the real feeds: a test that moves the home and enables one writes a file of its
+own first (`fake_home` in `tests/test_marketplace_state.py`).
 
 **No test reaches another machine.** `tests/outside_connections.py` refuses every TCP connection
 to an address that is not loopback (or `localhost`, or the unspecified address) and fails the
@@ -200,6 +200,26 @@ test phase during which it was tried, naming the test and the address, even when
 test caught the error. A test that needs a server serves one on loopback (`FakeServer` in
 `tests/models/conftest.py`). The guard covers the pytest process only: a subprocess connects
 unguarded. No test is exempt; a test that truly needs the network is a question for the owner.
+
+**No test opens a client on the sound server.** A JACK client on PipeWire can hang the whole
+worker when it closes ([.insights/project_pipewire_jack_cancel_hang.md](../.insights/project_pipewire_jack_cancel_hang.md)),
+and CI has no sound server, so only a developer's run would show it. `tests/audio_clients.py` does
+two things:
+
+- The session autouse `_no_sound_server` (`tests/conftest.py`) makes `NoSoundServer`, a sound
+  system with no device and no watch, the one every `AudioDevicesState` lists its devices
+  through: the session library system's, and every state a test builds. A test that gives a state
+  a sound system of its own sets `state.system`, as `tests/audio` does.
+- The guard refuses to import `jack` (JACK-Client) and `sounddevice` (which starts PortAudio as it
+  is imported), as on a computer without them, and fails the test phase during which an import
+  was tried, naming the test, even when the code under test took the refusal for a missing
+  library. A fake a test puts into `sys.modules` itself (`tests/audio/conftest.py`'s
+  `no_jack_server`) is never refused, and neither is a lookup that imports nothing
+  (`importlib.util.find_spec`).
+
+A test that needs the server takes the `sound_server` fixture: the libraries import, and a state
+built during the test lists the real devices; on CI it finds none. No test takes it today. The
+guard covers the pytest process only: a subprocess (`pactl`) reaches the server unguarded.
 
 ## Nightly mutation testing
 

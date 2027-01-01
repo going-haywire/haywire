@@ -12,14 +12,8 @@ from haywire.core.marketstall import derive_heaps
 
 @pytest.fixture
 def fake_home(tmp_path, monkeypatch):
-    """Redirect Path.home() to a tmp dir so user-global config writes are sandboxed.
-
-    Patches haywire_studio.config.GLOBAL_CONFIG_DIR (captured at import time)
-    and haybale_marketplace.config.GLOBAL_MARKETPLACE_DIR (now lives there).
-    Both are imported before HOME moves: imported after, they keep the fake home for the worker.
-    """
+    """Redirect the home folder to a tmp dir so user-global config writes are sandboxed."""
     import haybale_marketplace.config as mp_cfg
-    import haywire_studio.config as cfg
 
     fake = tmp_path / "fake-home"
     fake.mkdir()
@@ -35,12 +29,6 @@ def fake_home(tmp_path, monkeypatch):
     monkeypatch.setenv("GIT_COMMITTER_NAME", "Haywire Test")
     monkeypatch.setenv("GIT_COMMITTER_EMAIL", "test@haywire.invalid")
 
-    fake_haywire = fake / ".haywire"
-    monkeypatch.setattr(cfg, "GLOBAL_CONFIG_DIR", fake_haywire)
-
-    global_mp_dir = fake_haywire / "db" / "haybale_marketplace"
-    global_mp_dir.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setattr(mp_cfg, "GLOBAL_MARKETPLACE_DIR", global_mp_dir)
     mp_cfg.ensure_marketplace_config()
     return fake
 

@@ -46,3 +46,13 @@ Haywire's folder changes. What did not do:
 
 A real JACK server (jackd) waits for the cycle instead, and PortAudio (macOS, Windows) waits for
 its callback: neither cancels.
+
+**The tests hit it too, on a developer's machine** (#745, PR #739's finding F6). The session
+library system enabled haybale-audio's devices state, whose watch thread opened `Haywire watch`,
+`Haywire devices` and `Haywire probe` on the machine's PipeWire in every worker that read the
+devices; a run of the non-browser tier hung in `tests/ui/slots/test_active_slot_css.py`, every
+thread on a futex, with those JACK threads alive. CI has no sound server, so it never showed there.
+Every `AudioDevicesState` of a test session now lists its devices through `NoSoundServer`, and
+`tests/audio_clients.py` fails a test that imports `jack` or `sounddevice` without the
+`sound_server` fixture (tests/README.md, *Home and network*). Sampling `pw-cli ls Client` during the
+whole non-browser tier, `-n 4`: 44 clients from three of the four workers before, none after.

@@ -104,6 +104,32 @@ class AppState(LibraryState):
             return
         dispatcher.broadcast(signal)
 
+    def publish_threadsafe(self, signal: Signal) -> None:
+        """Broadcast ``signal`` to every session on the event loop's next turn; safe from any thread.
+
+        For a change made on another thread (a download, a watcher, a device callback) or in the
+        middle of an operation: it only schedules, so it never runs a subscriber on the caller's
+        thread or under the caller's locks, and it defers even when called on the event loop.
+
+        Drops the signal while no event loop runs, and while the state is not bound to an app
+        (an instance built outside a library container, or one whose app has shut down).
+
+        Example::
+
+            def _on_download_finished(self) -> None:  # runs on a download thread
+                self.publish_threadsafe(ModelsChanged())
+        """
+        # Unbound: LibraryStateContainer.bind_dispatcher never stamped _dispatcher, which
+        # _signal_emit reads. A dispatcher gone since is _signal_emit's to drop, when it runs.
+        if getattr(self, "_dispatcher", None) is None:
+            return
+        from nicegui import core  # heavy: the UI framework loads only once a state publishes
+
+        loop = core.loop
+        if loop is None or not loop.is_running():
+            return
+        loop.call_soon_threadsafe(self._signal_emit, signal)
+
 
 class SessionState(LibraryState):
     """Concrete base for per-UI-session library state.

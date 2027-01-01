@@ -16,6 +16,8 @@ after `create_library_system_service`, whose boot already ran every state's `on_
 raises there (`HaystackState`, `MarketplaceState`). The container logs the failure
 (`LibraryStateContainer._wrap_hook_failure`) and the state stays unresolved for the rest of
 the run. The studio sets the root first (`HaywireApp.__init__`), so it does not have this problem.
+Nor does the session `library_system` fixture of the pytest process (`tests/conftest.py`): it sets
+a root of its own, a session temp folder, for its boot alone (#742).
 
 **Rule:** a harness route that needs such a state calls its `on_enable()` before using it, as
 `/shell?graph=1` does for `HaystackState`. Do not move `set_workspace_root` before the boot:

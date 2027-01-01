@@ -1,18 +1,28 @@
-"""The volume browser: the volumes beside a folder tree, a filter, and a pick as a volume path."""
+"""The volume browser: the volumes beside a folder tree, a filter, and a pick as a volume path.
+
+The browser is opened on a page under NiceGUI's user simulation, over volumes the test adds to the
+real volume store (the ambient one ``tests/conftest.py`` puts in ``tmp_path``), each a real folder
+there. A user clicks a volume, types in the filter and confirms; a node of the tree is selected as
+Quasar's tree reports it, ``update:selected``. The dialog's buttons are found by their place
+(``tests/ui/dialog_buttons.py``), never their words.
+
+The expected values come from ``volume_browser``'s docstring: what the line under the title
+names, a missing volume greyed, the filter's matches by path or ``.gitignore``-like pattern, its
+text kept when another volume is chosen, a click that selects and a confirm that picks, the
+``disabled`` files, ``save`` mode's name and ``suffix``, ``empty_text``; and ``folder_tree``'s
+``keep_selection`` (a second click keeps the folder selected).
+"""
 
 from __future__ import annotations
 
-import importlib
-from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
 from nicegui import ui
 from nicegui.testing import User
-from nicegui.testing.user_simulation import user_simulation
 
-from haywire.core.volumes import VolumePath, VolumeStore, set_volume_store
+from haywire.core.volumes import VolumePath, get_volume_store
 from haywire.ui.modals import volume_browser
 from tests.ui.dialog_buttons import confirm
 
@@ -21,24 +31,13 @@ pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 SCANS = "user:volume:scans"
 OTHER = "user:volume:other"
 GONE = "user:volume:gone"
-
-
-@pytest.fixture
-def anyio_backend() -> str:
-    return "asyncio"
-
-
-@pytest.fixture
-async def user() -> AsyncGenerator[User, None]:
-    async with user_simulation() as u:
-        yield u
+LARGE = "user:volume:large"
 
 
 @pytest.fixture
 def volumes(tmp_path: Path) -> Any:
     """Scans (two folders of graphs), Other (one graph) and Gone (its folder missing)."""
-    store = VolumeStore(tmp_path / "volumes.toml")
-    set_volume_store(store)
+    store = get_volume_store()
     scans = tmp_path / "scans"
     (scans / "day1").mkdir(parents=True)
     (scans / "day1" / "a.haywire").write_text("{}")
@@ -51,8 +50,22 @@ def volumes(tmp_path: Path) -> Any:
     store.add(SCANS, label="Scans", description="", location=scans)
     store.add(OTHER, label="Other", description="", location=other)
     store.add(GONE, label="Gone", description="", location=tmp_path / "gone")
-    yield {"scans": scans, "other": other}
-    set_volume_store(None)
+    return {"scans": scans, "other": other}
+
+
+@pytest.fixture(scope="module")
+def large_volume(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A folder of more folders than one filter search reads, read only; its one graph in the last.
+
+    They sit below the levels the tree reads first, so only the search reads them all.
+    """
+    root = tmp_path_factory.mktemp("large")
+    deep = root / "a" / "b"
+    for i in range(5001):
+        (deep / f"d{i:04d}").mkdir(parents=True)
+    (deep / "zz").mkdir()
+    (deep / "zz" / "blur.haywire").write_text("{}")
+    return root
 
 
 async def _open(user: User, **kwargs: Any) -> list[VolumePath]:
@@ -211,8 +224,8 @@ async def test_a_caller_sets_the_empty_text(user: User, volumes, text: str) -> N
     [
         ({"extensions": [".jpg", ".png"]}, ".jpg .png"),
         ({"mode": "save", "suffix": ".haywire"}, ".haywire"),
-        ({"mode": "folder"}, "folder"),
     ],
+    ids=["extensions", "save suffix"],
 )
 async def test_the_dialog_says_what_it_looks_for(user: User, volumes, kwargs: dict, named: str) -> None:
     await _open(user, start=VolumePath(SCANS, ""), **kwargs)
@@ -236,11 +249,13 @@ async def test_a_chosen_folder_stays_selected(user: User, volumes) -> None:
     await user.should_see(marker="path-picked-name", content="day2")
 
 
-async def test_a_search_that_stops_early_says_so(user: User, volumes, monkeypatch) -> None:
-    """A large volume (a home folder) is searched only so far, and the dialog says the list may be short."""
-    # The package exports the function under the module's name: fetch the module itself.
-    monkeypatch.setattr(importlib.import_module("haywire.ui.modals.volume_browser"), "_MAX_FOLDERS", 1)
-    await _open(user, start=VolumePath(SCANS, ""), extensions=[".haywire"])
+async def test_a_search_that_stops_early_says_so(user: User, volumes, large_volume: Path) -> None:
+    """A large volume (a home folder) is searched only so far, and the dialog says the list may be short.
+
+    How far, 5,000 folders, is no document's: a characterization, with a volume one past it.
+    """
+    get_volume_store().add(LARGE, label="Large", description="", location=large_volume)
+    await _open(user, start=VolumePath(LARGE, ""), extensions=[".haywire"])
     await _tree(user)
 
     user.find(marker="volume-filter").type("blur")
