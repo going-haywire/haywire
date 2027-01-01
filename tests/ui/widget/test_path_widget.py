@@ -372,5 +372,5 @@ async def test_browse_loads_two_levels_at_a_time_and_skips_excluded(
 
     tree = await _tree(user)
     # The next levels are read in a worker thread.
-    await eventually(lambda: tree.props["nodes"][0]["children"][0]["children"][0]["label"] == "c")
+    assert await eventually(lambda: tree.props["nodes"][0]["children"][0]["children"][0]["label"] == "c")
     assert [n["label"] for n in tree.props["nodes"][0]["children"][0]["children"]] == ["c"]

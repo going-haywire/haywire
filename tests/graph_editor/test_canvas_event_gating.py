@@ -40,7 +40,7 @@ from tests.graph_editor.real_editor import (
     open_graph_editor,
     record_browser,
 )
-from tests.ui.user_wait import eventually
+from tests.ui.user_wait import eventually, quiet
 
 pytestmark = pytest.mark.integration
 
@@ -98,8 +98,10 @@ async def test_a_removal_from_the_browser_needs_edit(studio_user, at_mode, mode,
     opened, node = await at_mode(mode)
 
     browser_sends(studio_user, UserRemoveEvent(nodes=[node], edges=[]))
-    await eventually(lambda: _count(opened) == 0, timeout_s=5.0 if removes else 0.5)
-    assert (_count(opened) == 0) is removes
+    if removes:
+        assert await eventually(lambda: _count(opened) == 0)
+    else:
+        assert await quiet(lambda: _count(opened) == 0, for_s=0.5)
 
 
 @pytest.mark.anyio
@@ -137,8 +139,11 @@ async def test_entering_a_group_needs_operate(studio_user, at_mode, mode, enters
     asked = _listen(opened, SubgraphNavigation)
 
     browser_sends(studio_user, EnterGroupEvent(node_id=node))
-    await eventually(lambda: bool(asked), timeout_s=5.0 if enters else 0.5)
-    assert [signal.node_id for signal in asked] == ([node] if enters else [])
+    if enters:
+        assert await eventually(lambda: bool(asked))
+        assert [signal.node_id for signal in asked] == [node]
+    else:
+        assert await quiet(lambda: bool(asked), for_s=0.5)
 
 
 @pytest.mark.anyio
@@ -150,8 +155,10 @@ async def test_a_copy_from_the_browser_needs_edit(studio_user, at_mode, mode, co
     edit_state = opened.session.context.data[EditState]
 
     browser_sends(studio_user, UserCopySelectedEvent(selectedNodes=[node], selectedEdges=[]))
-    await eventually(lambda: edit_state.clipboard is not None, timeout_s=5.0 if copies else 0.5)
-    assert (edit_state.clipboard is not None) is copies
+    if copies:
+        assert await eventually(lambda: edit_state.clipboard is not None)
+    else:
+        assert await quiet(lambda: edit_state.clipboard is not None, for_s=0.5)
 
 
 @pytest.mark.anyio
@@ -192,8 +199,7 @@ async def test_a_refused_removal_sends_nothing_back(studio_user, at_mode) -> Non
     sent = record_browser(studio_user)
 
     browser_sends(studio_user, UserRemoveEvent(nodes=[node], edges=[]))
-    await eventually(lambda: bool(sent.events), timeout_s=0.5)
-    assert sent.of_type("syncNodePosition") == []
+    assert await quiet(lambda: bool(sent.of_type("syncNodePosition")), for_s=0.5)
 
 
 _VIEW_GESTURES = {
@@ -237,8 +243,7 @@ async def test_no_context_menu_opens_below_edit(studio_user, at_mode, mode) -> N
 
     for event in _MENU_EVENTS:
         browser_sends(studio_user, event)
-    await eventually(lambda: bool(_open_popups(studio_user)), timeout_s=0.5)
-    assert _open_popups(studio_user) == []
+    assert await quiet(lambda: bool(_open_popups(studio_user)), for_s=0.5)
 
 
 @pytest.mark.anyio
@@ -263,8 +268,10 @@ async def test_the_selection_toolbar_shows_only_in_edit(studio_user, at_mode, mo
     _, node = await at_mode(mode)
 
     await _select_and_report_bounds(studio_user, node)
-    await eventually(lambda: bool(_open_popups(studio_user)), timeout_s=5.0 if shown else 0.5)
-    assert bool(_open_popups(studio_user)) is shown
+    if shown:
+        assert await eventually(lambda: bool(_open_popups(studio_user)))
+    else:
+        assert await quiet(lambda: bool(_open_popups(studio_user)), for_s=0.5)
 
 
 @pytest.mark.anyio

@@ -394,7 +394,7 @@ async def test_a_viewer_is_offered_the_inspector_tabs_and_not_the_app_settings(
     await open_shell()
     _open_graph(studio_user, studio, haystack)
 
-    await eventually(lambda: bool(shown_panels(studio_user)))
+    assert await eventually(lambda: bool(shown_panels(studio_user)))
     assert offered_tabs(studio_user) == _icons(INSPECTOR_TABS)
     assert shown_panels(studio_user) <= _panel_keys(library_system, GraphInspector)
 
@@ -425,6 +425,6 @@ async def test_a_shown_tab_that_stops_being_offered_gives_way_to_one_that_is(
     tier(AccessTier.VIEW)
     _open_graph(studio_user, studio, haystack)
 
-    await eventually(lambda: offered_tabs(studio_user).isdisjoint(_icons(APP_SETTINGS_TABS)))
+    assert await eventually(lambda: offered_tabs(studio_user).isdisjoint(_icons(APP_SETTINGS_TABS)))
     assert shown_panels(studio_user)
     assert shown_panels(studio_user) <= _panel_keys(library_system, GraphInspector)

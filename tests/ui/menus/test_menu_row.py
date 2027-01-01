@@ -299,10 +299,9 @@ async def test_a_commands_coroutine_is_awaited_before_the_menu_closes(user):
     (button,) = [el for el in menu.box.descendants() if isinstance(el, ui.button)]
 
     click(user, button)
-    await eventually(lambda: menu.popup is not None and not menu.popup.is_open)
+    assert await eventually(lambda: menu.popup is not None and not menu.popup.is_open)
 
     assert open_when_done == [True]
-    assert menu.popup.is_open is False
 
 
 @pytest.mark.parametrize(("closes", "still_open"), [(True, False), (False, True)])
