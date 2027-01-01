@@ -93,11 +93,24 @@ through removal, undo and redo.
 ### A node template
 
 A node with `template=True` is a starting point the New Node wizard copies into a
-library; the copy is new code that never follows its template. This whole file is the
-builtin data template:
+library; the copy is new code that never follows its template. Builtin ships these
+templates, in `packages/haywire-core/src/haywire/barn/builtin/nodes/templates/`:
+
+| Template | Starts | File |
+|---|---|---|
+| Data Node | a data node: one number in, one number out | `data_node.py` |
+| Control Node | a control node: an `EXEC` inlet and outlet, one number through | `control_node.py` |
+
+This whole file is the builtin data template:
 
 ```python
 --8<-- "packages/haywire-core/src/haywire/barn/builtin/nodes/templates/data_node.py"
+```
+
+And the control template:
+
+```python
+--8<-- "packages/haywire-core/src/haywire/barn/builtin/nodes/templates/control_node.py"
 ```
 
 `tests/core/test_authoring/test_templates_and_targets.py` checks every registered

@@ -18,13 +18,19 @@ from haywire.core.authoring import (
     plan_node,
     write_node,
 )
+from haywire.core.node.behavior import NodeType
 from haywire.core.registry.base import FileChangeEvent, FileEventType
+from haywire.core.types import PortType, WireRole
+from tests.conftest import make_node
 
 from .conftest import FakeLibraries
 
 pytestmark = pytest.mark.integration
 
 _TEMPLATE_KEY = "haywire-core:node:DataNodeTemplate"
+_CONTROL_TEMPLATE_KEY = "haywire-core:node:ControlNodeTemplate"
+# The builtin templates and the node type each one starts a node of.
+_BUILTIN_TEMPLATES = [(_TEMPLATE_KEY, NodeType.DATA), (_CONTROL_TEMPLATE_KEY, NodeType.CONTROL)]
 
 
 @pytest.fixture
@@ -54,11 +60,29 @@ def test_a_template_is_hidden_from_the_menu_and_search(factory):
     assert _TEMPLATE_KEY not in search_keys
 
 
-def test_a_template_is_listed_by_list_templates(factory):
+@pytest.mark.parametrize("key", [key for key, _node_type in _BUILTIN_TEMPLATES])
+def test_a_template_is_listed_by_list_templates(factory, key):
     templates = factory.list_templates()
     keys = {info.identity.registry_key for infos in templates.values() for info in infos}
-    assert _TEMPLATE_KEY in keys
+    assert key in keys
     assert all(info.identity.template for infos in templates.values() for info in infos)
+
+
+@pytest.mark.parametrize(("key", "node_type"), _BUILTIN_TEMPLATES)
+def test_a_template_validates_as_its_node_type(graph_with_library_system, key, node_type):
+    wrapper = make_node(graph_with_library_system, key)
+    graph_with_library_system.force_validation()
+
+    assert wrapper.node.behavior.node_type == node_type
+    assert wrapper.is_valid(), wrapper.state.error_structural
+
+
+def test_the_control_template_has_a_control_inlet_and_outlet(graph_with_library_system):
+    """What ``NodeType.CONTROL`` asks of a control node, which the structural validator leaves unchecked."""
+    node = make_node(graph_with_library_system, _CONTROL_TEMPLATE_KEY).node
+
+    assert node.get_ports(is_port_type=PortType.INLET, is_role=WireRole.SEQUENCE)
+    assert node.get_ports(is_port_type=PortType.OUTLET, is_role=WireRole.SEQUENCE)
 
 
 def test_template_true_implies_hidden():
