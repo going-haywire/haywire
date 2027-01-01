@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
-from scripts.test_seams import count, rises
+from scripts.test_seams import bag_api, count, rises
 
 pytestmark = pytest.mark.unit
 
@@ -39,3 +41,64 @@ def test_a_count_may_fall_but_not_rise_or_appear():
     assert rises({"tests/a.py": {"mocks": 1}}, base) == []
     assert rises({"tests/a.py": {"mocks": 3}}, base) == ["tests/a.py: mocks 2 -> 3"]
     assert rises({"tests/b.py": {"new": 1}}, base) == ["tests/b.py: new 0 -> 1"]
+
+
+@pytest.fixture
+def bag_tree(tmp_path: Path) -> tuple[Path, Path]:
+    """A small source tree: a ``Settings`` class and the production and test code that reads it."""
+    settings = tmp_path / "packages" / "core" / "settings.py"
+    settings.parent.mkdir(parents=True)
+    settings.write_text(
+        "class Settings:\n"
+        "    def __init__(self): self._write_local()\n"
+        "    def _to_dict(self): return {}\n"
+        "    def _write_local(self): pass\n"
+        "    def _resolve(self): pass\n"
+        "    def public(self): pass\n"
+        "def _helper(bag): return bag._write_local()\n"
+        "class Other:\n"
+        "    def _apply(self): pass\n"
+    )
+    user = tmp_path / "barn" / "lib" / "user.py"
+    user.parent.mkdir(parents=True)
+    user.write_text(
+        "def save(bag, action, other):\n"
+        "    action._resolve()\n"
+        "    other._apply()\n"
+        "    return bag._to_dict()\n"
+        "class Bag:\n"
+        "    def go(self): self._write_local()\n"
+    )
+    test = tmp_path / "barn" / "lib" / "tests" / "test_user.py"
+    test.parent.mkdir()
+    test.write_text("def test_write(bag): bag._write_local()\n")
+    return settings, tmp_path
+
+
+def test_the_bag_api_is_what_production_reads_from_outside_settings(bag_tree):
+    settings, root = bag_tree
+
+    # _write_local: read only in its own file, on self, or from a test; _resolve: _NOT_BAG_API;
+    # _apply: no Settings method; __init__: a dunder.
+    assert bag_api(settings, [root / "packages", root / "barn"]) == {"_to_dict"}
+
+
+def test_a_bag_framework_method_is_not_counted(bag_tree):
+    settings, root = bag_tree
+    exempt = bag_api(settings, [root / "packages", root / "barn"])
+
+    assert not +count("assert bag._to_dict() == {}", exempt)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "bag._write_local(1)",  # a Settings method production reads only inside its file
+        "editor._apply(action)",  # a private name no Settings method has
+    ],
+)
+def test_other_private_reads_are_still_counted(bag_tree, source):
+    settings, root = bag_tree
+    exempt = bag_api(settings, [root / "packages", root / "barn"])
+
+    assert count(source, exempt) == {"private": 1}

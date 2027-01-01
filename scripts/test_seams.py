@@ -3,12 +3,21 @@
 Four counts, each a rule of *V · Tests* in ``docs/reference/coding-standards.md``:
 
 - ``private``: a private member (``obj._x``, not a dunder) of anything but ``self`` or ``cls``
-  (CS-V2, a test goes through a seam);
+  (CS-V2, a test goes through a seam), except a settings bag's framework members (below);
 - ``new``: an object built with ``__new__``, its ``__init__`` skipped (CS-V2);
 - ``mocks``: a ``Mock``, ``MagicMock``, ``AsyncMock`` or ``create_autospec`` made (CS-V3, a double
   stands only at the edge of the process);
 - ``call_asserts``: a check of the calls a double received, ``assert_called*`` and its kin,
   ``call_args``, ``call_count`` (CS-V3).
+
+A settings bag's attribute names are its fields, so every framework member on a bag starts with
+``_`` (the *field-name rule*, ``docs/reference/glossary.md``, *Settings System*): ``bag._to_dict()``
+or ``bag._subscribe(cb)`` is the bag's API, not a private read. The script finds those names in
+the code each run, without importing ``haywire`` (it runs in CI's ``lint`` job): the ``_``
+methods, dunders left out, that ``class Settings`` defines in ``settings.py``, and of those the
+ones production code (``packages/`` and ``barn/``, ``tests`` folders left out) reads from
+outside that file on an object other than ``self`` or ``cls``. The exemption goes by name, so
+``_NOT_BAG_API`` drops a name whose only such reads are of another class's member of that name.
 
 ``tests/seam_baseline.json`` holds each file's counts. ``--check`` (CI) fails when a file's count
 rises above its baseline, or a file the baseline does not know has one. ``--update`` writes the
@@ -24,14 +33,25 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import re
 import sys
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TESTS = ROOT / "tests"
 BASELINE = TESTS / "seam_baseline.json"
 KINDS = ("private", "new", "mocks", "call_asserts")
+SETTINGS = ROOT / "packages" / "haywire-core" / "src" / "haywire" / "core" / "settings" / "settings.py"
+PRODUCTION = (ROOT / "packages", ROOT / "barn")
+
+# Methods of Settings that production reads from outside settings.py only on another class's
+# member of the same name: a test's read of that name is no more often a bag's than theirs.
+_NOT_BAG_API = {
+    "_resolve": "graph/editor.py reads SetPropertyAction._resolve, the one read outside",
+    "_ui_state": "ui/panel/render_utils.py reads the setting descriptor's _ui_state attribute",
+}
 
 _MOCKS = {"Mock", "MagicMock", "AsyncMock", "NonCallableMock", "NonCallableMagicMock", "create_autospec"}
 _CALL_CHECKS = {
@@ -62,17 +82,57 @@ def _is_private(name: str) -> bool:
     return name.startswith("_") and not name.startswith("__")
 
 
-def count(source: str) -> Counter[str]:
-    """The four counts of one test module's source."""
+def _is_own(owner: ast.expr) -> bool:
+    return isinstance(owner, ast.Name) and owner.id in ("self", "cls")
+
+
+def _settings_methods(source: str) -> set[str]:
+    """The ``_`` methods, dunders left out, that ``class Settings`` defines in ``source``."""
+    return {
+        member.name
+        for node in ast.parse(source).body
+        if isinstance(node, ast.ClassDef) and node.name == "Settings"
+        for member in node.body
+        if isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)) and _is_private(member.name)
+    }
+
+
+def bag_api(settings: Path = SETTINGS, roots: Iterable[Path] = PRODUCTION) -> frozenset[str]:
+    """A settings bag's framework members: the names a read of which a count leaves out.
+
+    The ``_`` methods of ``Settings`` in ``settings`` that a module under ``roots``, other than
+    ``settings`` itself and those in a ``tests`` folder, reads on an object other than ``self`` or
+    ``cls``, less ``_NOT_BAG_API``.
+    """
+    methods = _settings_methods(settings.read_text(encoding="utf-8"))
+    if not methods:
+        return frozenset()
+    # Parse only the modules that name one: most don't, and parsing them all costs a second.
+    mention = re.compile(r"\.\s*(?:" + "|".join(sorted(methods)) + r")\b")
+    read: set[str] = set()
+    for root in roots:
+        for path in root.rglob("*.py"):
+            if path == settings or "tests" in path.relative_to(root).parts:
+                continue
+            source = path.read_text(encoding="utf-8")
+            if not mention.search(source):
+                continue
+            read |= {
+                node.attr
+                for node in ast.walk(ast.parse(source))
+                if isinstance(node, ast.Attribute) and node.attr in methods and not _is_own(node.value)
+            }
+    return frozenset(read - _NOT_BAG_API.keys())
+
+
+def count(source: str, exempt: frozenset[str] = frozenset()) -> Counter[str]:
+    """The four counts of one test module's source; a private read of a name in ``exempt`` is left out."""
     counts: Counter[str] = Counter()
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Attribute):
-            owner = node.value
             if node.attr in _CALL_CHECKS:
                 counts["call_asserts"] += 1
-            elif _is_private(node.attr) and not (
-                isinstance(owner, ast.Name) and owner.id in ("self", "cls")
-            ):
+            elif _is_private(node.attr) and node.attr not in exempt and not _is_own(node.value):
                 counts["private"] += 1
         elif isinstance(node, ast.Call):
             func = node.func
@@ -93,8 +153,9 @@ def count(source: str) -> Counter[str]:
 def measure() -> dict[str, dict[str, int]]:
     """Every test module's non-zero counts, by its path from the repository root."""
     out: dict[str, dict[str, int]] = {}
+    exempt = bag_api()
     for path in sorted(TESTS.rglob("*.py")):
-        counts = count(path.read_text(encoding="utf-8"))
+        counts = count(path.read_text(encoding="utf-8"), exempt)
         if any(counts.values()):
             out[path.relative_to(ROOT).as_posix()] = {k: counts[k] for k in KINDS if counts[k]}
     return out
@@ -138,6 +199,8 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join(f"  {line}" for line in up))
         print("Go through a seam, or for a double at the edge of the process:")
         print("  uv run python scripts/test_seams.py --update --allow-rise")
+        print("A rise in a file the change leaves alone: production no longer reads one of the")
+        print(f"bag's framework members from outside settings.py; they now are {sorted(bag_api())}.")
         return 1
     fallen = _totals(base) != _totals(now)
     print(f"Seams: {_totals(now)}" + (" (below the baseline: --update to lock it in)" if fallen else ""))
