@@ -904,7 +904,7 @@ class AppShell:
                     workbench_key,
                 )
         css_vars.update(self._node_theme_vars(node_key))
-        tokens = json.dumps(list(BaseTheme._CSS_TOKEN_MAP.values()))
+        tokens = json.dumps(sorted(BaseTheme.tokens))
         values = json.dumps(css_vars)
         client.run_javascript(
             "const style = document.documentElement.style;"
