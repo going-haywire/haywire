@@ -67,7 +67,8 @@ async def test_a_node_made_from_a_template_has_the_templates_ports(
         await flow.advance_from_planned()
         thread.join()
         assert flow.succeeded, flow.outcome
-        assert flow.outcome is not None and flow.outcome.registry_key is not None
+        assert flow.outcome is not None
+        assert flow.outcome.registry_key is not None
 
         made = make_node(graph_with_library_system, flow.outcome.registry_key)
         template = make_node(graph_with_library_system, template_key)
