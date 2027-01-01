@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | planned 2027-01-01; decisions 1–6 open |
+| Status | planned 2027-01-01; decisions answered (1 a, 2 a, 3 a, 4 a, 5 a, 6 a) |
 | Issue | [#683](https://github.com/going-haywire/haywire/issues/683) (S4 of its slices; the last slice closes it) |
 | Design | [2026-12-16-docs-review-editor.md](2026-12-16-docs-review-editor.md), *Slices* S4; *The design, as decided*; round 1, 4 a, 5 a, 6 a and 13 a; round 1b, 9 b with 9.1 a, 9.2 a and 9.3 a; round 2, 17.1 a, 18.1 a, 18.2 a and 20 a |
 | Branch | going-haywire/haybale-docs-review `feat/s4-edit` (the code); core `docs/review-s4` (this plan and the design's table) |
