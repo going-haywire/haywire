@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | planned 2027-01-01; decisions answered (1 a, 2 a, 3 a, 4 a, 5 a, 6 a) |
+| Status | planned 2027-01-01; decisions answered (1 a, 2 a, 3 a, 4 a, 5 a, 6 a); built 2027-01-01 in [PR-6 (docs-review)](https://github.com/going-haywire/haybale-docs-review/pull/6), live check passed in round 1 |
 | Issue | [#683](https://github.com/going-haywire/haywire/issues/683) (S4 of its slices; the last slice closes it) |
 | Design | [2026-12-16-docs-review-editor.md](2026-12-16-docs-review-editor.md), *Slices* S4; *The design, as decided*; round 1, 4 a, 5 a, 6 a and 13 a; round 1b, 9 b with 9.1 a, 9.2 a and 9.3 a; round 2, 17.1 a, 18.1 a, 18.2 a and 20 a |
 | Branch | going-haywire/haybale-docs-review `feat/s4-edit` (the code); core `docs/review-s4` (this plan and the design's table) |
@@ -110,11 +110,14 @@ showing too), a `ui.timer` checks once a second whether the page is still curren
 
 ### Reading git
 
-`docsite/changes.py` asks git, read-only: `git --no-optional-locks diff --no-ext-diff
---no-color -U0 HEAD -- <page>` for the changed lines, `ls-files` for whether the page is
-tracked, `check-ignore` for whether it is generated (decision 3), `rev-parse` for the branch
-and for the file that records the moves of `HEAD` (decision 4), `symbolic-ref` for origin's
-`HEAD`. Each with `GIT_OPTIONAL_LOCKS=0` and a timeout, so no call writes the index.
+`docsite/changes.py` asks git, read-only: `git --no-optional-locks diff-index -p
+--no-ext-diff --no-textconv --no-color -U0 HEAD -- <page>` for the changed lines,
+`ls-files` for whether the page is tracked, `check-ignore` for whether it is generated
+(decision 3), `rev-parse` for the file that records the moves of `HEAD` (decision 4),
+`symbolic-ref` for the branch and origin's `HEAD`. Each with `GIT_OPTIONAL_LOCKS=0` and a
+timeout, so no call writes the index. The plumbing `diff-index`, not `git diff HEAD`:
+`git diff` rewrites the index to refresh the stat data of a file touched but not changed,
+whatever `--no-optional-locks` says (git 2.46); a test in the library keeps that so.
 `DocsSiteState` keeps the answers for a page until the page or `HEAD` moves. A checkout git
 cannot read (no git, or no repository) has no marks, no branch line and no generated pages.
 
