@@ -57,6 +57,7 @@ class EmitterNodeTemplate(BaseNode):
     backlog = bag(BacklogSettings)
 
     def init(self):
+        # Optional dependency for a copy in another library: its module imports without haybale-core.
         from haybale_core.types import POOLED
 
         self.add(EXEC.as_inlet("execute", label="Execute"))
