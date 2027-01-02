@@ -658,16 +658,6 @@ class BaseGraph:
         self._canvas_size_changed.clear()
         return changed
 
-    def estimate_canvas_size(self) -> None:
-        """Set every channel's canvas extent from the current node positions.
-
-        Call after loading a graph from disk, before attaching any UI. Leaves
-        ``_canvas_size_changed`` clear, so no ``ValidationResult`` reports the
-        initial sizes as a resize.
-        """
-        self._check_all_canvas_sizes()
-        self._canvas_size_changed.clear()
-
     def trimmed_positions(self, channel: LayoutChannel | None = None) -> dict[str, dict[str, float]]:
         """Return the positions that centre every card in ``channel`` on a trimmed canvas.
 
