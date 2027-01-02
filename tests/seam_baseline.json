@@ -302,59 +302,8 @@
  "tests/core/test_farmhand/test_registry.py": {
   "private": 7
  },
- "tests/core/test_graph/test_compatibility_on_load.py": {
-  "private": 4
- },
- "tests/core/test_graph/test_declaration_change_on_load.py": {
-  "private": 2
- },
- "tests/core/test_graph/test_edge_retyped_while_linking.py": {
-  "private": 4
- },
  "tests/core/test_graph/test_edges.py": {
   "private": 12
- },
- "tests/core/test_graph/test_editor_boundary.py": {
-  "private": 4
- },
- "tests/core/test_graph/test_editor_value_steps.py": {
-  "private": 1
- },
- "tests/core/test_graph/test_graph_cleanup_releases_nodes.py": {
-  "private": 3
- },
- "tests/core/test_graph/test_graph_node.py": {
-  "private": 3
- },
- "tests/core/test_graph/test_graph_node_promotion.py": {
-  "private": 2
- },
- "tests/core/test_graph/test_graph_props_serialization.py": {
-  "private": 2
- },
- "tests/core/test_graph/test_layout_channel_moves.py": {
-  "private": 2
- },
- "tests/core/test_graph/test_port_declaration.py": {
-  "private": 1
- },
- "tests/core/test_graph/test_port_hidden.py": {
-  "private": 5
- },
- "tests/core/test_graph/test_previous_setup_copies.py": {
-  "private": 1
- },
- "tests/core/test_graph/test_stacking.py": {
-  "private": 1
- },
- "tests/core/test_graph/test_stage_graph.py": {
-  "private": 4
- },
- "tests/core/test_graph/test_store_strategy.py": {
-  "private": 4
- },
- "tests/core/test_graph/test_validation_readd.py": {
-  "private": 4
  },
  "tests/core/test_libraries/test_disable_library_folder_guard.py": {
   "call_asserts": 4,

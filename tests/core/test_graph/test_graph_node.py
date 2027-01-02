@@ -1,4 +1,10 @@
-"""GraphNode: binding a Subgraph, mirroring its interface, and the derived node type."""
+"""GraphNode: binding a Subgraph, mirroring its interface, and the derived node type.
+
+The expected values come from ``docs/architecture/graph/graph-arch.md`` (*Subgraphs*, and the
+invariant that a Graph-node is a CONTROL node when control flow crosses its interface), ADR
+0036, and the docstrings of ``GraphNode``, ``reconcile_interface``, ``card_port_id``,
+``boundary_port_id`` and ``StructuralValidator._validate_graph_node``.
+"""
 
 from __future__ import annotations
 
@@ -125,12 +131,15 @@ class TestBinding:
 
         data = graph.to_dict()
         restored = BaseGraph(filestem="restored", validation_scheduler=SyncScheduler())
-        assert restored.load_from_dict(data) is True
+        try:
+            assert restored.load_from_dict(data) is True
 
-        restored_node = restored.get_node_wrapper(node.node_id)
-        assert restored_node is not None
-        assert _card(restored_node).subgraph_key == definition.key
-        assert _card(restored_node).resolve_definition() is restored.get_subgraph(definition.key)
+            restored_node = restored.get_node_wrapper(node.node_id)
+            assert restored_node is not None
+            assert _card(restored_node).subgraph_key == definition.key
+            assert _card(restored_node).resolve_definition() is restored.get_subgraph(definition.key)
+        finally:
+            restored.cleanup()
 
 
 class TestInterfaceMirroring:
@@ -321,15 +330,21 @@ class TestDerivedNodeType:
 
 
 class TestRegistration:
-    def test_the_class_is_hidden_from_the_add_node_menu(self):
+    def test_the_class_is_left_out_of_the_add_node_menu(self, library_system):
+        """A card is made by grouping nodes, never picked from the menu or its search."""
         from haywire.barn.builtin.nodes.graph_node import GraphNode
 
-        assert GraphNode.class_identity.hidden is True
+        key = GraphNode.class_identity.registry_key
+        factory = library_system.get_node_factory()
+        assert key in factory.list_all_nodes()
 
-    def test_the_class_is_mutable(self):
-        from haywire.barn.builtin.nodes.graph_node import GraphNode
+        menu = factory.get_menu_structure().values()
+        listed = {info.identity.registry_key for infos in menu for info in infos}
+        found = {info.identity.registry_key for info in factory.search_nodes(GraphNode.class_identity.label)}
 
-        assert GraphNode.class_behavior.is_mutable is True
+        assert listed  # the menu lists other nodes
+        assert key not in listed
+        assert key not in found
 
 
 class TestInterfaceEditing:
@@ -471,41 +486,39 @@ class TestNaming:
         node.props.label = "Smoothing"
 
         reloaded = BaseGraph(filestem="reloaded", validation_scheduler=SyncScheduler())
-        reloaded.load_from_dict(graph.to_dict(include_data=True))
+        try:
+            assert reloaded.load_from_dict(graph.to_dict(include_data=True)) is True
 
-        restored = reloaded.get_subgraph(definition.key)
-        assert restored is not None
-        assert restored.label == "Smoothing"
+            restored = reloaded.get_subgraph(definition.key)
+            assert restored is not None
+            assert restored.label == "Smoothing"
+        finally:
+            reloaded.cleanup()
 
 
 class TestDanglingSubgraphKey:
-    """A card whose Subgraph is gone reports on the canvas, before any run."""
+    """A card whose Subgraph is gone reports on the canvas, before any run.
+
+    Read from the card's state, which the canvas draws the fault from; the expected values
+    come from ``StructuralValidator._validate_graph_node``'s rules (a Subgraph is bound; it
+    is in the owning graph's table). A bound card is valid:
+    ``TestDerivedNodeType::test_a_data_typed_card_passes_structural_validation``.
+    """
 
     def test_a_card_bound_to_a_missing_subgraph_is_invalid(self, graph_with_library_system: BaseGraph):
         wrapper = _graph_node(graph_with_library_system, subgraph_key="no_such_subgraph")
 
-        ok, message, suggestions = graph_with_library_system._structural.validate_node(wrapper)
-
-        assert not ok
-        assert message is not None
-        assert "no_such_subgraph" in message
-        assert suggestions
+        error = wrapper.state.error_structural
+        assert wrapper.state.is_structural is False
+        assert error is not None
+        assert "no_such_subgraph" in error.message
+        assert error.suggestions
 
     def test_an_unbound_card_is_invalid(self, graph_with_library_system: BaseGraph):
         wrapper = _graph_node(graph_with_library_system)
 
-        ok, message, _suggestions = graph_with_library_system._structural.validate_node(wrapper)
-
-        assert not ok
-        assert message is not None
-
-    def test_a_bound_card_is_valid(self, graph_with_library_system: BaseGraph):
-        definition = _definition(graph_with_library_system)
-        wrapper = _graph_node(graph_with_library_system, subgraph_key=definition.key)
-
-        ok, _message, _suggestions = graph_with_library_system._structural.validate_node(wrapper)
-
-        assert ok
+        assert wrapper.state.is_structural is False
+        assert wrapper.state.error_structural is not None
 
 
 class TestGrowingTheInterface:

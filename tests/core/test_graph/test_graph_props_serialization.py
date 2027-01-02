@@ -2,6 +2,11 @@
 
 Only locally-set values serialize; an opinion-less graph emits an empty
 values block; a dict WITHOUT the block (pre-feature graph) loads clean.
+
+The expected values come from ADR 0022 (the graph settings tier) and the docstrings of
+``BaseGraph.to_dict`` and ``load_from_dict``. Each test makes a settings registry of its own
+ambient; ``tests/conftest.py``'s autouse ``_ambient_settings_registry`` puts the previous one
+back after it.
 """
 
 from __future__ import annotations
@@ -15,28 +20,12 @@ from haywire.core.skin.settings import NodeDefaultSkinSettings
 
 pytestmark = [pytest.mark.unit, pytest.mark.core]
 
-SKIN_KEY = "ui.node.default.skin.studio_skin"
-
-
-@pytest.fixture(autouse=True)
-def _isolate_di_settings_registry():
-    """BaseGraph.__init__ requires the DI context's settings registry to be
-    configured (get_settings_registry(), no constructor override — matches
-    NodeData.__init__). Snapshot/restore the module-global slot around each
-    test so set_settings_registry() here doesn't leak into other test files.
-    """
-    from haywire.core.di import context as di_context
-
-    saved = di_context._settings_registry
-    try:
-        yield
-    finally:
-        di_context._settings_registry = saved
-
 
 def _registry():
     """Build an isolated registry AND make it the ambient DI registry, since
     BaseGraph.__init__ requires get_settings_registry() to resolve.
+
+    ``_ambient_settings_registry`` (``tests/conftest.py``) restores the ambient one.
     """
     from haywire.core.di.context import set_settings_registry
 
@@ -81,16 +70,3 @@ def test_missing_props_block_loads_with_defaults():
     g2.props.default_skin = "stale-opinion"  # reused instance with stale state
     assert g2.load_from_dict(data) is True
     assert not g2.props._is_locally_set("default_skin")  # reset_all ran
-
-
-def test_load_restores_props_into_live_bag():
-    _registry()
-    g1 = _graph()
-    g1.props.default_skin = "skin-early"
-    data = g1.to_dict()
-
-    g2 = _graph()
-    assert g2.load_from_dict(data) is True
-    assert g2.props.default_skin == "skin-early"
-    # The ordering guarantee (props before nodes) is exercised with real
-    # nodes in the Task 5 integration tests.

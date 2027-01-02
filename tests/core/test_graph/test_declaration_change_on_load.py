@@ -1,8 +1,16 @@
-"""Loading a graph whose file was saved against another declaration of a node's class."""
+"""Loading a graph whose file was saved against another declaration of a node's class.
+
+The expected values come from ADR 0076 (a graph file stores what differs from the code),
+ADR 0077 (a changed declaration resets the node) and ADR 0078 (a node follows its changed
+code where nothing conflicts), and the docstrings of ``BaseGraph.load_from_dict`` and
+``Editor.apply_previous_setup``. Every graph a test builds is released after it, with the
+session library system ambient while it runs.
+"""
 
 from __future__ import annotations
 
 import copy
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -28,8 +36,21 @@ def ledger():
     set_error_ledger(previous)
 
 
+_built: list[BaseGraph] = []
+"""The graphs ``_graph`` built for the running test; ``_released`` releases them after it."""
+
+
+@pytest.fixture(autouse=True)
+def _released(own_ambient_di) -> Iterator[None]:
+    yield
+    while _built:
+        _built.pop().cleanup()
+
+
 def _graph(name: str = "g") -> BaseGraph:
-    return BaseGraph(filestem=name, validation_scheduler=SyncScheduler())
+    graph = BaseGraph(filestem=name, validation_scheduler=SyncScheduler())
+    _built.append(graph)
+    return graph
 
 
 def _saved_with_a_set_value() -> tuple[dict[str, Any], str]:
@@ -148,7 +169,7 @@ def test_restore_puts_the_setup_on_the_ports_the_code_declares_now(library_syste
     )
 
     assert editor.apply_previous_setup([node_id]) is True
-    graph._validation.force_immediate_validation()
+    graph.force_validation()
 
     assert wrapper.node.ports["value_a"].get_value() == 4.5
     assert wrapper.node.props.label == "Mine"
@@ -170,7 +191,7 @@ def test_restore_keeps_a_port_the_user_grew(library_system):
     )
 
     assert editor.apply_previous_setup([source.node_id]) is True
-    loaded_graph._validation.force_immediate_validation()
+    loaded_graph.force_validation()
 
     assert wrapper.node.ports["grown"].label == "Grown"
 

@@ -1,4 +1,10 @@
-"""Moves and the canvas-size check lay a node out through a layout channel."""
+"""Moves and the canvas-size check lay a node out through a layout channel.
+
+The expected values come from the docstrings of ``LayoutChannel`` (the props fields a channel
+reads and writes), ``BaseGraph.move_node`` (a move writes the channel and resizes its
+canvas), ``BaseGraph.canvas_extent``, ``Editor.move_nodes_to``, ``Editor.move_nodes`` and
+``MoveNodesAction.can_merge``, and from the positions each test sets.
+"""
 
 from __future__ import annotations
 
@@ -68,15 +74,15 @@ def test_move_nodes_actions_do_not_merge_across_channels(graph_with_library_syst
 def test_canvas_size_reads_the_channel(graph_with_library_system):
     graph = graph_with_library_system
     wrapper = graph.create_node_wrapper(_key(), position=(0.0, 0.0))
-    wrapper.node.props.posY = 9000.0
-    wrapper.node.props.posX = 0.0
 
-    graph._check_canvas_size(SWAPPED)
+    # Across the swapped channel is down the patch: posY 9000, posX 0.
+    assert graph.move_node(wrapper.node_id, 9000.0, 0.0, SWAPPED)
     swapped_width, swapped_height = graph.canvas_extent(SWAPPED)
     assert swapped_width > _CANVAS_MIN_SIZE
     assert swapped_height == _CANVAS_MIN_SIZE
 
-    graph._check_canvas_size(PATCH)
+    # The same place, moved to in the patch, measures the patch.
+    assert graph.move_node(wrapper.node_id, 0.0, 9000.0, PATCH)
     assert graph.canvas_width == _CANVAS_MIN_SIZE
     assert graph.canvas_height > _CANVAS_MIN_SIZE
     assert graph.canvas_extent(SWAPPED) == (swapped_width, swapped_height)

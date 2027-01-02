@@ -1,9 +1,14 @@
-"""Editor value verbs: recorded as value steps, merged per owner, no-ops add nothing."""
+"""Editor value verbs: recorded as value steps, merged per owner, no-ops add nothing.
+
+The expected values come from ADR 0055 (every user edit takes the edit route) and the
+docstrings of ``Editor.set_property``, ``Editor.set_settings``, ``Editor.reset_settings`` and
+``IHistoryManager.snapshot`` (the history's rows, a pending step and a fence included).
+"""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
@@ -12,7 +17,7 @@ from haywire.core.graph.editor import Editor
 from haywire.core.graph.scheduler import SyncScheduler
 from haywire.core.graph.setting_owner import SettingOwner, setting_owner
 from haywire.core.undo.config import UndoConfig
-from haywire.core.undo.history_manager import HistoryManager
+from haywire.core.undo.origin import HistoryEntry
 
 pytestmark = pytest.mark.integration
 
@@ -29,10 +34,8 @@ def graph_and_editor(library_system) -> Iterator[tuple[BaseGraph, Editor]]:
     graph.cleanup()
 
 
-def _history(editor: Editor) -> list[Any]:
-    manager = cast(HistoryManager, editor.history_manager)
-    manager._flush_pending_actions()
-    return list(manager.history)
+def _history(editor: Editor) -> list[HistoryEntry]:
+    return editor.history_manager.snapshot()
 
 
 def _node(editor: Editor, key: str = PORT_NODE_KEY):
@@ -83,15 +86,13 @@ def test_an_unrecorded_no_op_adds_no_fence(graph_and_editor):
 
 
 def test_an_unrecorded_change_still_fences(graph_and_editor):
-    from haywire.core.undo.history_manager import Fence
-
     _, editor = graph_and_editor
     wrapper = _node(editor)
     current = wrapper.node.ports["value_a"].data.get_own_value()
 
     assert editor.set_property(wrapper.node_id, "value_a", current + 1, record=False) is True
 
-    assert isinstance(_history(editor)[-1], Fence)
+    assert _history(editor)[-1].kind == "fence"
     assert editor.can_undo() is False
 
 
