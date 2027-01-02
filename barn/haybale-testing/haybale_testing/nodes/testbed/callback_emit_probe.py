@@ -75,7 +75,7 @@ class CallbackEmitProbeNode(BaseNode):
         context: ExecutionContext,
         custom_name: bool,
         sequential_mode: bool,
-        edge_callbacks: dict,
+        edge_callback: dict[str, str],
         custom_callback_name: str,
         payload: float,
     ) -> str | None:
@@ -84,12 +84,12 @@ class CallbackEmitProbeNode(BaseNode):
             context.emit_callback(event_name=custom_callback_name, payload=payload_dict)
         else:
             if sequential_mode:
-                edge_callback = list(edge_callbacks.values())[self.callback_index]
-                self.callback_index = (self.callback_index + 1) % len(edge_callbacks)
-                context.emit_callback(event_name=edge_callback, payload=payload_dict)
+                name = list(edge_callback.values())[self.callback_index]
+                self.callback_index = (self.callback_index + 1) % len(edge_callback)
+                context.emit_callback(event_name=name, payload=payload_dict)
             else:
                 context.emit_callback(
-                    event_name=list(edge_callbacks.values()), payload=payload_dict, backlog=self.backlog
+                    event_name=list(edge_callback.values()), payload=payload_dict, backlog=self.backlog
                 )
 
         return "exec"

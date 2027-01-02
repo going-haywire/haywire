@@ -105,10 +105,11 @@ class CallbackEventNode(BaseNode):
             )
 
     def worker(self, context: ExecutionContext) -> str | None:
-        # Extract payload from trigger
+        # Callback Emit sends {"value": <its payload>}; an emit without a value leaves the outlet as it was.
         payload = context.trigger.payload if context.trigger else None
-
-        self.out("payload", payload)
+        value = (payload or {}).get("value")
+        if value is not None:
+            self.out("payload", value)
         return "triggered"
 
 
