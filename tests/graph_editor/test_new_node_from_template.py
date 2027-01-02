@@ -1,4 +1,4 @@
-"""A node made from a builtin Node template through the New Node flow.
+"""A node made from a Node template through the New Node flow.
 
 The flow's steps are covered by ``test_new_node_flow.py`` over fixture classes; this runs them
 from a real template, as the wizard lists it, into the session's node registry.
@@ -37,7 +37,12 @@ def _ports(wrapper) -> set[tuple[str, object, object]]:
 
 @pytest.mark.anyio
 @pytest.mark.parametrize(
-    "template_key", ["haywire-core:node:DataNodeTemplate", "haywire-core:node:ControlNodeTemplate"]
+    "template_key",
+    [
+        "haywire-core:node:DataNodeTemplate",
+        "haywire-core:node:ControlNodeTemplate",
+        "haybale-core:node:EmitterNodeTemplate",
+    ],
 )
 async def test_a_node_made_from_a_template_has_the_templates_ports(
     library_system, graph_with_library_system, target, dst_library, anyio_backend, template_key
