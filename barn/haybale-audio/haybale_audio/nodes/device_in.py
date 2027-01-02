@@ -251,15 +251,23 @@ class DeviceInNode(BaseNode):
         from haybale_audio.types.callback import AUDIO_CALLBACK
         from haybale_core.types import POOLED
 
-        self.add(EXEC.as_inlet("start", label="Start"))
-        self.add(EXEC.as_inlet("stop", label="Stop"))
+        self.add(EXEC.as_inlet("start", label="Start", description="Opens the device and starts recording"))
+        self.add(EXEC.as_inlet("stop", label="Stop", description="Stops recording and releases the device"))
         self.add(
             POOLED[AUDIO_CALLBACK].as_inlet(
-                "callbacks", label="Subscribers", description="Connect to an Audio Event node."
+                "callbacks",
+                label="Subscribers",
+                description="Connect the Listen outlet of each Audio Event to feed",
             )
         )
-        self.add(EXEC.as_outlet("started", label="Started"))
-        self.add(EXEC.as_outlet("stopped", label="Stopped"))
+        self.add(
+            EXEC.as_outlet(
+                "started",
+                label="Started",
+                description="Fires when recording starts, also when already recording",
+            )
+        )
+        self.add(EXEC.as_outlet("stopped", label="Stopped", description="Fires after Stop"))
 
     def post_init(self) -> None:
         self.hb_input: DeviceInput | None = None

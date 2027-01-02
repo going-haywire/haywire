@@ -37,24 +37,41 @@ class ForLoopNode(BaseNode):
 
     def init(self):
         # Control input - starts the loop
-        self.add(EXEC.as_inlet("execute", label="Execute"))
+        self.add(EXEC.as_inlet("execute", label="Execute", description="Starts the loop at Start"))
 
         # Loop parameters
-        self.add(INT.as_inlet("start", default=0, label="Start", widget=NumberWidget.config()))
+        self.add(
+            INT.as_inlet(
+                "start",
+                default=0,
+                label="Start",
+                description="First index, inclusive",
+                widget=NumberWidget.config(),
+            )
+        )
 
         self.add(
             INT.as_inlet(
                 "end",
                 default=10,
                 label="End",
+                description="Index the loop stops at, exclusive",
                 widget=NumberWidget.config(),
             )
         )
 
-        self.add(INT.as_inlet("step", default=1, label="Step", widget=NumberWidget.config()))
+        self.add(
+            INT.as_inlet(
+                "step",
+                default=1,
+                label="Step",
+                description="Added to the index each pass; negative counts down, 0 ends the loop at once",
+                widget=NumberWidget.config(),
+            )
+        )
 
         # Control input - break out of loop
-        self.add(EXEC.as_inlet("break_loop", label="Break"))
+        self.add(EXEC.as_inlet("break_loop", label="Break", description="Ends the loop and fires Stopped"))
 
         # Loop body outlet - executes on each iteration
         # needs_loopback=True tells the VM this is the loop body
@@ -62,22 +79,32 @@ class ForLoopNode(BaseNode):
             EXEC.as_outlet(
                 "loop_body",
                 label="Loop Body",
+                description="Fires once per index; the next pass starts when the body's flow returns",
                 needs_loopback=True,  # This outlet expects control to return
             )
         )
 
         # Current index outlet
-        self.add(INT.as_outlet("index", label="Index", default=0))
+        self.add(
+            INT.as_outlet(
+                "index",
+                label="Index",
+                description="The current index, written before each Loop Body",
+                default=0,
+            )
+        )
 
         # Completed outlet - executes when loop finishes
-        self.add(EXEC.as_outlet("completed", label="Completed", description="Signal the loop completed"))
+        self.add(
+            EXEC.as_outlet("completed", label="Completed", description="Fires when the index reaches End")
+        )
 
         # Stopped outlet - executes when Break ended the loop
         self.add(
             EXEC.as_outlet(
                 "stopped",
                 label="Stopped",
-                description="Signal if the loop was interruted and was never completed",
+                description="Fires when Break ended the loop before it reached End",
             )
         )
 

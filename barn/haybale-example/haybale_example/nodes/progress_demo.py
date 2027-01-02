@@ -50,14 +50,32 @@ class ProgressDemoNode(BaseNode):
     progress = bag(DemoProgress)
 
     def init(self):
-        self.add(EXEC.as_inlet("exec"))
-        self.add(EXEC.as_outlet("done"))
+        self.add(EXEC.as_inlet("exec", description="Runs the simulated jobs, then the finishing stage"))
+        self.add(EXEC.as_outlet("done", description="Fires when the run ends"))
 
-        self.add(INT.as_inlet("jobs", label="Jobs", default=4))
-        self.add(INT.as_inlet("steps", label="Steps per job", default=20))
-        self.add(FLOAT.as_inlet("step_ms", label="Step (ms)", default=40.0))
+        self.add(
+            INT.as_inlet(
+                "jobs", label="Jobs", description="Number of jobs to run; below 0 counts as 0", default=4
+            )
+        )
+        self.add(
+            INT.as_inlet(
+                "steps",
+                label="Steps per job",
+                description="Steps in each job; below 0 counts as 0",
+                default=20,
+            )
+        )
+        self.add(
+            FLOAT.as_inlet(
+                "step_ms",
+                label="Step (ms)",
+                description="How long each step sleeps, in milliseconds",
+                default=40.0,
+            )
+        )
 
-        self.add(INT.as_outlet("processed", label="Processed"))
+        self.add(INT.as_outlet("processed", label="Processed", description="Number of steps the run took"))
 
     def worker(self, context: ExecutionContext) -> str | None:
         jobs = max(int(self.value("jobs")), 0)

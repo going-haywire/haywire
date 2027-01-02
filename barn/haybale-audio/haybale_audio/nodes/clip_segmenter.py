@@ -174,17 +174,23 @@ class ClipSegmenterNode(BaseNode):
         from haybale_audio.types.clip_callback import CLIP_CALLBACK
         from haybale_core.types import POOLED
 
-        self.add(AUDIO_EXEC.as_inlet("add", label="Add"))
+        self.add(
+            AUDIO_EXEC.as_inlet(
+                "add",
+                label="Add",
+                description="Listens to the block on Audio; wire an Audio Event's Block Ready",
+            )
+        )
         self.add(EXEC.as_inlet("cut", label="Cut", description="End the open segment now and send it"))
         self.add(AUDIO.as_inlet("audio", label="Audio", description="Block to listen to"))
         self.add(
             POOLED[CLIP_CALLBACK].as_inlet(
                 "callbacks",
                 label="Subscribers",
-                description="Connect to the Clip Event nodes that get the clips.",
+                description="Connect the Listen outlet of each Clip Event that gets the clips",
             )
         )
-        self.add(AUDIO_EXEC.as_outlet("next", label="Next"))
+        self.add(AUDIO_EXEC.as_outlet("next", label="Next", description="Fires after each block Add took"))
 
     def post_init(self) -> None:
         self.hb_segmenter = Segmenter()

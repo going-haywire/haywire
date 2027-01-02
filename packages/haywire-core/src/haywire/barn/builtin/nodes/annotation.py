@@ -164,8 +164,8 @@ class AnnotationNode(BaseNode):
     def init(self) -> None:
         from haywire.barn.builtin.types import ADD, ANNOTATION, EXEC
 
-        self.add(EXEC.as_inlet("exec"))
-        self.add(EXEC.as_outlet("done"))
+        self.add(EXEC.as_inlet("exec", description="Passes control straight on to Done"))
+        self.add(EXEC.as_outlet("done", description="Fires each time Exec runs"))
         for side in self.SIDES:
             self._add_slot(side, 0, ADD[ANNOTATION])
 
@@ -246,10 +246,21 @@ class AnnotationNode(BaseNode):
         return max(used) + 1 if used else 0
 
     def _add_slot(self, side: str, index: int, itype: Any, origin: PortOrigin | None = None) -> None:
-        """Add one swinglet of *itype* at *index* on *side*."""
+        """Add one swinglet of *itype* at *index* on *side*: an open slot, or a grown arrow pin."""
+        from haywire.barn.builtin.types import ADD
+
         kwargs = {} if origin is None else {"origin": origin}
+        description = (
+            "Link another annotation here to draw an arrow; a new slot opens"
+            if issubclass(itype, ADD)
+            else "An arrow between this side of the card and another annotation"
+        )
         self.add(
             itype.as_swinglet(
-                id=f"{side}_{index}", label=f"{side.title()} {index}", on_connect="_grow", **kwargs
+                id=f"{side}_{index}",
+                label=f"{side.title()} {index}",
+                description=description,
+                on_connect="_grow",
+                **kwargs,
             )
         )

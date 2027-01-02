@@ -41,13 +41,27 @@ class TickEventNode(BaseNode):
 
     def init(self):
         # Callback outlet — broadcasts this node's listener ID
-        self.add(CALLBACK.as_outlet("listen_callback", label="Listen"))
+        self.add(
+            CALLBACK.as_outlet(
+                "listen_callback",
+                label="Listen",
+                description="Connect to the Trigger inlet of a Tick Emit or a Run Button",
+            )
+        )
 
         # Control output
-        self.add(EXEC.as_outlet("exec", label="Execute"))
+        self.add(
+            EXEC.as_outlet("exec", label="Execute", description="Fires on each trigger from the emitter")
+        )
 
         # Data output
-        self.add(FLOAT.as_outlet("delta_time", label="Delta Time"))
+        self.add(
+            FLOAT.as_outlet(
+                "delta_time",
+                label="Delta Time",
+                description="Seconds since the emitter's previous trigger; 0.016 when it sends none",
+            )
+        )
 
     def post_init(self):
         # A copy or a loaded graph restores the saved id; the listener publishes the id it listens on.

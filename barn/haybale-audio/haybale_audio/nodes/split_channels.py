@@ -30,8 +30,15 @@ class SplitChannelsNode(BaseNode):
     def init(self) -> None:
         from haybale_audio.types.audio import AUDIO
 
-        self.add(AUDIO.as_inlet("audio", label="Audio"))
-        self.add(ADD[AUDIO].as_outlet(id=f"{_PREFIX}0", label="Channel 0", on_connect="hb_resolve"))
+        self.add(AUDIO.as_inlet("audio", label="Audio", description="The block to split into channels"))
+        self.add(
+            ADD[AUDIO].as_outlet(
+                id=f"{_PREFIX}0",
+                label="Channel 0",
+                description="Connect to add an output for channel 0",
+                on_connect="hb_resolve",
+            )
+        )
 
     def hb_resolve(self, port, edge_wrapper) -> None:
         """Turn the open output into an audio output and add a new open one below it."""
@@ -42,12 +49,22 @@ class SplitChannelsNode(BaseNode):
 
         index = int(port.id[len(_PREFIX) :])
         with self.rejig(include=[port.id]):
-            self.add(AUDIO.as_outlet(id=port.id, label=f"Channel {index}", origin=PortOrigin.RESOLVED))
+            self.add(
+                AUDIO.as_outlet(
+                    id=port.id,
+                    label=f"Channel {index}",
+                    description=f"Channel {index} of the input, counted from 0, as a mono block",
+                    origin=PortOrigin.RESOLVED,
+                )
+            )
         # Indices are never reused: the number is the channel and part of every attached edge's id.
         next_index = max(self._indices()) + 1
         self.add(
             ADD[AUDIO].as_outlet(
-                id=f"{_PREFIX}{next_index}", label=f"Channel {next_index}", on_connect="hb_resolve"
+                id=f"{_PREFIX}{next_index}",
+                label=f"Channel {next_index}",
+                description=f"Connect to add an output for channel {next_index}",
+                on_connect="hb_resolve",
             )
         )
 

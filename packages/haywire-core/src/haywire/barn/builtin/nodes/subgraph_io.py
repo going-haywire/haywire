@@ -74,6 +74,9 @@ class _GrowsInterface(BaseNode):
     #: Subclass hook: name used in the "outside a Subgraph" assembly error.
     _BOUNDARY_LABEL: str
 
+    #: Subclass hook: the growing slot's description.
+    _SLOT_DESCRIPTION: str
+
     def _add_slot(self, index: int) -> None:
         """Add the growing slot at ``index``."""
         from haywire.barn.builtin.types import ADD
@@ -81,7 +84,14 @@ class _GrowsInterface(BaseNode):
         factory = ADD.as_inlet if self._SLOT_PORT_TYPE is PortType.INLET else ADD.as_outlet
         # The rail skin falls back to the port id when a label is blank, so the
         # slot names itself for what connecting to it does.
-        self.add(factory(id=f"{_SLOT_PREFIX}{index}", label="add", on_connect="hb_grow"))
+        self.add(
+            factory(
+                id=f"{_SLOT_PREFIX}{index}",
+                label="add",
+                description=self._SLOT_DESCRIPTION,
+                on_connect="hb_grow",
+            )
+        )
 
     def _next_slot_index(self) -> int:
         """One past the highest slot index in use."""
@@ -212,6 +222,7 @@ class SubgraphInputNode(_GrowsInterface):
     """
 
     _SLOT_PORT_TYPE = PortType.OUTLET
+    _SLOT_DESCRIPTION = "Link an interior inlet here to give the Graph-node an inlet of its type"
     _BOUNDARY_LABEL = "Subgraph Input"
 
     def init(self) -> None:
@@ -257,6 +268,7 @@ class SubgraphOutputNode(_GrowsInterface):
     """
 
     _SLOT_PORT_TYPE = PortType.INLET
+    _SLOT_DESCRIPTION = "Link an interior outlet here to give the Graph-node an outlet of its type"
     _BOUNDARY_LABEL = "Subgraph Output"
 
     def init(self) -> None:

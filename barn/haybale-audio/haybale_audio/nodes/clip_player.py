@@ -117,12 +117,20 @@ class ClipPlayerNode(BaseNode):
         from haybale_audio.types.callback import AUDIO_CALLBACK
         from haybale_core.types import POOLED
 
-        self.add(EXEC.as_inlet("start", label="Start"))
-        self.add(EXEC.as_inlet("stop", label="Stop"))
-        self.add(AUDIO_CLIP.as_inlet("clip", label="Clip", description="Audio clip to play"))
+        self.add(
+            EXEC.as_inlet(
+                "start",
+                label="Start",
+                description="Plays the clip on Clip; while playing, switches to it at once",
+            )
+        )
+        self.add(EXEC.as_inlet("stop", label="Stop", description="Ends playback; On Finish does not run"))
+        self.add(AUDIO_CLIP.as_inlet("clip", label="Clip", description="The clip the next Start plays"))
         self.add(
             POOLED[AUDIO_CALLBACK].as_inlet(
-                "callbacks", label="Subscribers", description="Connect to an Audio Event node."
+                "callbacks",
+                label="Subscribers",
+                description="Connect the Listen outlet of each Audio Event to feed",
             )
         )
         self.add(
@@ -132,8 +140,12 @@ class ClipPlayerNode(BaseNode):
                 description="Tick Event Listen outlets whose flows run when a clip has played to its end",
             )
         )
-        self.add(EXEC.as_outlet("started", label="Started"))
-        self.add(EXEC.as_outlet("stopped", label="Stopped"))
+        self.add(
+            EXEC.as_outlet(
+                "started", label="Started", description="Fires when playback starts or switches clips"
+            )
+        )
+        self.add(EXEC.as_outlet("stopped", label="Stopped", description="Fires after Stop"))
 
     def post_init(self) -> None:
         self.hb_pump: BlockPump | None = None

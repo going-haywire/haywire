@@ -31,8 +31,16 @@ class DataNodeTemplate(BaseNode):
     """
 
     def init(self):
-        self.add(FLOAT.as_inlet("x", label="X", widget=NumberWidget.config(), default=0.0))
-        self.add(FLOAT.as_outlet("result", label="Result"))
+        self.add(
+            FLOAT.as_inlet(
+                "x",
+                label="X",
+                description="The number to compute from",
+                widget=NumberWidget.config(),
+                default=0.0,
+            )
+        )
+        self.add(FLOAT.as_outlet("result", label="Result", description="The value computed from X"))
 
     def worker(self, context: ExecutionContext, x: float = 0.0) -> None:
         self.out("result", x)
