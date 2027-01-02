@@ -33,7 +33,7 @@ from tests.graph_editor.test_graph_editor_levels import (
     _in_group,
     _interior,
 )
-from tests.ui.user_wait import eventually
+from tests.ui.user_wait import eventually, quiet
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
@@ -118,8 +118,7 @@ async def test_an_edge_reveal_selects_the_edge_and_leaves_the_viewport(studio_us
 
     assert _active(opened) == (None, edge)
     assert len(heard) == 1
-    await eventually(lambda: _centred(sent), timeout_s=0.5)
-    assert not _centred(sent)
+    assert await quiet(lambda: _centred(sent), for_s=0.5)
 
 
 @pytest.mark.parametrize(

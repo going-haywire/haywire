@@ -62,6 +62,11 @@ If a visual pattern appears in more than one editor, it must be implemented via
 
 ## 2. Colour System
 
+A workbench theme sets every token of this section and of §4.5 (the compact fields)
+except the ones marked optional, which the studio does without. The optional tokens are
+listed in [`BaseTheme`](api/BaseTheme.md)`.optional_tokens`
+(`packages/haywire-core/src/haywire/ui/themes/workbench.py`); the marks below follow it.
+
 ### 2.1 Background Elevation
 
 Haywire uses colour-stepped elevation rather than box shadows. Each layer in the
@@ -137,6 +142,7 @@ and editor UI must use `var(--hw-border)` via inline style or an appropriate
 | --------------- | ----------------------------------------------------- |
 | `--hw-danger`   | Error, destructive, failure.                          |
 | `--hw-warning`  | Caution, attention.                                   |
+| `--hw-warning-dim` | A quieter caution: a note the user may act on later (`.hw-text-warning-dim`). |
 | `--hw-success`  | Confirmation, success state (indicators, labels).     |
 | `--hw-info`     | Informational, neutral attention.                     |
 | `--hw-positive` | Affirming action emphasis — confirm buttons, OK CTAs. |
@@ -173,15 +179,16 @@ mirroring the one panels get from `.hw-panel`.
 | `--hw-node-shadow`      | Node card drop shadow (only permitted `box-shadow` in the app)                                                             |
 | `--hw-edge-default`        | Edge colour where a pin gives none (the edge SVG's `color`, drawn as `currentColor`) |
 | `--hw-edge-selected`       | Glow of a selected edge |
-| `--hw-edge-selected-extra` | Not applied: a selected edge keeps its own width |
+| `--hw-edge-selected-extra` | Optional. Not applied: a selected edge keeps its own width |
 | `--hw-edge-glow-size`      | Optional blur length of a selected edge's glow (default `12px`) |
 | `--hw-edge-glow-strength`  | Optional opacity of a selected edge's glow, in percent (default `60%`) |
 | `--hw-edge-active`         | Ring of the two end dots on the single *active* edge, which keeps its own stroke; mutually exclusive with `--hw-node-active` |
-| `--hw-edge-active-extra`   | Not applied: an active edge keeps its own width |
+| `--hw-edge-active-extra`   | Optional. Not applied: an active edge keeps its own width |
 | `--hw-canvas-bg`        | Canvas background fill                                                                                                     |
 | `--hw-canvas-grid`      | Canvas grid dot/line colour                                                                                                |
 | `--hw-ghost-pin`        | Ghost/unconnected pin indicator colour (rgba, low opacity)                                                                 |
 | `--hw-danger-bg`        | Error node background fill (used by error skin)                                                                            |
+| `--hw-node-backdrop-blur` | Optional `backdrop-filter` of a translucent node card, a full filter value (`blur(10px)`; default `none`). Costly: see §9.6 and theme-canon |
 
 Edge states read the semantic status tokens: an invalid edge `--hw-danger`, a warning glow `--hw-warning`, drop targets `--hw-success` / `--hw-danger`. An edge's width and arrow head are graph settings, not tokens (ADR 0045).
 
@@ -1493,7 +1500,10 @@ a right-aligned action row. Cancel is flat/unstyled; the confirm button uses
 **`hui.action_row()`** — the right-aligned button row that ends any dialog,
 popup or flow step, and **`hui.confirm_button(label, on_click=None)`** — the
 `flat dense` button in `var(--hw-positive)` that carries out its intent.
-`dialog_actions` is built from the two.
+`dialog_actions` is built from the two. The row carries the class
+`hw-action-row`, by which a test finds a dialog's closing buttons by their
+place (`tests/ui/dialog_buttons.py`); a row of buttons that ends a dialog is
+always `hui.action_row()`, so the tests find it.
 
 ```python
 with hui.action_row():

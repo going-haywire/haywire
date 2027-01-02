@@ -34,7 +34,7 @@ from haywire.core.signals import (
 from haywire.core.undo.origin import StepOrigin
 from tests.access_stubs import TierStub
 from tests.graph_editor.real_editor import OpenGraph, open_graph_editor
-from tests.ui.user_wait import eventually
+from tests.ui.user_wait import eventually, quiet
 
 pytestmark = pytest.mark.integration
 
@@ -103,8 +103,7 @@ async def test_commands_before_the_first_draw_change_nothing(studio_user, studio
     _node(opened)
 
     _send(studio_user, opened, SelectAll, Copy, Cut, Duplicate, Delete, _paste(opened))
-    await eventually(lambda: _count(opened) != 1, timeout_s=0.5)
-    assert _count(opened) == 1
+    assert await quiet(lambda: _count(opened) != 1, for_s=0.5)
     assert not opened.wrapper.state.get_errors()
 
 
@@ -130,8 +129,7 @@ async def test_an_undo_with_nothing_to_undo_announces_no_change(studio_user, stu
     opened.session.subscribe(GraphDataMutated, announced.append)
 
     _send(studio_user, opened, Undo)
-    await eventually(lambda: bool(announced), timeout_s=0.5)
-    assert announced == []
+    assert await quiet(lambda: bool(announced), for_s=0.5)
 
     _node(opened)
     _send(studio_user, opened, Undo)
@@ -174,8 +172,7 @@ async def test_a_paste_without_a_pointer_position_adds_nothing(studio_user, stud
     _node(opened)
 
     _send(studio_user, opened, SelectAll, Copy, _paste(opened, position=None))
-    await eventually(lambda: _count(opened) == 2, timeout_s=0.5)
-    assert _count(opened) == 1
+    assert await quiet(lambda: _count(opened) != 1, for_s=0.5)
     assert not opened.wrapper.state.get_errors(), "the paste is declined, not failed"
 
 
@@ -232,8 +229,7 @@ async def test_a_locked_level_refuses_edits_until_it_is_unlocked(studio_user, st
     _node(opened)
 
     _send(studio_user, opened, ToggleLock, SelectAll, Delete)
-    await eventually(lambda: _count(opened) == 0, timeout_s=0.5)
-    assert _count(opened) == 1, "a locked level keeps its nodes"
+    assert await quiet(lambda: _count(opened) != 1, for_s=0.5), "a locked level keeps its nodes"
 
     _send(studio_user, opened, ToggleLock, Delete)  # the selection was kept while locked
     assert await eventually(lambda: _count(opened) == 0), "unlocked, Delete applies"
@@ -247,15 +243,13 @@ async def test_undo_and_redo_on_a_locked_level_change_nothing(studio_user, studi
     assert await eventually(lambda: _count(opened) == 0)
 
     _send(studio_user, opened, ToggleLock, Undo)
-    await eventually(lambda: _count(opened) == 1, timeout_s=0.5)
-    assert _count(opened) == 0, "locked, Undo keeps the deletion"
+    assert await quiet(lambda: _count(opened) != 0, for_s=0.5), "locked, Undo keeps the deletion"
 
     _send(studio_user, opened, ToggleLock, Undo)
     assert await eventually(lambda: _count(opened) == 1), "unlocked, Undo applies"
 
     _send(studio_user, opened, ToggleLock, Redo)
-    await eventually(lambda: _count(opened) == 0, timeout_s=0.5)
-    assert _count(opened) == 1, "locked, Redo keeps the node"
+    assert await quiet(lambda: _count(opened) != 1, for_s=0.5), "locked, Redo keeps the node"
 
 
 @pytest.mark.anyio
@@ -268,8 +262,10 @@ async def test_only_edit_access_changes_the_graph(studio_user, studio, tier, lev
     _node(opened)
 
     _send(studio_user, opened, SelectAll, Delete)
-    await eventually(lambda: _count(opened) == 0, timeout_s=0.5 if not edits else 5.0)
-    assert (_count(opened) == 0) is edits
+    if edits:
+        assert await eventually(lambda: _count(opened) == 0)
+    else:
+        assert await quiet(lambda: _count(opened) != 1, for_s=0.5)
 
 
 def _lock_button(user: Any) -> Any:
@@ -322,8 +318,7 @@ async def test_save_is_refused_below_edit(studio_user, studio, tmp_path, tier) -
     tier(AccessTier.OPERATE)
 
     _send(studio_user, opened, Save)
-    await eventually(lambda: not opened.entry.unsaved, timeout_s=0.5)
-    assert opened.entry.unsaved
+    assert await quiet(lambda: not opened.entry.unsaved, for_s=0.5)
 
 
 @pytest.mark.anyio
@@ -334,8 +329,10 @@ async def test_saving_a_macro_needs_admin(studio_user, studio, tmp_path, tier, l
     tier(level)
 
     _send(studio_user, opened, Save)
-    await eventually(lambda: not opened.entry.unsaved, timeout_s=5.0 if saves else 0.5)
-    assert (not opened.entry.unsaved) is saves
+    if saves:
+        assert await eventually(lambda: not opened.entry.unsaved)
+    else:
+        assert await quiet(lambda: not opened.entry.unsaved, for_s=0.5)
 
 
 # The header's Undo, Redo and Save buttons call the editor directly, past the wrapper's tier check
@@ -383,8 +380,7 @@ async def test_a_locked_level_hides_undo_and_refuses_a_click_in_flight(studio_us
     _send(studio_user, opened, ToggleLock)
     assert await eventually(lambda: not undo.visible)
     _click(studio_user, undo)
-    await eventually(lambda: _count(opened) == 1, timeout_s=0.5)
-    assert _count(opened) == 0
+    assert await quiet(lambda: _count(opened) != 0, for_s=0.5)
 
 
 @pytest.mark.anyio
@@ -406,5 +402,4 @@ async def test_a_save_click_after_losing_edit_access_is_refused(studio_user, stu
 
     tier(AccessTier.OPERATE)
     _click(studio_user, save)
-    await eventually(lambda: not opened.entry.unsaved, timeout_s=0.5)
-    assert opened.entry.unsaved
+    assert await quiet(lambda: not opened.entry.unsaved, for_s=0.5)

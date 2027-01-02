@@ -71,11 +71,7 @@ def error_render_detail(error: HaywireException) -> ui.element:
                 render_error_details(error, detail_container)
 
                 # Footer with close button
-                with (
-                    ui.row()
-                    .classes("justify-end w-full pt-3 mt-4")
-                    .style("border-top: 1px solid var(--hw-border);")
-                ):
+                with hui.action_row().classes("pt-3 mt-4").style("border-top: 1px solid var(--hw-border);"):
                     ui.button("Close", icon=hui.icon.close, on_click=close_popup).props("flat")
 
         # Register cleanup callback when popup is closed via other means

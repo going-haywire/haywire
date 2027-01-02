@@ -384,19 +384,30 @@ def _card_is(opened: OpenGraph) -> str:
 async def _what_a_macro_row_does(user: Any, studio: Any, prepare: Any, index: int) -> tuple[str, int]:
     """In an editor of its own, click the ``index``-th row of the Macro submenu.
 
-    Returns what the row did to the card, and how many rows the submenu has.
+    Returns what the row did (a flow opened, a notice told the user something, or what the card is
+    now), and how many rows the submenu has.
     """
     opened = await open_graph_editor(user, studio, nodes=[_BLUR], prepare=prepare)
     _ticked(opened)
     was = _card_is(opened)
+    notices = len(user.notify.messages)
     (card,) = opened.entry.graph.node_wrappers
     toolbar = await _toolbar(user, card)
     rows = _rows(_submenu(toolbar, hui.icon.macro), hui.icon.macro)
 
     _click(user, rows[index])
 
-    await eventually(lambda: bool(_flows_open(user, toolbar)) or _card_is(opened) != was, timeout_s=2.0)
-    return ("a flow opens" if _flows_open(user, toolbar) else _card_is(opened)), len(rows)
+    def answered() -> bool:
+        return (
+            bool(_flows_open(user, toolbar))
+            or _card_is(opened) != was
+            or len(user.notify.messages) > notices
+        )
+
+    assert await eventually(answered), f"row {index} of the Macro submenu did something"
+    if _flows_open(user, toolbar):
+        return "a flow opens", len(rows)
+    return (_card_is(opened) if _card_is(opened) != was else "a notice"), len(rows)
 
 
 async def _what_the_macro_rows_do(user: Any, studio: Any, prepare: Any = None) -> list[str]:
@@ -407,7 +418,11 @@ async def _what_the_macro_rows_do(user: Any, studio: Any, prepare: Any = None) -
 
 @pytest.mark.usefixtures("macros")
 async def test_a_macro_row_of_a_placement_edits_the_instance(studio_user, studio):
-    """The other row, the haystack's, opens the macro's own document and leaves the card alone."""
+    """The other row, the haystack's, leaves the card alone.
+
+    It opens the macro's own document; here it says why it can't, since the macro's library is not
+    installed.
+    """
     done = await _what_the_macro_rows_do(studio_user, studio)
     assert done.count("a modified instance") == 1
 

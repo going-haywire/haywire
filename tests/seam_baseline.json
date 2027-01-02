@@ -101,7 +101,7 @@
   "private": 2
  },
  "tests/barn/test_progress.py": {
-  "private": 7
+  "private": 1
  },
  "tests/barn/test_progress_demo_node.py": {
   "mocks": 1
@@ -117,9 +117,6 @@
  "tests/barn/test_questionnaire_form.py": {
   "private": 7
  },
- "tests/barn/test_settings_example.py": {
-  "private": 6
- },
  "tests/barn/test_split_path_node.py": {
   "mocks": 3
  },
@@ -130,7 +127,7 @@
  "tests/barn/test_widget_nodes.py": {
   "call_asserts": 3,
   "mocks": 3,
-  "private": 8
+  "private": 6
  },
  "tests/conftest.py": {
   "mocks": 1,
@@ -141,39 +138,37 @@
  },
  "tests/core/node/test_pin_menu_value_verbs.py": {
   "mocks": 4,
-  "private": 3
- },
- "tests/core/node/test_promote_demote.py": {
-  "mocks": 1,
   "private": 2
  },
+ "tests/core/node/test_promote_demote.py": {
+  "mocks": 1
+ },
  "tests/core/node/test_promoted_port_write_policy.py": {
-  "mocks": 1,
-  "private": 7
+  "mocks": 1
  },
  "tests/core/node/test_promoted_show_widget.py": {
-  "private": 6
+  "private": 4
  },
  "tests/core/node/test_promotion_e2e.py": {
-  "private": 6
+  "private": 4
  },
  "tests/core/node/test_promotion_own_value.py": {
-  "private": 3
+  "private": 2
  },
  "tests/core/node/test_promotion_reset_on_old_format.py": {
-  "private": 5
+  "private": 3
  },
  "tests/core/node/test_promotion_roundtrip.py": {
-  "private": 8
+  "private": 4
  },
  "tests/core/node/test_promotion_serialization.py": {
-  "private": 6
+  "private": 2
  },
  "tests/core/node/test_promotion_single_cell.py": {
-  "private": 16
+  "private": 9
  },
  "tests/core/node/test_promotion_storage_key.py": {
-  "private": 3
+  "private": 1
  },
  "tests/core/node/test_reroute_node.py": {
   "new": 1,
@@ -185,18 +180,15 @@
  "tests/core/settings/test_bag_node_ref.py": {
   "private": 2
  },
- "tests/core/settings/test_node_size_props.py": {
-  "private": 3
- },
  "tests/core/settings/test_promotable_eligibility.py": {
   "private": 6
  },
  "tests/core/settings/test_promote_demote_bag_api.py": {
   "mocks": 2,
-  "private": 13
+  "private": 9
  },
  "tests/core/settings/test_promoted_shared_cell.py": {
-  "private": 4
+  "private": 2
  },
  "tests/core/signals/test_bus_boundary.py": {
   "call_asserts": 1,
@@ -232,7 +224,7 @@
   "private": 9
  },
  "tests/core/test_edge/test_disconnect_semantics.py": {
-  "private": 3
+  "private": 2
  },
  "tests/core/test_edge/test_drain_inlet_edge.py": {
   "private": 4
@@ -248,9 +240,6 @@
  },
  "tests/core/test_edge/test_unlink_reveals_own_value.py": {
   "private": 8
- },
- "tests/core/test_execution/test_array_loops.py": {
-  "private": 1
  },
  "tests/core/test_execution/test_data_node_first_run.py": {
   "mocks": 3,
@@ -330,12 +319,6 @@
  "tests/core/test_graph/test_declaration_change_on_load.py": {
   "private": 2
  },
- "tests/core/test_graph/test_edge_carry.py": {
-  "private": 1
- },
- "tests/core/test_graph/test_edge_defaults.py": {
-  "private": 5
- },
  "tests/core/test_graph/test_edge_retyped_while_linking.py": {
   "private": 4
  },
@@ -343,7 +326,7 @@
   "private": 12
  },
  "tests/core/test_graph/test_edit_route.py": {
-  "private": 19
+  "private": 16
  },
  "tests/core/test_graph/test_edited_nodes.py": {
   "mocks": 2,
@@ -362,10 +345,10 @@
   "private": 3
  },
  "tests/core/test_graph/test_graph_node_promotion.py": {
-  "private": 3
+  "private": 2
  },
  "tests/core/test_graph/test_graph_props_serialization.py": {
-  "private": 4
+  "private": 2
  },
  "tests/core/test_graph/test_layout_channel_moves.py": {
   "private": 2
@@ -383,7 +366,7 @@
   "private": 10
  },
  "tests/core/test_graph/test_stacking.py": {
-  "private": 4
+  "private": 1
  },
  "tests/core/test_graph/test_stage_graph.py": {
   "private": 4
@@ -474,7 +457,7 @@
   "call_asserts": 1
  },
  "tests/core/test_node/test_base.py": {
-  "private": 2
+  "private": 1
  },
  "tests/core/test_node/test_companion_ports.py": {
   "private": 4
@@ -489,20 +472,14 @@
  "tests/core/test_node/test_hidden.py": {
   "private": 3
  },
- "tests/core/test_node/test_node_detail_collapse_tiers.py": {
-  "private": 8
- },
- "tests/core/test_node/test_node_layout_direction_graph_tier.py": {
-  "private": 6
- },
  "tests/core/test_node/test_node_lock_order.py": {
   "private": 5
  },
  "tests/core/test_node/test_node_props_bag_override.py": {
-  "private": 6
+  "private": 2
  },
  "tests/core/test_node/test_node_skin_graph_tier.py": {
-  "private": 9
+  "private": 2
  },
  "tests/core/test_node/test_on_class_reloaded.py": {
   "private": 8
@@ -523,7 +500,7 @@
   "private": 1
  },
  "tests/core/test_node/test_props_redraw.py": {
-  "private": 6
+  "private": 2
  },
  "tests/core/test_node/test_reload_previous_setup.py": {
   "private": 19
@@ -542,7 +519,7 @@
   "private": 13
  },
  "tests/core/test_reactive.py": {
-  "private": 43
+  "private": 10
  },
  "tests/core/test_registry/test_component_registry.py": {
   "private": 9
@@ -575,34 +552,25 @@
   "private": 3
  },
  "tests/core/test_settings/test_array_setting.py": {
-  "private": 6
+  "private": 2
  },
  "tests/core/test_settings/test_bag_accessor.py": {
-  "private": 5
+  "private": 2
  },
  "tests/core/test_settings/test_canonical_key.py": {
-  "private": 16
- },
- "tests/core/test_settings/test_cell_authoritative_read.py": {
-  "private": 1
- },
- "tests/core/test_settings/test_cell_subscription.py": {
-  "private": 11
- },
- "tests/core/test_settings/test_descriptor_map_cache.py": {
-  "private": 8
+  "private": 10
  },
  "tests/core/test_settings/test_edge_settings.py": {
-  "private": 7
+  "private": 2
  },
  "tests/core/test_settings/test_field_name_guard.py": {
   "private": 1
  },
  "tests/core/test_settings/test_graph_mirror.py": {
-  "private": 13
+  "private": 2
  },
  "tests/core/test_settings/test_graph_settings.py": {
-  "private": 19
+  "private": 10
  },
  "tests/core/test_settings/test_hot_reload.py": {
   "private": 2
@@ -614,55 +582,49 @@
   "private": 8
  },
  "tests/core/test_settings/test_mirror_cell_authoritative.py": {
-  "private": 16
+  "private": 6
  },
  "tests/core/test_settings/test_no_self_mirror.py": {
   "private": 3
  },
  "tests/core/test_settings/test_optional_setting.py": {
-  "private": 14
+  "private": 4
  },
  "tests/core/test_settings/test_persistent_setting.py": {
   "call_asserts": 1,
   "mocks": 1,
-  "private": 3
+  "private": 2
  },
  "tests/core/test_settings/test_promote_default.py": {
-  "private": 17
+  "private": 4
  },
  "tests/core/test_settings/test_promoted_keys.py": {
-  "private": 62
+  "private": 6
  },
  "tests/core/test_settings/test_promotion_channel.py": {
-  "private": 13
+  "private": 1
  },
  "tests/core/test_settings/test_registry_cells.py": {
   "private": 1
  },
- "tests/core/test_settings/test_rejig_from_subscription.py": {
-  "private": 2
- },
  "tests/core/test_settings/test_schema_rebasing.py": {
-  "private": 13
+  "private": 7
  },
  "tests/core/test_settings/test_schema_reregister_repopulate.py": {
   "private": 13
  },
- "tests/core/test_settings/test_setting_store.py": {
-  "private": 1
- },
  "tests/core/test_settings/test_settings.py": {
-  "private": 46
+  "private": 13
  },
  "tests/core/test_settings/test_settings_fields.py": {
-  "private": 3
+  "private": 2
  },
  "tests/core/test_settings/test_single_cell.py": {
   "new": 1,
-  "private": 55
+  "private": 8
  },
  "tests/core/test_settings/test_ui_state.py": {
-  "private": 73
+  "private": 19
  },
  "tests/core/test_signals/test_app_state_broadcast.py": {
   "call_asserts": 3,
@@ -681,7 +643,7 @@
   "private": 1
  },
  "tests/core/test_skin/test_stage_skin_fields.py": {
-  "private": 8
+  "private": 7
  },
  "tests/core/test_state/test_container.py": {
   "call_asserts": 4,
@@ -782,7 +744,7 @@
   "private": 1
  },
  "tests/core/test_undo/test_rebuild_nodes_action.py": {
-  "private": 11
+  "private": 10
  },
  "tests/core/test_undo/test_refusals.py": {
   "private": 4
@@ -798,13 +760,13 @@
   "private": 8
  },
  "tests/core/test_undo/test_value_actions.py": {
-  "private": 9
+  "private": 4
  },
  "tests/core/test_undo/test_value_history.py": {
   "private": 12
  },
  "tests/core/test_undo/test_value_steps.py": {
-  "private": 11
+  "private": 5
  },
  "tests/core/test_validation/test_visual_pins.py": {
   "new": 1
@@ -851,7 +813,7 @@
   "private": 29
  },
  "tests/farmhand/test_inspect_node_rows.py": {
-  "private": 25
+  "private": 24
  },
  "tests/farmhand/test_save_graph_macro_access.py": {
   "call_asserts": 4,
@@ -889,8 +851,7 @@
   "mocks": 6
  },
  "tests/image/test_save_image_node.py": {
-  "mocks": 3,
-  "private": 2
+  "mocks": 3
  },
  "tests/image/test_view_image_node.py": {
   "mocks": 1
@@ -1039,16 +1000,10 @@
  },
  "tests/ui/harness/routes.py": {
   "mocks": 9,
-  "private": 27
+  "private": 26
  },
  "tests/ui/harness/test_hover_tip.py": {
   "private": 1
- },
- "tests/ui/panel/test_promoted_row_state.py": {
-  "private": 1
- },
- "tests/ui/panel/test_ui_state_row_state.py": {
-  "private": 7
  },
  "tests/ui/skin/test_tooltip_triggers.py": {
   "private": 1

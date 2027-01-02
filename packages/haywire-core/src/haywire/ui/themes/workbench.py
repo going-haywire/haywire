@@ -31,8 +31,9 @@ class BaseTheme:
     itself. A name that is not a token is ignored, without an error.
 
     ``@theme(theme_type=...)`` decides where the values apply. A workbench theme
-    applies to the whole studio and sets every token: one it leaves out keeps the
-    previous theme's value after a switch, and has none at startup. A node theme
+    applies to the whole studio and sets every token but those in
+    ``optional_tokens``: one it leaves out keeps the previous theme's value after a
+    switch, and has none at startup. A node theme
     applies to node cards and sets only what it changes; the rest comes from the
     workbench theme, or from the node theme chosen for the graph or the studio.
 
@@ -47,6 +48,26 @@ class BaseTheme:
 
     class_identity: ClassVar[ThemeClassIdentity]
     class_library: ClassVar[LibraryIdentity]
+
+    optional_tokens: ClassVar[frozenset[str]] = frozenset(
+        {
+            "--hw-separator",
+            "--hw-slot-bar-bg-active",
+            "--hw-node-backdrop-blur",
+            "--hw-edge-selected-extra",
+            "--hw-edge-active-extra",
+            "--hw-edge-glow-size",
+            "--hw-edge-glow-strength",
+            "--hw-menu-row-text",
+            "--hw-menu-row-icon",
+            "--hw-menu-row-icon-size",
+            "--hw-menu-row-hover-bg",
+            "--hw-menu-row-font-size",
+            "--hw-menu-row-font-weight",
+            "--hw-menu-row-text-transform",
+        }
+    )
+    """The tokens, by CSS name, that a workbench theme may leave out; it sets every other token."""
 
     _fields: ClassVar[dict[str, _FieldProxy]] = {}
     _namespace: ClassVar[str] = ""
@@ -181,6 +202,9 @@ class BaseTheme:
         "compact_field_h": "--hw-compact-field-h",
         "compact_row_min_h": "--hw-compact-row-min-h",
     }
+
+    tokens: ClassVar[frozenset[str]] = frozenset(_CSS_TOKEN_MAP.values())
+    """Every token, by CSS name, that a theme can set; ``optional_tokens`` is a subset."""
 
     def __init_subclass__(cls, **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)

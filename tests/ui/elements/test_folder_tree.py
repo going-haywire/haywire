@@ -11,7 +11,6 @@ read is a real one with its permissions taken away, and a slow read is held at `
 
 from __future__ import annotations
 
-import os
 import sys
 import threading
 from pathlib import Path
@@ -103,14 +102,25 @@ def test_symlinked_dir_is_leaf(tmp_path: Path) -> None:
     assert "children" not in link
 
 
+def _can_list(folder: Path) -> bool:
+    try:
+        next(folder.iterdir(), None)
+    except PermissionError:
+        return False
+    return True
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX permissions")
-@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root reads any folder")
 def test_a_folder_that_cannot_be_read_has_no_children(tmp_path: Path) -> None:
     locked = tmp_path / "locked"
     locked.mkdir()
     (locked / "inner.txt").write_text("x")
     locked.chmod(0)
     try:
+        if _can_list(locked):
+            pytest.skip(
+                "the folder can still be listed with mode 0: run as root, or the file system ignores modes"
+            )
         model = FolderTreeModel(tmp_path)
     finally:
         locked.chmod(0o755)

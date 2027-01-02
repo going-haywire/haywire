@@ -31,7 +31,7 @@ from tests.graph_editor.real_editor import (
     open_graph_editor,
     open_with_inspector,
 )
-from tests.ui.user_wait import eventually
+from tests.ui.user_wait import eventually, quiet
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
@@ -131,8 +131,7 @@ async def test_a_card_field_writes_nothing_for_a_viewer(studio_user, studio, tie
     _type(studio_user, field, 9.0)
 
     assert _value_a(opened) == _A
-    await eventually(lambda: opened.entry.unsaved, timeout_s=0.5)
-    assert not opened.entry.unsaved
+    assert await quiet(lambda: opened.entry.unsaved, for_s=0.5)
 
 
 async def test_a_card_field_stays_writable_on_a_locked_level(studio_user, studio, tmp_path):

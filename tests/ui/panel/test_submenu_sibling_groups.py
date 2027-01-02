@@ -102,8 +102,7 @@ def _rows(form: Form) -> list[tuple[ui.element, FlyoutMenu]]:
 async def _hover(user: Any, row: ui.element, menu: FlyoutMenu) -> None:
     """Move the pointer onto ``row``, and wait until its flyout shows open."""
     send(user, row, "mouseenter")
-    await eventually(lambda: menu.value is True)
-    assert menu.value is True, "the row's flyout did not open on hover"
+    assert await eventually(lambda: menu.value is True), "the row's flyout did not open on hover"
 
 
 @pytest.mark.parametrize(
