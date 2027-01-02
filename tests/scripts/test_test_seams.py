@@ -50,7 +50,9 @@ def bag_tree(tmp_path: Path) -> tuple[Path, Path]:
     settings.parent.mkdir(parents=True)
     settings.write_text(
         "class Settings:\n"
+        '    """A bag. ``_announce(name)`` tells the panel; a node\'s ``self._on_scale`` hears it."""\n'
         "    def __init__(self): self._write_local()\n"
+        "    def _announce(self, name): pass\n"
         "    def _to_dict(self): return {}\n"
         "    def _write_local(self): pass\n"
         "    def _resolve(self): pass\n"
@@ -75,12 +77,13 @@ def bag_tree(tmp_path: Path) -> tuple[Path, Path]:
     return settings, tmp_path
 
 
-def test_the_bag_api_is_what_production_reads_from_outside_settings(bag_tree):
+def test_the_bag_api_is_what_settings_documents_or_production_reads_from_outside(bag_tree):
     settings, root = bag_tree
 
+    # _to_dict: read from outside; _announce: named by the Settings docstring, read nowhere.
     # _write_local: read only in its own file, on self, or from a test; _resolve: _NOT_BAG_API;
-    # _apply: no Settings method; __init__: a dunder.
-    assert bag_api(settings, [root / "packages", root / "barn"]) == {"_to_dict"}
+    # _apply, _on_scale: no Settings method; __init__: a dunder.
+    assert bag_api(settings, [root / "packages", root / "barn"]) == {"_to_dict", "_announce"}
 
 
 def test_a_bag_framework_method_is_not_counted(bag_tree):
@@ -90,11 +93,20 @@ def test_a_bag_framework_method_is_not_counted(bag_tree):
     assert not +count("assert bag._to_dict() == {}", exempt)
 
 
+def test_a_method_the_settings_docstring_names_is_not_counted(bag_tree):
+    settings, root = bag_tree
+    exempt = bag_api(settings, [root / "packages", root / "barn"])
+
+    # No production code reads _announce: the docstring alone makes it the bag's API.
+    assert not +count("bag._announce('scale')", exempt)
+
+
 @pytest.mark.parametrize(
     "source",
     [
         "bag._write_local(1)",  # a Settings method production reads only inside its file
         "editor._apply(action)",  # a private name no Settings method has
+        "node._on_scale(1)",  # a name the Settings docstring gives that no Settings method has
     ],
 )
 def test_other_private_reads_are_still_counted(bag_tree, source):

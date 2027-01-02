@@ -602,7 +602,7 @@
   "private": 6
  },
  "tests/core/test_settings/test_promotion_channel.py": {
-  "private": 4
+  "private": 1
  },
  "tests/core/test_settings/test_registry_cells.py": {
   "private": 1
@@ -624,7 +624,7 @@
   "private": 8
  },
  "tests/core/test_settings/test_ui_state.py": {
-  "private": 41
+  "private": 19
  },
  "tests/core/test_signals/test_app_state_broadcast.py": {
   "call_asserts": 3,
@@ -1004,12 +1004,6 @@
  },
  "tests/ui/harness/test_hover_tip.py": {
   "private": 1
- },
- "tests/ui/panel/test_promoted_row_state.py": {
-  "private": 1
- },
- "tests/ui/panel/test_ui_state_row_state.py": {
-  "private": 7
  },
  "tests/ui/skin/test_tooltip_triggers.py": {
   "private": 1

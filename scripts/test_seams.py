@@ -13,11 +13,12 @@ Four counts, each a rule of *V · Tests* in ``docs/reference/coding-standards.md
 A settings bag's attribute names are its fields, so every framework member on a bag starts with
 ``_`` (the *field-name rule*, ``docs/reference/glossary.md``, *Settings System*): ``bag._to_dict()``
 or ``bag._subscribe(cb)`` is the bag's API, not a private read. The script finds those names in
-the code each run, without importing ``haywire`` (it runs in CI's ``lint`` job): the ``_``
-methods, dunders left out, that ``class Settings`` defines in ``settings.py``, and of those the
-ones production code (``packages/`` and ``barn/``, ``tests`` folders left out) reads from
-outside that file on an object other than ``self`` or ``cls``. The exemption goes by name, so
-``_NOT_BAG_API`` drops a name whose only such reads are of another class's member of that name.
+the code each run, without importing ``haywire`` (it runs in CI's ``lint`` job): of the ``_``
+methods, dunders left out, that ``class Settings`` defines in ``settings.py``, those its
+docstring names and those production code (``packages/`` and ``barn/``, ``tests`` folders left
+out) reads from outside that file on an object other than ``self`` or ``cls``. The exemption
+goes by name, so ``_NOT_BAG_API`` drops a name whose only such reads are of another class's
+member of that name.
 
 ``tests/seam_baseline.json`` holds each file's counts. ``--check`` (CI) fails when a file's count
 rises above its baseline, or a file the baseline does not know has one. ``--update`` writes the
@@ -86,25 +87,29 @@ def _is_own(owner: ast.expr) -> bool:
     return isinstance(owner, ast.Name) and owner.id in ("self", "cls")
 
 
-def _settings_methods(source: str) -> set[str]:
-    """The ``_`` methods, dunders left out, that ``class Settings`` defines in ``source``."""
-    return {
-        member.name
-        for node in ast.parse(source).body
-        if isinstance(node, ast.ClassDef) and node.name == "Settings"
-        for member in node.body
-        if isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)) and _is_private(member.name)
-    }
+def _settings_methods(source: str) -> tuple[set[str], set[str]]:
+    """``class Settings``'s ``_`` methods in ``source``, dunders left out, and those its docstring names."""
+    methods: set[str] = set()
+    named: set[str] = set()
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.ClassDef) and node.name == "Settings":
+            methods |= {
+                member.name
+                for member in node.body
+                if isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)) and _is_private(member.name)
+            }
+            named |= set(re.findall(r"\b_[A-Za-z]\w*", ast.get_docstring(node) or ""))
+    return methods, named & methods
 
 
 def bag_api(settings: Path = SETTINGS, roots: Iterable[Path] = PRODUCTION) -> frozenset[str]:
     """A settings bag's framework members: the names a read of which a count leaves out.
 
-    The ``_`` methods of ``Settings`` in ``settings`` that a module under ``roots``, other than
-    ``settings`` itself and those in a ``tests`` folder, reads on an object other than ``self`` or
-    ``cls``, less ``_NOT_BAG_API``.
+    The ``_`` methods of ``Settings`` in ``settings`` that its docstring names, or that a module
+    under ``roots``, other than ``settings`` itself and those in a ``tests`` folder, reads on an
+    object other than ``self`` or ``cls``; less ``_NOT_BAG_API``.
     """
-    methods = _settings_methods(settings.read_text(encoding="utf-8"))
+    methods, named = _settings_methods(settings.read_text(encoding="utf-8"))
     if not methods:
         return frozenset()
     # Parse only the modules that name one: most don't, and parsing them all costs a second.
@@ -122,7 +127,7 @@ def bag_api(settings: Path = SETTINGS, roots: Iterable[Path] = PRODUCTION) -> fr
                 for node in ast.walk(ast.parse(source))
                 if isinstance(node, ast.Attribute) and node.attr in methods and not _is_own(node.value)
             }
-    return frozenset(read - _NOT_BAG_API.keys())
+    return frozenset((named | read) - _NOT_BAG_API.keys())
 
 
 def count(source: str, exempt: frozenset[str] = frozenset()) -> Counter[str]:

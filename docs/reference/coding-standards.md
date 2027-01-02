@@ -573,8 +573,8 @@ in CI, whose counts of private reads and `__new__` builds per file (`tests/seam_
 may only fall. The private count leaves out a settings bag's framework members
 (`bag._to_dict()`, `bag._subscribe(cb)`): by the
 [field-name rule](glossary.md#settings-system) they are the bag's API. They are the `_` methods
-of `Settings` that production code reads from outside `settings.py`, found in the code on each
-run. **Scope**: repo.
+of `Settings` that its docstring names or that production code reads from outside
+`settings.py`, found in the code on each run. **Scope**: repo.
 
 ### CS-V3 · A double stands only at the edge of the process
 
