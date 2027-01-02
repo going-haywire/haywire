@@ -42,15 +42,6 @@ class CallbackEventProbeNode(BaseNode):
                 )
             )
 
-        self.add(
-            STRING.as_config(
-                "thread_mode",
-                default="single",
-                label="Thread Mode",
-                widget=MenuWidget.config(properties={"options": ["single", "multi"]}),
-            )
-        )
-
         # Per-event-node queue mode. Lets tests drive the realtime
         # drop path through a real library event node, not a hand-built
         # CallbackEvent. "block" is the safe default; "drop" → DROP + depth-1.
