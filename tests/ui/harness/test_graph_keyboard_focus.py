@@ -80,7 +80,9 @@ def _wait_for_focus(page: Page, index: int) -> None:
         # container's scroll handler turns that scroll into a pan, so wait for both.
         return bool(state["idx"] == index and state["inView"] and state["scroll"] == [0, 0])
 
-    wait_until(page, focused_in_view)
+    assert wait_until(page, focused_in_view), (
+        f"NumberDrag {index} is not focused in view: {_focus_state(page)}"
+    )
 
 
 def _open(page: Page, harness) -> None:

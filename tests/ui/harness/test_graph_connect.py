@@ -135,10 +135,11 @@ def test_proximity_snap_commits_to_nearest_compatible_pin(page: Page, harness):
     inlet = _pin_center(page, "exec@PrintProbe")
     near_x, near_y = inlet["x"] - 25, inlet["y"] + 25  # empty canvas, within suggestion range
     page.mouse.move(near_x, near_y)
-    wait_until(page, lambda: page.evaluate(_WIRE_ENDS_OFF_PIN_EDGES) is not None)
+    assert wait_until(page, lambda: page.evaluate(_WIRE_ENDS_OFF_PIN_EDGES) is not None), (
+        "no preview or suggestion path near the inlet"
+    )
     # The wire and its suggestion run between the pins' edges, where the edge will be drawn.
     off = page.evaluate(_WIRE_ENDS_OFF_PIN_EDGES)
-    assert off is not None, "no preview or suggestion path near the inlet"
     assert max(off.values()) < 0.5, f"wire ends off their pins' edges (screen px): {off}"
     page.mouse.click(near_x, near_y)
     page.wait_for_selector("path[data-edge-id]")

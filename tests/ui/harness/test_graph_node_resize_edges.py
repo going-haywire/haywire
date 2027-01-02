@@ -51,7 +51,9 @@ def _grow_above(page: Page, pin_id: str, height: int) -> None:
     )
     # The ResizeObserver runs after the frame's rAF callbacks and queues the repaint for
     # the next frame, so the third frame runs after the repaint.
-    wait_until(page, lambda: page.evaluate("() => window.__hwMeasureStats.edgeRelayouts") >= 1)
+    assert wait_until(page, lambda: page.evaluate("() => window.__hwMeasureStats.edgeRelayouts") >= 1), (
+        "the grown row queued no edge repaint"
+    )
     next_frames(page, 3)
 
 

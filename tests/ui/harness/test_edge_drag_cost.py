@@ -84,16 +84,12 @@ def test_an_open_edge_drag_does_not_measure_every_pin_per_move(page: Page, harne
     page.mouse.move(spot["x"], spot["y"])
     page.mouse.down()
     page.mouse.up()
-    wait_until(
+    assert wait_until(
         page,
         lambda: page.evaluate(
             "() => !![...document.querySelectorAll('#connection-svg path')]"
             ".find(p => p.getAttribute('stroke-dasharray'))"
         ),
-    )
-    assert page.evaluate(
-        "() => !![...document.querySelectorAll('#connection-svg path')]"
-        ".find(p => p.getAttribute('stroke-dasharray'))"
     ), "clicking the pin opened no preview path — there is no wire to measure"
 
     page.evaluate("() => { window.__rects = 0; }")

@@ -107,7 +107,11 @@ def new_flow(env, **kwargs):
 
 
 def watch_for(registry, identity, plan) -> threading.Thread:
-    """Hand the registry a CREATED event once ``plan.path`` holds ``plan.source``, from another thread."""
+    """Hand the registry a CREATED event once ``plan.path`` holds ``plan.source``, from another thread.
+
+    If it never does, nothing is handed over: the flow's own wait for the registration runs
+    out, and the test's assertions on its outcome fail.
+    """
     path, source = plan.path, plan.source
 
     def _written() -> bool:
@@ -118,8 +122,9 @@ def watch_for(registry, identity, plan) -> threading.Thread:
             return False
 
     def _run():
-        wait_until(_written, timeout_s=30.0)
-        registry.event_dispatcher(FileChangeEvent(str(path), FileEventType.CREATED, identity, time.time()))
+        if wait_until(_written, timeout_s=30.0):
+            event = FileChangeEvent(str(path), FileEventType.CREATED, identity, time.time())
+            registry.event_dispatcher(event)
 
     thread = threading.Thread(target=_run)
     thread.start()

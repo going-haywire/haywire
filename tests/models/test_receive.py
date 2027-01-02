@@ -136,7 +136,9 @@ def test_cache_target_gets_a_fetch_record(models_env, tmp_path, http_server, mon
         platform="pytorch", type="pth", size=len(DATA), sha256=SHA, urls=(url,), files=(file,)
     )
     job_id = queue.enqueue(FetchSpec(entry=entry(), resource=resource), "tester")
-    wait_until(lambda: next(j for j in queue.jobs() if j.id == job_id).state == "failed")
+    assert wait_until(lambda: next(j for j in queue.jobs() if j.id == job_id).state == "failed"), (
+        "the fetch from the gone URL fails, so the file can be handed in"
+    )
     try:
         receiver = queue.begin_receive(job_id, "ignored.pth", "tester")
         receiver.write(DATA)

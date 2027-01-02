@@ -22,14 +22,15 @@ def wait_until(check: Callable[[], object], timeout_s: float = 10.0, interval_s:
     For a result a worker thread, a timer or a server delivers: how long that takes varies
     with the machine's load, so a fixed sleep is either too short or wasted. The timeout only
     bounds a failing run, so make it generous. Running out of time does not raise: the
-    test's own assertion then reports what is there.
+    ``assert`` in front of the call does, with its message, or the code branches on the
+    result. ``tests/test_user_wait.py`` fails a call whose result is dropped (CS-V9).
 
     Not for asserting that nothing happens: there a fixed sleep is the only choice.
 
     Example::
 
         runner.start()
-        wait_until(lambda: len(ran) == 3)
+        assert wait_until(lambda: len(ran) == 3), ran
         assert ran == ["a", "b", "c"]
     """
     deadline = time.monotonic() + timeout_s

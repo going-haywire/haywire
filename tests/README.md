@@ -325,9 +325,11 @@ and never assert how long something took:
 - `nav.next_frames(page, n)` — for work the page defers to
   `requestAnimationFrame` (an edge repaint, a cull pass).
 - A retrying `expect(locator)` assertion needs no wait in front of it at all.
-- `nav.wait_until(page, check)` polls any condition in the browser;
-  `tests.wait.wait_until(check)` in a plain test waiting on another thread, a
-  timer or a server.
+- `assert nav.wait_until(page, check), "…"` polls any condition in the browser;
+  `assert tests.wait.wait_until(check), "…"` in a plain test waiting on another thread, a
+  timer or a server. Neither raises: each returns `False` at its timeout, so its result is
+  asserted, or branched on where the code goes on either way (a watcher thread that
+  dispatches only once the file is written).
 - On the NiceGUI event loop (`user` and `studio_user` tests), `tests/ui/user_wait.py` has one
   wait for each kind of assertion, and each stands under an `assert`:
   - `assert await eventually(check), "…"` for something that must happen: it polls until
@@ -336,10 +338,10 @@ and never assert how long something took:
     refused edit, a menu that must not open): it watches `happened` for the time it names and
     returns `False` as soon as it comes true.
 
-  Neither raises. `tests/test_user_wait.py` fails any call of either whose result is dropped: a
-  wait nobody reads is a sleep that can't fail (CS-V9, #753). A test with both outcomes, a
-  parameter that allows or refuses, branches: `eventually` where it acts, `quiet` where it
-  must not.
+  Neither raises. `tests/test_user_wait.py` fails any call of these two or of either
+  `wait_until` whose result is dropped: a wait nobody reads is a sleep that can't fail
+  (CS-V9, #753, #768). A test with both outcomes, a parameter that allows or refuses,
+  branches: `eventually` where it acts, `quiet` where it must not.
 
 The condition you wait on must be false *before* the action, or the wait returns
 at once and the assertion races the app. Check it against the state you start

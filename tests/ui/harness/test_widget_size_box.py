@@ -254,14 +254,11 @@ def test_aspect_widget_grows_proportionally_with_the_card(page: Page, harness):
 
     before = _widget_box(page, nid)
     page.click('[data-testid="aspect-grow"]')  # size_adapt=manual, 520x420
-    wait_until(
+    assert wait_until(
         page,
         lambda: _slot_box(page, nid)["width"] >= 518.0
         and (not _is_selected(page, nid) or _widget_box(page, nid)["height"] > before["height"] + 20),
-    )
-
-    slot = _slot_box(page, nid)
-    assert slot["width"] >= 518.0, f"node did not take the manual width: {slot}"
+    ), f"node did not take the manual width, or its widget did not grow: {_slot_box(page, nid)}"
 
     # Clicking a control outside the canvas can drop the selection, and the
     # container collapses to max-height: 0 when it does.
@@ -290,7 +287,9 @@ def test_fixed_box_widget_widens_but_keeps_its_declared_height(page: Page, harne
     before = _widget_box(page, nid)
     page.click('[data-testid="fixed-grow"]')  # size_adapt=manual, 520x420
     # On the slot, not the widget: the click can drop the selection before the resize lands.
-    wait_until(page, lambda: _slot_box(page, nid)["width"] >= 518.0)
+    assert wait_until(page, lambda: _slot_box(page, nid)["width"] >= 518.0), (
+        f"node did not take the manual width: {_slot_box(page, nid)}"
+    )
     if not _is_selected(page, nid):
         _select(page, nid)
 
