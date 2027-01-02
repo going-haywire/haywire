@@ -29,7 +29,7 @@ haybale-models = { workspace = true }
 [dependency-groups]
 dev = [
     # Floors at the version in use: the floors CI job lowers the dev group too (ADR 0095).
-    "pytest>=9.1",
+    "pytest>=9.2",
     "pytest-cov>=7.0",
     "pytest-timeout>=2.4",
     "mypy>=2.1",

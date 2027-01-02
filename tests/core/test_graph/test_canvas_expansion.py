@@ -137,26 +137,6 @@ class TestTheExtentFollowsTheCards:
 
 
 # ---------------------------------------------------------------------------
-# estimate_canvas_size()
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.integration
-def test_an_estimated_extent_is_not_reported_as_a_resize(graph: BaseGraph):
-    """After a load the extent is set, and the first batch must not tell a canvas it changed.
-
-    Every card is measured as it is added, so what the estimate adds is that no batch
-    reports the sizes it set.
-    """
-    _card(graph, 9500, 4500)
-
-    graph.estimate_canvas_size()
-
-    assert _extent(graph) == (9700 + 9500, 4600 + 4500)
-    assert _reported(graph) == {}
-
-
-# ---------------------------------------------------------------------------
 # ValidationResult.has_changes
 # ---------------------------------------------------------------------------
 

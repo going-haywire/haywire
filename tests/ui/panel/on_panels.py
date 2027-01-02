@@ -6,7 +6,7 @@ test reads which panels a host drew, and in which order, off the page (``drawn``
 
 A registry is filled the way a library fills it: the panels' modules are files in a folder of a
 package under ``tmp_path``, and ``PanelRegistry.add_folder`` scans the folder (``PanelLibrary``,
-through the ``panel_library`` fixture of the folder's ``conftest.py``). Each module's source starts
+through the ``panel_library`` fixture of ``tests/ui/conftest.py``). Each module's source starts
 with ``LIBRARY_PRELUDE``, so it can declare surfaces with ids of its own (``surface_id``) and
 mark what its panels draw (``mark``).
 
