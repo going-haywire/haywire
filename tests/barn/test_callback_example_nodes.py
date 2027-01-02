@@ -39,7 +39,7 @@ def _emit_once(graph: Any, listener: Any, outlet: str, payload: float, arrived: 
     try:
         interpreter.start_execution()
         assert interpreter.dispatch_system_event(SystemEventType.BEGIN_PLAY) == 1
-        wait_until(arrived)
+        assert wait_until(arrived), "the callback never reached the listener"
     finally:
         interpreter.shutdown()
 
