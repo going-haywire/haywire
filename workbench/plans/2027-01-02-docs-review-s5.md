@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | planned 2027-01-02; decisions answered 2027-01-02 (1 b, 2 a, 3 a, 4 b, 5 a, 6 a); built 2027-01-02 in [PR-7 (docs-review)](https://github.com/going-haywire/haybale-docs-review/pull/7), live check passed in round 1 |
+| Status | planned 2027-01-02; decisions answered 2027-01-02 (1 b, 2 a, 3 a, 4 b, 5 a, 6 a); landed 2027-01-02 in [PR-7 (docs-review)](https://github.com/going-haywire/haybale-docs-review/pull/7), merge [f97ed54](https://github.com/going-haywire/haybale-docs-review/commit/f97ed54f7e63cab8771b7705fb125a510bcbec4e), CI [green](https://github.com/going-haywire/haybale-docs-review/actions/runs/53313400862), live check passed in round 1; S5 marked in the design's *Slices* table |
 | Issue | [#683](https://github.com/going-haywire/haywire/issues/683) (S5 of its slices; the last slice closes it) |
 | Design | [2026-12-16-docs-review-editor.md](2026-12-16-docs-review-editor.md), *Slices* S5; *The design, as decided*; round 1, 12 a and 13 a; round 1b, 9.3 a; round 2, 17.2 a, 18.1 a, 18.2 a, 20 a and 21 a |
 | Branch | going-haywire/haybale-docs-review `feat/s5-menu` (the code); core `docs/review-s5` (this plan, the design's table and its *Status*) |
@@ -181,6 +181,10 @@ its menu; the agent changes `mkdocs.yml` on disk with its own tools and the menu
 within a second; dragging the last page out of a section is refused, the page goes back and a
 notice says why. After each move the agent records `git diff mkdocs.yml` in the pull request:
 only the moved lines. The agent stops the studio once the rounds are recorded.
+
+Round 1 passed. It found one thing left for after S5: a drop aimed at the gap between two
+tabs lands in the deepest open list above the gap
+([Issue-8 (docs-review)](https://github.com/going-haywire/haybale-docs-review/issues/8)).
 
 ## Decisions
 

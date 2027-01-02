@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | decided 2026-12-24 (round 1, 2026-12-17: 1 c 2 b 3 a 4 a 5 a 6 a 7 a 8 a 10 b 12 a 13 a 14 b; round 1b: 9 b 9.1 a 9.2 a 9.3 a 11 c 15 a; round 2: 16 a 17.1 a 17.2 a 17.3 a 18.1 a 18.2 a 19 a 20 a 21 a 22.1 a 22.2 a); S0 and S1 landed 2026-12-25, S2 landed 2026-12-26, S3 landed 2026-12-27, S4 landed 2027-01-02, S5–S7 open |
+| Status | decided 2026-12-24 (round 1, 2026-12-17: 1 c 2 b 3 a 4 a 5 a 6 a 7 a 8 a 10 b 12 a 13 a 14 b; round 1b: 9 b 9.1 a 9.2 a 9.3 a 11 c 15 a; round 2: 16 a 17.1 a 17.2 a 17.3 a 18.1 a 18.2 a 19 a 20 a 21 a 22.1 a 22.2 a); S0 and S1 landed 2026-12-25, S2 landed 2026-12-26, S3 landed 2026-12-27, S4 and S5 landed 2027-01-02, S6–S7 open |
 | Issue | [#548](https://github.com/going-haywire/haywire/issues/548), follows the stopped artifact trial [#470](https://github.com/going-haywire/haywire/issues/470) (its log is the first input) |
 
 ## Problem
@@ -515,6 +515,6 @@ be created.
 | S2 Comment | anchors, threads, storage, re-anchoring, the outdated list | landed 2026-12-26 ([plan](2026-12-25-docs-review-s2.md)): [PR-4 (docs-review)](https://github.com/going-haywire/haybale-docs-review/pull/4), merge [23d27df](https://github.com/going-haywire/haybale-docs-review/commit/23d27df979ebde680c8ca6553406155d18dc7c4d), CI [green](https://github.com/going-haywire/haybale-docs-review/actions/runs/51963452188); live check passed in round 2 |
 | S3 Agent | Farmhand tools: list, reply, resolve, reveal, read a page (9) | landed 2026-12-27 ([plan](2026-12-26-docs-review-s3.md)): [PR-5 (docs-review)](https://github.com/going-haywire/haybale-docs-review/pull/5), merge [143c6ca](https://github.com/going-haywire/haybale-docs-review/commit/143c6ca1786f23860b6bbe01125ae1216eb9e5f4), CI [green](https://github.com/going-haywire/haybale-docs-review/actions/runs/52175081910); live check passed in round 1 |
 | S4 Edit | click a block to edit it, the whole-file raw mode, saving, a changed file redraws, blocks changed since the last commit marked; the agent's edit tool (9 b) | landed 2027-01-02 ([plan](2027-01-01-docs-review-s4.md)): [PR-6 (docs-review)](https://github.com/going-haywire/haybale-docs-review/pull/6), merge [22fccde](https://github.com/going-haywire/haybale-docs-review/commit/22fccde9903a8f8bbb6ad7fcf95469dd50368a38), CI [green](https://github.com/going-haywire/haybale-docs-review/actions/runs/53292707195); live check passed in round 1 |
-| S5 Menu | rearranging `nav:` | planned 2027-01-02 ([plan](2027-01-02-docs-review-s5.md)) |
+| S5 Menu | rearranging `nav:` | landed 2027-01-02 ([plan](2027-01-02-docs-review-s5.md)): [PR-7 (docs-review)](https://github.com/going-haywire/haybale-docs-review/pull/7), merge [f97ed54](https://github.com/going-haywire/haybale-docs-review/commit/f97ed54f7e63cab8771b7705fb125a510bcbec4e), CI [green](https://github.com/going-haywire/haybale-docs-review/actions/runs/53313400862); live check passed in round 1 |
 | S6 Single pages | other markdown of the checkout; generated pages read-only | open |
 | S7 Send to agent | the review library's button and haybale-agents' signal and claim (10 b, agents ◆ lead); haybale-agents becomes a dependency (22.2 a) | open |
