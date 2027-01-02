@@ -2,7 +2,7 @@
   "format_version": 6,
   "filestem": "path_demo",
   "created_at": "2026-12-12T16:06:51.566412",
-  "modified_at": "2026-12-12T16:06:51.571595",
+  "modified_at": "2027-01-02T15:05:30.554259",
   "requires": {
     "haybale-core": "0.6.11",
     "haybale-example": "0.6.11"
@@ -12,6 +12,7 @@
       "exec": {
         "kwargs": {
           "label": "Execute",
+          "description": "Fires once when execution starts",
           "id": "exec",
           "port_type": "outlet",
           "show_widget": "never"
@@ -23,6 +24,7 @@
       "timestamp": {
         "kwargs": {
           "label": "Start Time",
+          "description": "When execution started, in seconds since the epoch",
           "store_strategy": 4,
           "id": "timestamp",
           "port_type": "outlet",
@@ -37,6 +39,8 @@
     "haybale-core:node:PrintNode": {
       "exec": {
         "kwargs": {
+          "label": "Run",
+          "description": "Prints Message to the studio console",
           "id": "exec",
           "port_type": "inlet"
         },
@@ -46,6 +50,8 @@
       },
       "done": {
         "kwargs": {
+          "label": "Done",
+          "description": "Fires once the message is printed",
           "id": "done",
           "port_type": "outlet",
           "order": 1,
@@ -57,6 +63,7 @@
       },
       "message": {
         "kwargs": {
+          "description": "The text to print",
           "default": {
             "value": "Hello, World!"
           },

@@ -2,7 +2,7 @@
   "format_version": 6,
   "filestem": "execution_groups_live",
   "created_at": "2026-10-29T19:58:30.887840",
-  "modified_at": "2026-12-24T13:08:51.996607",
+  "modified_at": "2027-01-02T15:05:30.498443",
   "requires": {
     "haybale-core": "0.6.11"
   },
@@ -11,6 +11,7 @@
       "exec": {
         "kwargs": {
           "label": "Execute",
+          "description": "Fires once when execution starts",
           "id": "exec",
           "port_type": "outlet",
           "show_widget": "never"
@@ -22,6 +23,7 @@
       "timestamp": {
         "kwargs": {
           "label": "Start Time",
+          "description": "When execution started, in seconds since the epoch",
           "store_strategy": 4,
           "id": "timestamp",
           "port_type": "outlet",
@@ -36,6 +38,8 @@
     "haybale-core:node:LoggerNode": {
       "exec": {
         "kwargs": {
+          "label": "Run",
+          "description": "Logs Prepend followed by Message at the chosen severity",
           "id": "exec",
           "port_type": "inlet"
         },
@@ -45,6 +49,8 @@
       },
       "done": {
         "kwargs": {
+          "label": "Done",
+          "description": "Fires once the message is logged",
           "id": "done",
           "port_type": "outlet",
           "order": 1,
@@ -57,7 +63,7 @@
       "severity": {
         "kwargs": {
           "label": "Severity",
-          "description": "Log level this message is emitted at.",
+          "description": "Log level the message is logged at",
           "default": {
             "value": "INFO"
           },
@@ -86,6 +92,7 @@
       "prepend": {
         "kwargs": {
           "label": "Prepend",
+          "description": "Text put before Message, with no space between",
           "default": {
             "value": "My Message to you:"
           },
@@ -100,6 +107,7 @@
       },
       "message": {
         "kwargs": {
+          "description": "The text to log",
           "default": {
             "value": "Hello, World!"
           },
@@ -117,6 +125,7 @@
       "exec": {
         "kwargs": {
           "label": "Execute",
+          "description": "Fires when execution shuts down",
           "id": "exec",
           "port_type": "outlet",
           "show_widget": "never"
@@ -128,6 +137,7 @@
       "timestamp": {
         "kwargs": {
           "label": "Shutdown Time",
+          "description": "When shutdown began, in seconds since the epoch",
           "store_strategy": 4,
           "id": "timestamp",
           "port_type": "outlet",
@@ -143,6 +153,7 @@
       "in": {
         "kwargs": {
           "label": "In",
+          "description": "A value to show on the control and send on from Value",
           "store_strategy": 2,
           "id": "in",
           "port_type": "inlet",
@@ -156,6 +167,7 @@
       "value": {
         "kwargs": {
           "label": "Value",
+          "description": "The value set on the control, or the last one In brought",
           "store_strategy": 4,
           "widget_config": {
             "properties": {
@@ -176,6 +188,7 @@
       "start": {
         "kwargs": {
           "label": "Start",
+          "description": "Starts emitting ticks at Target FPS",
           "id": "start",
           "port_type": "inlet"
         },
@@ -186,6 +199,7 @@
       "stop": {
         "kwargs": {
           "label": "Stop",
+          "description": "Stops the ticks",
           "id": "stop",
           "port_type": "inlet",
           "order": 1
@@ -197,7 +211,7 @@
       "target_fps": {
         "kwargs": {
           "label": "Target FPS",
-          "description": "Targeted Frames per second - needs a start signal to be applied",
+          "description": "Ticks per second; a change applies at the next Start",
           "default": {
             "value": 60.0
           },
@@ -220,6 +234,7 @@
       "callback_names": {
         "kwargs": {
           "label": "Trigger",
+          "description": "Connect the Listen outlet of each Tick Event to run",
           "store_strategy": 2,
           "color": "#ff3c00",
           "id": "callback_names",
@@ -236,6 +251,7 @@
       "started": {
         "kwargs": {
           "label": "Started",
+          "description": "Fires after Start, also when already ticking",
           "id": "started",
           "port_type": "outlet",
           "order": 4,
@@ -248,6 +264,7 @@
       "stopped": {
         "kwargs": {
           "label": "Stopped",
+          "description": "Fires when Stop ended the ticks",
           "id": "stopped",
           "port_type": "outlet",
           "order": 5,
@@ -262,6 +279,7 @@
       "listen_callback": {
         "kwargs": {
           "label": "Listen",
+          "description": "Connect to the Trigger inlet of a Tick Emit or a Run Button",
           "id": "listen_callback",
           "port_type": "outlet",
           "show_widget": "never"
@@ -273,6 +291,7 @@
       "exec": {
         "kwargs": {
           "label": "Execute",
+          "description": "Fires on each trigger from the emitter",
           "id": "exec",
           "port_type": "outlet",
           "order": 1,
@@ -285,6 +304,7 @@
       "delta_time": {
         "kwargs": {
           "label": "Delta Time",
+          "description": "Seconds since the emitter's previous trigger; 0.016 when it sends none",
           "store_strategy": 4,
           "id": "delta_time",
           "port_type": "outlet",
