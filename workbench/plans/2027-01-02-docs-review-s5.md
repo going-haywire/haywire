@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | planned 2027-01-02; decisions 1–6 wait on the owner |
+| Status | planned 2027-01-02; decisions answered 2027-01-02 (1 b, 2 a, 3 a, 4 b, 5 a, 6 a) |
 | Issue | [#683](https://github.com/going-haywire/haywire/issues/683) (S5 of its slices; the last slice closes it) |
 | Design | [2026-12-16-docs-review-editor.md](2026-12-16-docs-review-editor.md), *Slices* S5; *The design, as decided*; round 1, 12 a and 13 a; round 1b, 9.3 a; round 2, 17.2 a, 18.1 a, 18.2 a, 20 a and 21 a |
 | Branch | going-haywire/haybale-docs-review `feat/s5-menu` (the code); core `docs/review-s5` (this plan, the design's table and its *Status*) |
@@ -251,6 +251,7 @@ only the moved lines. The agent stops the studio once the rounds are recorded.
    Recommended: a, the names follow S4's (`write(…, over=…)`, `PageChangedOnDisk`).
 
 Recommended: 1 b · 2 a · 3 a · 4 b · 5 a · 6 a.
+Answered by the owner 2027-01-02: **1 b · 2 a · 3 a · 4 b · 5 a · 6 a**.
 
 S5 comes as one pull request in going-haywire/haybale-docs-review, a commit per task below:
 the estimate is about 1,200 lines with tests, S3's size (1,207).
