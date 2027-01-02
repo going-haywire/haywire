@@ -302,9 +302,6 @@
  "tests/core/test_farmhand/test_registry.py": {
   "private": 7
  },
- "tests/core/test_graph/test_edges.py": {
-  "private": 12
- },
  "tests/core/test_libraries/test_disable_library_folder_guard.py": {
   "call_asserts": 4,
   "mocks": 1,
