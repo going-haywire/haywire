@@ -3,9 +3,44 @@
 from __future__ import annotations
 
 from haybale_audio.dsp.clip import ClipBuffer
-from haybale_audio.emitter import set_status
+from haybale_audio.emitter import post_setting
 from haybale_audio.value import AudioBlock
-from haywire.api import EXEC, FLOAT, STRING, BaseNode, ExecutionContext, LabelWidget, NodeType, Refusal, node
+from haywire.api import (
+    EXEC,
+    FLOAT,
+    STRING,
+    BaseNode,
+    ExecutionContext,
+    LabelWidget,
+    NodeSettings,
+    NodeType,
+    PortType,
+    Promotable,
+    Refusal,
+    StoreStrategy,
+    bag,
+    node,
+    setting,
+)
+
+
+class CollectClipSettings(NodeSettings):
+    """What the clip holds now."""
+
+    status = setting[STRING](
+        "Idle",
+        label="Status",
+        category="Collect",
+        description=(
+            "What the clip holds now: Idle, Collecting with its length, Full with the blocks dropped, "
+            "Sent with the length sent, or Empty. On the card by default; promote it to an outlet to "
+            "read it in the graph."
+        ),
+        widget=LabelWidget.config(),
+        promotable=Promotable.OUTLET | Promotable.CONFIG,
+        promote_default=PortType.CONFIG,
+        store=StoreStrategy.NEVER,
+    )
 
 
 @node(
@@ -39,6 +74,8 @@ class CollectClipNode(BaseNode):
         seconds: Length of the clip so far
     """
 
+    collect = bag(CollectClipSettings)
+
     def init(self) -> None:
         # reload: barn types are looked up fresh after a hot reload.
         from haybale_audio.types.audio import AUDIO
@@ -56,7 +93,6 @@ class CollectClipNode(BaseNode):
                 description="Longest clip kept; later blocks are dropped",
             )
         )
-        self.add(STRING.as_config("status", default="Idle", label="Status", widget=LabelWidget.config()))
         self.add(AUDIO_EXEC.as_outlet("next", label="Next"))
         self.add(EXEC.as_outlet("done", label="Done", description="Runs after Stop, once Clip is set"))
         self.add(AUDIO_CLIP.as_outlet("clip", label="Clip", description="The gathered audio"))
@@ -84,11 +120,11 @@ class CollectClipNode(BaseNode):
         if context.control_pin == "stop":
             clip = buffer.take()
             if clip is None:
-                set_status(self, "Empty")
+                post_setting(self, self.collect, "status", "Empty")
                 return None
             self.out("clip", clip)
             self.out("seconds", clip.duration)
-            set_status(self, f"Sent {clip.duration:.1f} s")
+            post_setting(self, self.collect, "status", f"Sent {clip.duration:.1f} s")
             return "done"
         if audio is None:
             raise Refusal("Collect Clip has no block to add: connect an Audio Event's Audio to Audio.")
@@ -96,7 +132,12 @@ class CollectClipNode(BaseNode):
         if buffer.add(audio):
             seconds = buffer.seconds
             self.out("seconds", seconds)
-            set_status(self, f"Collecting {seconds:.1f} s")
+            post_setting(self, self.collect, "status", f"Collecting {seconds:.1f} s")
         else:
-            set_status(self, f"Full at {buffer.seconds:.1f} s — {buffer.dropped} blocks dropped")
+            post_setting(
+                self,
+                self.collect,
+                "status",
+                f"Full at {buffer.seconds:.1f} s — {buffer.dropped} blocks dropped",
+            )
         return "next"

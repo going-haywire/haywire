@@ -9,6 +9,6 @@ Each `mark_*_dirty` restarts a graph's validation debounce (50 ms by default); t
 The cap keeps the graph updating, but a node that marks itself every frame still costs a batch, and a redraw of its card, every 250 ms:
 
 - `replace_warnings` redraws only when the warnings differ (`NodeWarning` is a frozen dataclass), so a warning that holds costs nothing. One that flaps, or whose text carries a counter or a time, marks the node at every change.
-- Per-frame news belongs in a value the card binds to, such as a status port (`set_status` in haybale-audio) or a progress field, which updates in place and marks nothing.
+- Per-frame news belongs in a value the card binds to, such as a status setting (`post_setting` in haybale-audio) or a progress field, which updates in place and marks nothing.
 
 Symptom: a running graph whose cards and panels update only in steps of a quarter second, while a node's warning keeps changing. `tests/core/test_graph/test_debounce_under_a_stream.py` drives the debounce and the cap on a simulated clock.

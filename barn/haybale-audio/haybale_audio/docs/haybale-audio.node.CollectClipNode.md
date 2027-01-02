@@ -33,7 +33,7 @@ Outputs:
 ## Config
 
 - **Max Seconds** · `FLOAT` — Longest clip kept; later blocks are dropped
-- **Status** · `STRING` — Text data
+- **Status** · `STRING` — What the clip holds now: Idle, Collecting with its length, Full with the blocks dropped, Sent with the length sent, or Empty. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Outlets
 
@@ -42,6 +42,11 @@ Outputs:
 - **Clip** · `AUDIO_CLIP` — The gathered audio
 - **Seconds** · `FLOAT` — Length of the clip so far
 
+## Settings
+
+- **Status** (collect) · default `'Idle'` — What the clip holds now: Idle, Collecting with its length, Full with the blocks dropped, Sent with the length sent, or Empty. On the card by default; promote it to an outlet to read it in the graph.
+
 ## Reference
 
-- Ports: `add` (`haybale-audio:type:AUDIO_EXEC`), `stop` (`haywire-core:type:EXEC`), `audio` (`haybale-audio:type:AUDIO`), `max_seconds` (`haywire-core:type:FLOAT`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`), `done` (`haywire-core:type:EXEC`), `clip` (`haybale-audio:type:AUDIO_CLIP`), `seconds` (`haywire-core:type:FLOAT`)
+- Ports: `add` (`haybale-audio:type:AUDIO_EXEC`), `stop` (`haywire-core:type:EXEC`), `audio` (`haybale-audio:type:AUDIO`), `max_seconds` (`haywire-core:type:FLOAT`), `next` (`haybale-audio:type:AUDIO_EXEC`), `done` (`haywire-core:type:EXEC`), `clip` (`haybale-audio:type:AUDIO_CLIP`), `seconds` (`haywire-core:type:FLOAT`), `collect.status` (`haywire-core:type:STRING`)
+- Settings: `collect.status`

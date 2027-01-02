@@ -123,11 +123,11 @@ def deliver_clip_to_subscribers(
 
 
 def set_status(node: Any, text: str) -> None:
-    """Show ``text`` on the node's ``status`` label, from any thread.
+    """Show ``text`` on the node's ``status`` config port, from any thread.
 
     The write goes through ``post_value``, so the label's widget updates on the graph's validation
     scheduler (the studio's event loop) and never on an audio thread. A node that is going away may
-    have no port or graph left.
+    have no port or graph left. A node whose status is a setting writes it with ``post_setting``.
     """
     try:
         node.post_value("status", text)
@@ -139,9 +139,9 @@ def set_status(node: Any, text: str) -> None:
 def post_setting(node: Any, settings: Any, field: str, value: Any) -> None:
     """Write ``value`` into the ``field`` setting of ``settings``, the node's bag, from any thread.
 
-    Like ``set_status``, the write runs on the graph's validation scheduler (the studio's event
-    loop), never on an audio thread: the setting's promoted port and the panel update there. A
-    node that is going away may have no graph left.
+    The write runs on the graph's validation scheduler (the studio's event loop), never on an audio
+    thread: the setting's promoted port and the panel update there. A node that is going away may
+    have no graph left.
 
     Example::
 

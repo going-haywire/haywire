@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 from collections import deque
 
-from haybale_audio.emitter import set_status
+from haybale_audio.emitter import post_setting
 from haybale_audio.value import AudioBlock
 from haywire.api import (
     CHOICES,
@@ -17,8 +17,10 @@ from haywire.api import (
     LabelWidget,
     NodeSettings,
     NodeType,
+    PortType,
     Promotable,
     Refusal,
+    StoreStrategy,
     bag,
     node,
     setting,
@@ -51,6 +53,19 @@ class ClipQueueSettings(NodeSettings):
         category="Queue",
         description="How many clips the queue holds; a Push to a full queue drops the oldest clip.",
         promotable=Promotable.CONFIG,
+    )
+    status = setting[STRING](
+        "Empty",
+        label="Status",
+        category="Queue",
+        description=(
+            "How many clips wait, and how many a full queue dropped. On the card by default; promote "
+            "it to an outlet to read it in the graph."
+        ),
+        widget=LabelWidget.config(),
+        promotable=Promotable.OUTLET | Promotable.CONFIG,
+        promote_default=PortType.CONFIG,
+        store=StoreStrategy.NEVER,
     )
 
 
@@ -99,7 +114,6 @@ class ClipQueueNode(BaseNode):
         self.add(EXEC.as_inlet("pop", label="Pop"))
         self.add(EXEC.as_inlet("clear", label="Clear"))
         self.add(AUDIO_CLIP.as_inlet("clip", label="Clip", description="The clip to push"))
-        self.add(STRING.as_config("status", default="Empty", label="Status", widget=LabelWidget.config()))
         self.add(EXEC.as_outlet("pushed", label="Pushed"))
         self.add(EXEC.as_outlet("popped", label="Popped"))
         self.add(EXEC.as_outlet("empty", label="Empty"))
@@ -141,7 +155,12 @@ class ClipQueueNode(BaseNode):
         else:
             return None
         self.out("count", count)
-        set_status(self, f"{count} clip{'s' if count != 1 else ''} waiting ({clips.dropped} dropped)")
+        post_setting(
+            self,
+            self.queue,
+            "status",
+            f"{count} clip{'s' if count != 1 else ''} waiting ({clips.dropped} dropped)",
+        )
         return outlet
 
 

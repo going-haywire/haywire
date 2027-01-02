@@ -45,7 +45,7 @@ Outputs:
 
 ## Config
 
-- **Status** · `STRING` — Text data
+- **Status** · `STRING` — The rate it converts from and to. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Outlets
 
@@ -55,8 +55,9 @@ Outputs:
 
 - **Sample Rate** (resample) · default `48000` — Samples per second of the delivered blocks.
 - **Quality** (resample) · default `'Fast'` — Fast costs about 0.25% of real time for stereo and is clean for speech and music.
+- **Status** (resample) · default `'Idle'` — The rate it converts from and to. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Reference
 
-- Ports: `write` (`haybale-audio:type:AUDIO_EXEC`), `audio` (`haybale-audio:type:AUDIO`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`)
-- Settings: `resample.target_rate`, `resample.quality`
+- Ports: `write` (`haybale-audio:type:AUDIO_EXEC`), `audio` (`haybale-audio:type:AUDIO`), `callbacks` (`haybale-core:type:POOLED`), `next` (`haybale-audio:type:AUDIO_EXEC`), `resample.status` (`haywire-core:type:STRING`)
+- Settings: `resample.target_rate`, `resample.quality`, `resample.status`
