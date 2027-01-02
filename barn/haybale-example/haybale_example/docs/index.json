@@ -78,11 +78,11 @@
     },
     {
       "path": "loop.haywire",
-      "size": 30520
+      "size": 32841
     },
     {
       "path": "path_demo.haywire",
-      "size": 13444
+      "size": 13810
     }
   ],
   "library": "haybale-example",
