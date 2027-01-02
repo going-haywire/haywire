@@ -7369,7 +7369,11 @@ change-detector test (<a href="#sources-for-tests">Google Testing Blog</a>).
 <code>inspect.getsourcelines</code> in <code>tests/</code> (<code>tests/ruff.toml</code>); a scan of a whole module for an
 invariant (its imports, its layering) keeps a <code>noqa</code> with its reason; <code>scripts/test_seams.py</code>
 in CI, whose counts of private reads and <code>__new__</code> builds per file (<code>tests/seam_baseline.json</code>)
-may only fall. <strong>Scope</strong>: repo.</p>
+may only fall. The private count leaves out a settings bag's framework members
+(<code>bag._to_dict()</code>, <code>bag._subscribe(cb)</code>): by the
+<a href="../glossary/#settings-system">field-name rule</a> they are the bag's API. They are the <code>_</code> methods
+of <code>Settings</code> that its docstring names or that production code reads from outside
+<code>settings.py</code>, found in the code on each run. <strong>Scope</strong>: repo.</p>
 <h3 id="cs-v3-a-double-stands-only-at-the-edge-of-the-process">CS-V3 · A double stands only at the edge of the process<a class="headerlink" href="#cs-v3-a-double-stands-only-at-the-edge-of-the-process" title="Permanent link">&para;</a></h3>
 <p>Fake what the test can't control: audio devices, the network, the clock, subprocesses,
 model downloads. Everything inside the process is real: a graph, a library system
