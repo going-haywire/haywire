@@ -1,4 +1,9 @@
-"""``EditRoute``: the level-mode gate in front of the ``Editor``."""
+"""``EditRoute``: the level-mode gate in front of the ``Editor``.
+
+The expected values come from the docstrings of ``EditRoute`` and ``Editor``, ADR 0055
+(every user edit takes the edit route) and the level modes of ``haywire.core.access``.
+The graph holds its clock, so a test reads the marks an edit made by draining it.
+"""
 
 from __future__ import annotations
 
@@ -12,11 +17,11 @@ from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.edit_route import EditRoute
 from haywire.core.graph.editor import Editor
 from haywire.core.graph.properties import GraphProperties
-from haywire.core.graph.scheduler import ThreadingTimerScheduler
 from haywire.core.graph.setting_owner import setting_owner
-from haywire.core.graph.types import ChangeReason
+from haywire.core.graph.types import ChangeReason, ValidationResult
 from haywire.core.undo.config import UndoConfig
 from tests.conftest import make_node
+from tests.core.test_graph.graph_setup import HeldScheduler
 
 pytestmark = pytest.mark.integration
 
@@ -26,17 +31,25 @@ _SETTINGS_NODE = "haybale-testing:node:SettingsProbeNode"
 
 
 def _held_graph() -> BaseGraph:
-    return BaseGraph(
-        filestem="g", validation_scheduler=ThreadingTimerScheduler(), validation_delay_ms=60_000
-    )
+    return BaseGraph(filestem="g", validation_scheduler=HeldScheduler())
 
 
 @pytest.fixture
-def held_graph(library_system) -> Iterator[BaseGraph]:
+def held_graph(own_ambient_di) -> Iterator[BaseGraph]:
     graph = _held_graph()
     yield graph
-    graph._validation.clear()
     graph.cleanup()
+
+
+def _drained(graph: BaseGraph) -> list[ValidationResult]:
+    """The batches that draining ``graph`` tells its subscribers: none when nothing was marked."""
+    seen: list[ValidationResult] = []
+    graph.subscribe_to_validation(seen.append)
+    try:
+        graph.force_validation()
+    finally:
+        graph.unsubscribe_from_validation(seen.append)
+    return seen
 
 
 @pytest.fixture
@@ -83,7 +96,6 @@ def test_the_editor_is_read_at_each_call(held_graph: BaseGraph, editor: Editor, 
         assert first.node.ports["value_a"].data.get_own_value() == 1.0
         assert second.node.ports["value_a"].data.get_own_value() == 2.0
     finally:
-        other_graph._validation.clear()
         other_graph.cleanup()
 
 
@@ -108,13 +120,12 @@ def test_a_write_below_its_minimum_changes_nothing(held_graph: BaseGraph, route:
 
 def test_set_port_writes_and_marks(held_graph: BaseGraph, route: EditRoute):
     wrapper = make_node(held_graph, _ADD)
-    held_graph._validation.force_immediate_validation()
+    held_graph.force_validation()
 
     assert route.set_port(wrapper.node_id, "value_a", 4.0, minimum=LevelMode.OPERATE) is True
 
     assert wrapper.node.ports["value_a"].data.get_own_value() == 4.0
-    result = held_graph._validation.force_immediate_validation()
-    assert result is not None
+    (result,) = _drained(held_graph)
     assert result.nodes == {wrapper.node_id: ChangeReason.NODE_VALUE_CHANGED}
 
 
@@ -122,7 +133,7 @@ def test_edit_mode_records_and_operate_does_not(
     held_graph: BaseGraph, editor: Editor, route: EditRoute, mode: _Mode
 ):
     wrapper = make_node(held_graph, _ADD)
-    held_graph._validation.force_immediate_validation()
+    held_graph.force_validation()
     port = wrapper.node.ports["value_a"]
 
     mode.value = LevelMode.OPERATE
@@ -142,9 +153,25 @@ def merging_editor(held_graph: BaseGraph, library_system) -> Editor:
     return Editor(held_graph, library_system.get_node_factory(), undo_config=config)
 
 
+def test_a_routes_repeated_writes_to_one_field_amend_one_step(held_graph: BaseGraph, merging_editor: Editor):
+    """``EditRoute``'s docstring: its repeated writes to one field amend one step."""
+    wrapper = make_node(held_graph, _ADD)
+    held_graph.force_validation()
+    port = wrapper.node.ports["value_a"]
+    route = EditRoute(lambda: merging_editor, lambda: LevelMode.EDIT)
+    start = port.data.get_own_value()
+
+    route.set_port(wrapper.node_id, "value_a", 1.0, minimum=LevelMode.OPERATE)
+    route.set_port(wrapper.node_id, "value_a", 2.0, minimum=LevelMode.OPERATE)
+
+    assert merging_editor.undo() is True
+    assert port.data.get_own_value() == start
+    assert merging_editor.can_undo() is False
+
+
 def test_two_routes_never_merge(held_graph: BaseGraph, merging_editor: Editor):
     wrapper = make_node(held_graph, _ADD)
-    held_graph._validation.force_immediate_validation()
+    held_graph.force_validation()
     port = wrapper.node.ports["value_a"]
     a = EditRoute(lambda: merging_editor, lambda: LevelMode.EDIT)
     b = EditRoute(lambda: merging_editor, lambda: LevelMode.EDIT)
@@ -162,7 +189,7 @@ def test_two_routes_never_merge(held_graph: BaseGraph, merging_editor: Editor):
 
 def test_an_operate_write_between_edit_writes_splits_the_run(held_graph: BaseGraph, merging_editor: Editor):
     wrapper = make_node(held_graph, _ADD)
-    held_graph._validation.force_immediate_validation()
+    held_graph.force_validation()
     port = wrapper.node.ports["value_a"]
     edit = EditRoute(lambda: merging_editor, lambda: LevelMode.EDIT)
     operate = EditRoute(lambda: merging_editor, lambda: LevelMode.OPERATE)
@@ -191,7 +218,7 @@ def test_the_mode_is_read_at_each_write(held_graph: BaseGraph, route: EditRoute,
 
 def test_a_setting_write_and_reset_reach_the_document_bag(held_graph: BaseGraph, route: EditRoute):
     wrapper = make_node(held_graph, _SETTINGS_NODE)
-    held_graph._validation.force_immediate_validation()
+    held_graph.force_validation()
     bag = cast(Any, wrapper.node).example
 
     assert route.set_setting(bag, "persistent_value", 5.0, minimum=LevelMode.EDIT) is True
@@ -242,23 +269,21 @@ def test_a_non_operable_port_is_refused_in_operate(held_graph: BaseGraph, route:
     assert port.data.get_own_value() == 2.0
 
 
-def test_a_non_operable_setting_is_refused_in_operate(
-    held_graph: BaseGraph, route: EditRoute, mode: _Mode, monkeypatch: pytest.MonkeyPatch
-):
-    wrapper = make_node(held_graph, _SETTINGS_NODE)
-    bag = cast(Any, wrapper.node).example
-    descriptor = type(bag)._settings_descriptors()["persistent_value"]
-    monkeypatch.setattr(descriptor, "_operable", False)
-    before = bag.persistent_value
+def test_a_reset_of_a_non_operable_setting_needs_edit(held_graph: BaseGraph, route: EditRoute, mode: _Mode):
+    """The annotation's text is ``operable=False``: below ``EDIT`` a reset is refused like a write."""
+    from haywire.barn.builtin.nodes.annotation import AnnotationNode
+
+    wrapper = make_node(held_graph, AnnotationNode.class_identity.registry_key)
+    bag = cast(Any, wrapper.node).annotation
+    assert route.set_setting(bag, "text", "Hello", minimum=LevelMode.OPERATE) is True
 
     mode.value = LevelMode.OPERATE
-    assert route.set_setting(bag, "persistent_value", 7.0, minimum=LevelMode.OPERATE) is False
-    assert route.reset_setting(bag, "persistent_value", minimum=LevelMode.OPERATE) is False
-    assert bag.persistent_value == before
+    assert route.reset_setting(bag, "text", minimum=LevelMode.OPERATE) is False
+    assert bag.text == "Hello"
 
     mode.value = LevelMode.EDIT
-    assert route.set_setting(bag, "persistent_value", 7.0, minimum=LevelMode.OPERATE) is True
-    assert bag.persistent_value == 7.0
+    assert route.reset_setting(bag, "text", minimum=LevelMode.OPERATE) is True
+    assert bag.text == ""
 
 
 def test_an_operable_target_keeps_its_minimum(held_graph: BaseGraph, route: EditRoute, mode: _Mode):
@@ -275,7 +300,7 @@ def test_the_annotation_text_needs_edit(
     from haywire.barn.builtin.nodes.annotation import AnnotationNode
 
     wrapper = make_node(held_graph, AnnotationNode.class_identity.registry_key)
-    held_graph._validation.force_immediate_validation()
+    held_graph.force_validation()
     bag = cast(Any, wrapper.node).annotation
 
     mode.value = LevelMode.OPERATE
@@ -285,8 +310,7 @@ def test_the_annotation_text_needs_edit(
     mode.value = LevelMode.EDIT
     assert route.set_setting(bag, "text", "Hello", minimum=LevelMode.OPERATE) is True
     assert bag.text == "Hello"
-    result = held_graph._validation.force_immediate_validation()
-    assert result is not None
+    (result,) = _drained(held_graph)
     assert result.graph is ChangeReason.GRAPH_CONTENT_CHANGED
     assert editor.can_undo() is True
     editor.undo()
@@ -359,7 +383,7 @@ def test_a_port_that_never_stores_is_written_without_a_step_or_mark(
     from haywire.core.types.enums import StoreStrategy
 
     wrapper = make_node(held_graph, _ADD)
-    held_graph._validation.force_immediate_validation()
+    held_graph.force_validation()
     port = wrapper.node.ports["value_a"]
     port.store_strategy = StoreStrategy.NEVER
 
@@ -367,7 +391,7 @@ def test_a_port_that_never_stores_is_written_without_a_step_or_mark(
 
     assert port.data.get_own_value() == 4.0
     assert editor.can_undo() is False
-    assert held_graph._validation.force_immediate_validation() is None
+    assert _drained(held_graph) == []
 
 
 def test_a_setting_the_graph_does_not_save_is_written_without_a_step_or_mark(
@@ -376,7 +400,7 @@ def test_a_setting_the_graph_does_not_save_is_written_without_a_step_or_mark(
     from haywire.barn.builtin.types import PROGRESS
 
     wrapper = make_node(held_graph, _FOR_EACH_FILE)
-    held_graph._validation.force_immediate_validation()
+    held_graph.force_validation()
     bars = cast(Any, wrapper.node).progress
     busy = PROGRESS(active=True, label="x")
 
@@ -384,7 +408,7 @@ def test_a_setting_the_graph_does_not_save_is_written_without_a_step_or_mark(
 
     assert bars.main == busy
     assert editor.can_undo() is False
-    assert held_graph._validation.force_immediate_validation() is None
+    assert _drained(held_graph) == []
 
 
 def test_a_port_promoted_from_an_unsaved_setting_is_written_without_a_step_or_mark(
@@ -393,11 +417,11 @@ def test_a_port_promoted_from_an_unsaved_setting_is_written_without_a_step_or_ma
     from haywire.barn.builtin.types import PROGRESS
 
     wrapper = make_node(held_graph, _FOR_EACH_FILE)
-    held_graph._validation.force_immediate_validation()
+    held_graph.force_validation()
     busy = PROGRESS(active=True, label="x")
 
     assert route.set_port(wrapper.node_id, "progress.main", busy, minimum=LevelMode.OPERATE) is True
 
     assert cast(Any, wrapper.node).progress.main == busy
     assert editor.can_undo() is False
-    assert held_graph._validation.force_immediate_validation() is None
+    assert _drained(held_graph) == []
