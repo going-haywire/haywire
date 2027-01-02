@@ -224,6 +224,15 @@ class TestAValueEditInsideIsSavedNotReassembled:
         assert all(r.requires_save() and not r.requires_reassembly() for r in seen)
         assert all(card.node_id not in r.nodes for r in seen)
 
+    def test_a_repaint_inside_leaves_the_host_alone(self, inline_card):
+        """A bare repaint saves nothing, and an off-stage node cannot show on the card."""
+        graph, definition, _card, interior = inline_card
+        seen = _record(graph)
+
+        definition.request_node_redraw(interior.node_id)
+
+        assert seen == []
+
     def test_interior_structure_edit_still_reassembles(self, inline_card):
         """A batch that reassembles the interior redraws the card, whose pins may have changed."""
         graph, definition, card, _interior = inline_card

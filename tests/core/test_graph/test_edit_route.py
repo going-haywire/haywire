@@ -153,6 +153,22 @@ def merging_editor(held_graph: BaseGraph, library_system) -> Editor:
     return Editor(held_graph, library_system.get_node_factory(), undo_config=config)
 
 
+def test_a_routes_repeated_writes_to_one_field_amend_one_step(held_graph: BaseGraph, merging_editor: Editor):
+    """``EditRoute``'s docstring: its repeated writes to one field amend one step."""
+    wrapper = make_node(held_graph, _ADD)
+    held_graph.force_validation()
+    port = wrapper.node.ports["value_a"]
+    route = EditRoute(lambda: merging_editor, lambda: LevelMode.EDIT)
+    start = port.data.get_own_value()
+
+    route.set_port(wrapper.node_id, "value_a", 1.0, minimum=LevelMode.OPERATE)
+    route.set_port(wrapper.node_id, "value_a", 2.0, minimum=LevelMode.OPERATE)
+
+    assert merging_editor.undo() is True
+    assert port.data.get_own_value() == start
+    assert merging_editor.can_undo() is False
+
+
 def test_two_routes_never_merge(held_graph: BaseGraph, merging_editor: Editor):
     wrapper = make_node(held_graph, _ADD)
     held_graph.force_validation()

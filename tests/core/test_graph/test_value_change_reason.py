@@ -12,21 +12,17 @@ exactly that: saved, never reassembled. The expected values are the docstrings o
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass
 
 import pytest
 
 from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.scheduler import SyncScheduler
-from haywire.core.graph.subgraph import SubgraphDefinition
 from haywire.core.graph.types import ChangeReason, ValidationResult
-from haywire.core.node.node_wrapper import NodeWrapper
+from haywire.core.graph.validation import ValidationManager
 from tests.conftest import make_node
 from tests.core.test_graph.graph_setup import HeldScheduler
 
 _VALUE_REASONS = [ChangeReason.NODE_VALUE_CHANGED, ChangeReason.GRAPH_CONTENT_CHANGED]
-_OUTPUT = "haywire-core:node:SubgraphOutputNode"
-_CARD = "haywire-core:node:GraphNode"
 
 
 def _add_float_key() -> str:
@@ -73,61 +69,31 @@ def test_requires_reassembly_ignores_saved_but_structureless_changes() -> None:
 # =============================================================================
 
 
-@dataclass
-class _Host:
-    graph: BaseGraph
-    definition: SubgraphDefinition
-    interior: NodeWrapper
-
-
-@pytest.fixture
-def held_host(own_ambient_di) -> Iterator[_Host]:
-    """A host carrying a Graph-node over a Subgraph, both on a clock that never fires.
-
-    The Subgraph adopts its host's scheduler, so each ``definition.force_validation()``
-    runs one interior batch, and the card's report waits in the host until the test
-    drains it.
-    """
-    from haywire.barn.builtin.nodes.graph_node import SUBGRAPH_KEY, GraphNode
-
-    graph = BaseGraph(filestem="host", validation_scheduler=HeldScheduler())
-    definition = graph.add_subgraph(SubgraphDefinition(key="sg", label="Group"))
-    make_node(definition, _OUTPUT)
-    interior = make_node(definition, _add_float_key())
-    card = make_node(graph, _CARD, node_data={"store": {SUBGRAPH_KEY: "sg"}})
-    assert isinstance(card.node, GraphNode)
-    card.node.reconcile_interface()
-    graph.force_validation()
-    yield _Host(graph, definition, interior)
-    graph.cleanup()
-
-
-def _structure_edit(host: _Host) -> None:
-    make_node(host.definition, _add_float_key())
-    host.definition.force_validation()
-
-
-def _value_edit(host: _Host) -> None:
-    host.interior.mark_value_edited()
-    host.definition.force_validation()
-
-
-@pytest.mark.integration
+@pytest.mark.unit
 @pytest.mark.parametrize(
-    "edits",
-    [(_structure_edit, _value_edit), (_value_edit, _structure_edit)],
+    "marks",
+    [
+        (ChangeReason.GRAPH_REQUIRE_REASSEMBLY, ChangeReason.GRAPH_CONTENT_CHANGED),
+        (ChangeReason.GRAPH_CONTENT_CHANGED, ChangeReason.GRAPH_REQUIRE_REASSEMBLY),
+    ],
     ids=["value after structure", "structure after value"],
 )
-def test_a_value_edit_never_cancels_a_pending_reassembly(held_host: _Host, edits) -> None:
-    """Both land in the host's one window; whichever comes first, the host reassembles."""
-    seen: list[ValidationResult] = []
-    held_host.graph.subscribe_to_validation(seen.append)
+def test_a_content_change_never_cancels_a_pending_reassembly(marks: tuple[ChangeReason, ...]) -> None:
+    """Both land in one window of the host when its interior edits structure and a value.
 
-    for edit in edits:
-        edit(held_host)
-    held_host.graph.force_validation()
+    Read on a ``ValidationManager`` of its own: through a real card the host cannot show
+    it, since an interior structure edit also revalidates the card, which reassembles the
+    host whatever its graph mark holds. A node's repaint lets the forced batch run, as a
+    graph mark alone runs none (``force_immediate_validation``).
+    """
+    manager = ValidationManager(BaseGraph(filestem="host"), scheduler=HeldScheduler())
+    for reason in marks:
+        manager.mark_graph_dirty(reason)
+    manager.mark_node_dirty("n1", ChangeReason.NODE_REDRAW_REQUESTED)
 
-    (result,) = seen
+    result = manager.force_immediate_validation()
+
+    assert result is not None
     assert result.graph is ChangeReason.GRAPH_REQUIRE_REASSEMBLY
 
 
