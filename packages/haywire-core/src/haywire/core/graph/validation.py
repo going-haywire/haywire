@@ -231,14 +231,17 @@ class ValidationManager:
     def force_immediate_validation(self) -> ValidationResult | None:
         """Run a validation batch now and cancel any pending debounced run.
 
+        A graph mark with no node or edge dirty runs a batch too, so subscribers
+        hear it now and no mark stays queued with no run scheduled.
+
         Returns:
-            The batch result, or ``None`` when no node and no edge is dirty —
-            a graph-only dirty mark on its own runs no batch.
+            The batch result, or ``None`` when nothing is dirty: no node, no
+            edge and no graph mark.
         """
         with self._validation_lock:
             self._cancel_scheduled()
 
-            if not self._dirty_nodes and not self._dirty_edges:
+            if not self._dirty_nodes and not self._dirty_edges and self._dirty_graph is None:
                 return None
 
             return self._validate_batch()

@@ -26,6 +26,7 @@ from haywire.core.graph.scheduler import ThreadingTimerScheduler
 from haywire.core.graph.subgraph import SubgraphDefinition
 from haywire.core.graph.types import ChangeReason
 from tests.conftest import make_node
+from tests.core.test_graph.graph_setup import HeldScheduler
 from tests.wait import wait_until
 
 if TYPE_CHECKING:
@@ -106,6 +107,47 @@ def test_moving_a_node_inside_reports_to_the_host(card_over_a_subgraph):
     definition.move_node(interior.node_id, 123.0, 456.0)
 
     assert wait_until(lambda: any(result.requires_save() for result in seen))
+
+
+@pytest.fixture
+def held_card(own_ambient_di):
+    """A host debounced on a held timer, carrying a Graph-node whose Subgraph adopts that timer.
+
+    Nothing validates until ``force_validation``, so a test sees exactly which flush carries a mark.
+    """
+    from haywire.barn.builtin.nodes.graph_node import SUBGRAPH_KEY
+
+    graph = BaseGraph(filestem="Held", validation_scheduler=HeldScheduler())
+    definition = graph.add_subgraph(SubgraphDefinition(key="sg", label="Group"))
+    make_node(definition, _OUTPUT)
+    interior = make_node(definition, _ADD_FLOAT)
+    card = make_node(graph, _CARD, node_data={"store": {SUBGRAPH_KEY: "sg"}})
+    cast("GraphNode", card.node).reconcile_interface()
+    graph.force_validation()
+    yield graph, card, interior
+    graph.cleanup()
+
+
+def test_a_forced_flush_leaves_no_content_change_behind(held_card):
+    """A save flushes first; a graph-only mark it left queued made the saved file unsaved later (#786).
+
+    The flush may report the change or drop it, which is the owner's choice in #786, but never leave it
+    for a later batch.
+    """
+    graph, card, interior = held_card
+    seen = _record(graph)
+
+    interior.mark_value_edited()
+    graph.force_validation()
+    flushed = list(seen)
+    # An unrelated repaint of the host, as the next redraw after a save would be.
+    graph.request_node_redraw(card.node_id)
+    graph.force_validation()
+
+    assert [r.graph for r in flushed] in ([], [ChangeReason.GRAPH_CONTENT_CHANGED])
+    repaint = seen[len(flushed) :]
+    assert [r.nodes for r in repaint] == [{card.node_id: ChangeReason.NODE_REDRAW_REQUESTED}]
+    assert not any(r.requires_save() for r in repaint)
 
 
 def test_growing_an_interface_reaches_the_card(card_over_a_subgraph):
