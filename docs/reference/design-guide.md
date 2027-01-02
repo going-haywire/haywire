@@ -563,7 +563,7 @@ with ui.column().classes("w-full gap-0 compact-fields"):
 | ------------------------ | ------- | --------------------------------------- |
 | `--hw-compact-field-h`   | 26px    | Fixed input height for compact widgets; a chip select's minimum. |
 | `--hw-max-label-width`   | 9rem    | The widest an `sf-label` gets; set on a row or any ancestor. |
-| `--hw-compact-gap`       | 1px     | Vertical gap between compact rows.      |
+| `--hw-compact-gap`       | 0.25rem | Vertical gap between compact rows.      |
 | `--hw-compact-row-min-h` | 28px    | Minimum row height in compact mode.     |
 
 **Chip selects grow.** A select with `use-chips` keeps the compact height while its
