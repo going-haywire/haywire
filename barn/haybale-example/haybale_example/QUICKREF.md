@@ -5,7 +5,6 @@
 - `haybale-example:node:CallbackEventNode` — Callback Event — Listens for custom callbacks from other flows  _tags: callback, listen, event, custom_
 - `haybale-example:node:FillDemoNode` — Fill Demo — Edits a solid/linear/radial fill and outputs it as a CSS value.  _tags: fill, gradient, colour, color, css, example_
 - `haybale-example:node:MathOperationNode` — Math Operation — Applies the chosen operation (add, subtract, multiply, divide) to two float values.  _tags: math, value, single, basic, operation_  **DEPRECATED**
-- `haybale-example:node:MergedCallbackEventNode` — Merged Callback Event — Listens for a specified number of callbacks from other flows  _tags: callback, listen, event, custom_
 - `haybale-example:node:PathDemoNode` — Path Demo — Picks files and folders inside volumes and shows where they are on this machine.  _tags: path, file, folder, volume, picker, example_
 - `haybale-example:node:ProgressDemoNode` — Progress Demo — Simulates slow work and shows its progress on the card: overall, per job, final stage.  _tags: progress, busy, bar, example_
 

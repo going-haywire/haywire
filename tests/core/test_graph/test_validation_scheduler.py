@@ -102,3 +102,27 @@ def test_a_subgraph_of_a_graph_with_no_scheduler_keeps_the_timer(graphs):
 
     assert wait_until(lambda: batches.seen), "the timer never ran the batch"
     assert batches.seen[0] is not threading.current_thread()
+
+
+def test_every_subgraph_of_a_tree_adopts_its_hosts_scheduler(graphs):
+    """A Subgraph nested before its outer one joins a host validates on the host's scheduler (#785).
+
+    A deeper Subgraph reaches its own host through a Graph-node card just as
+    the direct child does, so it needs the same thread for the reason
+    ``test_a_subgraph_adopts_its_hosts_scheduler`` gives. The tree grows
+    either way: a tree attached whole, and a Subgraph added into one that
+    already sits in the host.
+    """
+    host = BaseGraph("host", validation_scheduler=SyncScheduler())
+    graphs.append(host)
+    outer = SubgraphDefinition(key="sg_outer", label="Outer")
+    inner = outer.add_subgraph(SubgraphDefinition(key="sg_inner", label="Inner"))
+    host.add_subgraph(outer)
+    later = outer.add_subgraph(SubgraphDefinition(key="sg_later", label="Later"))
+    nested_before, added_after = _Threads(inner), _Threads(later)
+
+    make_node(inner, _ADD)
+    make_node(later, _ADD)
+
+    assert nested_before.seen == [threading.current_thread()]
+    assert added_after.seen == [threading.current_thread()]
