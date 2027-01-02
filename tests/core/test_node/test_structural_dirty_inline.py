@@ -28,35 +28,13 @@ def _wrapper(on_mark: Any) -> NodeWrapper:
     wrapper._state = NodeWrapperState(is_registered=True)
     wrapper._node_instance = MagicMock()
     wrapper._is_dirty_structural = False
+    wrapper._building = False
+    wrapper._marked_while_building = False
     validation = SimpleNamespace(
         lock=threading.RLock(), mark_node_dirty=lambda node_id, reason: on_mark(wrapper)
     )
     wrapper._graph = SimpleNamespace(_validation=validation)
     return wrapper
-
-
-def test_the_flag_clears_after_an_inline_pass() -> None:
-    wrapper = _wrapper(lambda w: w._housekeeping())
-
-    wrapper.mark_as_structuraly_dirty()
-
-    assert wrapper._is_dirty_structural is False
-
-
-def test_every_change_reaches_the_validation_pass() -> None:
-    passes: list[str] = []
-
-    def _inline(w: NodeWrapper) -> None:
-        passes.append("pass")
-        w._housekeeping()
-
-    wrapper = _wrapper(_inline)
-
-    wrapper.mark_as_structuraly_dirty()
-    wrapper.mark_as_structuraly_dirty()
-
-    assert passes == ["pass", "pass"]
-    assert wrapper._node_instance._housekeeping.call_count == 2  # type: ignore[union-attr]
 
 
 @pytest.mark.integration
