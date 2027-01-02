@@ -25,7 +25,7 @@ drawn while linked, or always when *Show Control Pins* is on.
 
 ## Inlets
 
-- **Execution Signal** · `EXEC` — Passes control straight through to the outlet
+- **Run** · `EXEC` — Passes control straight on to Done
 
 ## Swinglets
 
@@ -36,7 +36,7 @@ drawn while linked, or always when *Show Control Pins* is on.
 
 ## Outlets
 
-- **Execution Signal** · `EXEC` — Fires each time the inlet runs
+- **Done** · `EXEC` — Fires each time Run is triggered
 
 ## Settings
 

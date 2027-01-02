@@ -6,12 +6,12 @@ Prints a message to the haywire ui console.
 
 ## Inlets
 
-- **Execution Signal** · `EXEC` — Prints Message to the studio console
+- **Run** · `EXEC` — Prints Message to the studio console
 - **String** · `STRING` — The text to print
 
 ## Outlets
 
-- **Execution Signal** · `EXEC` — Fires once the message is printed
+- **Done** · `EXEC` — Fires once the message is printed
 
 ## Reference
 

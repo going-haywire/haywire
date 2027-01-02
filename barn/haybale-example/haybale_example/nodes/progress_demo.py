@@ -50,8 +50,12 @@ class ProgressDemoNode(BaseNode):
     progress = bag(DemoProgress)
 
     def init(self):
-        self.add(EXEC.as_inlet("exec", description="Runs the simulated jobs, then the finishing stage"))
-        self.add(EXEC.as_outlet("done", description="Fires when the run ends"))
+        self.add(
+            EXEC.as_inlet(
+                "exec", label="Run", description="Runs the simulated jobs, then the finishing stage"
+            )
+        )
+        self.add(EXEC.as_outlet("done", label="Done", description="Fires when the run ends"))
 
         self.add(
             INT.as_inlet(

@@ -164,8 +164,8 @@ class AnnotationNode(BaseNode):
     def init(self) -> None:
         from haywire.barn.builtin.types import ADD, ANNOTATION, EXEC
 
-        self.add(EXEC.as_inlet("exec", description="Passes control straight through to the outlet"))
-        self.add(EXEC.as_outlet("done", description="Fires each time the inlet runs"))
+        self.add(EXEC.as_inlet("exec", label="Run", description="Passes control straight on to Done"))
+        self.add(EXEC.as_outlet("done", label="Done", description="Fires each time Run is triggered"))
         for side in self.SIDES:
             self._add_slot(side, 0, ADD[ANNOTATION])
 

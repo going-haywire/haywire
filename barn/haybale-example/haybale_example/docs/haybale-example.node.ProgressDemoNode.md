@@ -11,7 +11,7 @@ the run ends and `processed` gives the number of steps run.
 
 ## Inlets
 
-- **Execution Signal** · `EXEC` — Runs the simulated jobs, then the finishing stage
+- **Run** · `EXEC` — Runs the simulated jobs, then the finishing stage
 - **Jobs** · `INT` — Number of jobs to run; below 0 counts as 0
 - **Steps per job** · `INT` — Steps in each job; below 0 counts as 0
 - **Step (ms)** · `FLOAT` — How long each step sleeps, in milliseconds
@@ -23,7 +23,7 @@ the run ends and `processed` gives the number of steps run.
 
 ## Outlets
 
-- **Execution Signal** · `EXEC` — Fires when the run ends
+- **Done** · `EXEC` — Fires when the run ends
 - **Processed** · `INT` — Number of steps the run took
 
 ## Settings

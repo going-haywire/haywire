@@ -14,8 +14,8 @@ class PrintNode(BaseNode):
 
     def init(self):
         # Control flow
-        self.add(EXEC.as_inlet("exec", description="Prints Message to the studio console"))
-        self.add(EXEC.as_outlet("done", description="Fires once the message is printed"))
+        self.add(EXEC.as_inlet("exec", label="Run", description="Prints Message to the studio console"))
+        self.add(EXEC.as_outlet("done", label="Done", description="Fires once the message is printed"))
 
         # Data input
         self.add(STRING.as_inlet("message", description="The text to print", default="Hello, World!"))

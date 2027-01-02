@@ -26,9 +26,11 @@ class LoggerNode(BaseNode):
     def init(self):
         # Control flow
         self.add(
-            EXEC.as_inlet("exec", description="Logs Prepend followed by Message at the chosen severity")
+            EXEC.as_inlet(
+                "exec", label="Run", description="Logs Prepend followed by Message at the chosen severity"
+            )
         )
-        self.add(EXEC.as_outlet("done", description="Fires once the message is logged"))
+        self.add(EXEC.as_outlet("done", label="Done", description="Fires once the message is logged"))
 
         self.add(
             STRING.as_config(

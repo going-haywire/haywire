@@ -9,7 +9,7 @@ by setting the `severity` config property. The message is prepended with a user-
 
 ## Inlets
 
-- **Execution Signal** · `EXEC` — Logs Prepend followed by Message at the chosen severity
+- **Run** · `EXEC` — Logs Prepend followed by Message at the chosen severity
 - **Prepend** · `STRING` — Text put before Message, with no space between
 - **String** · `STRING` — The text to log
 
@@ -19,7 +19,7 @@ by setting the `severity` config property. The message is prepended with a user-
 
 ## Outlets
 
-- **Execution Signal** · `EXEC` — Fires once the message is logged
+- **Done** · `EXEC` — Fires once the message is logged
 
 ## Reference
 
