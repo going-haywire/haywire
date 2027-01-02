@@ -26,8 +26,8 @@ Outputs:
 
 ## Inlets
 
-- **Add** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
-- **Stop** · `EXEC` — Signal for controlling execution flow between nodes
+- **Add** · `AUDIO_EXEC` — Appends the block on Audio; wire an Audio Event's Block Ready
+- **Stop** · `EXEC` — Sends the gathered audio on Clip and starts a new clip
 - **Audio** · `AUDIO` — Block to append
 
 ## Config
@@ -37,7 +37,7 @@ Outputs:
 
 ## Outlets
 
-- **Next** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **Next** · `AUDIO_EXEC` — Fires after each block Add took
 - **Done** · `EXEC` — Runs after Stop, once Clip is set
 - **Clip** · `AUDIO_CLIP` — The gathered audio
 - **Seconds** · `FLOAT` — Length of the clip so far

@@ -12,11 +12,11 @@ When the feeding edge goes, the menu keeps its last item.
 
 ## Inlets
 
-- **In** · `STRING` — Text data
+- **In** · `STRING` — A value to show on the control and send on from Value
 
 ## Outlets
 
-- **Value** · `CHOICES` — A string constrained to a set of options (options live per-use in widget_config)
+- **Value** · `CHOICES` — The value set on the control, or the last one In brought
 
 ## Settings
 

@@ -10,11 +10,11 @@ fed field is a display. When the feeding edge goes, the field keeps its last tex
 
 ## Inlets
 
-- **In** · `STRING` — Text data
+- **In** · `STRING` — A value to show on the control and send on from Value
 
 ## Outlets
 
-- **Value** · `STRING` — Text data
+- **Value** · `STRING` — The value set on the control, or the last one In brought
 
 ## Settings
 

@@ -42,8 +42,8 @@ Examples:
 
 ## Outlets
 
-- **Execute** · `EXEC` — Signal for controlling execution flow between nodes
-- **Shutdown Time** · `FLOAT` — Decimal number
+- **Execute** · `EXEC` — Fires when execution shuts down
+- **Shutdown Time** · `FLOAT` — When shutdown began, in seconds since the epoch
 
 ## Reference
 

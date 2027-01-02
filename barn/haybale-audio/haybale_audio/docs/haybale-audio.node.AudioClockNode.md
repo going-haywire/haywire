@@ -32,9 +32,9 @@ Outputs:
 
 ## Inlets
 
-- **Start** · `EXEC` — Signal for controlling execution flow between nodes
-- **Stop** · `EXEC` — Signal for controlling execution flow between nodes
-- **Subscribers** · `POOLED` — Connect to an Audio Event node.
+- **Start** · `EXEC` — Starts the beat; with no subscriber it only sets the status
+- **Stop** · `EXEC` — Stops the beat
+- **Subscribers** · `POOLED` — Connect the Listen outlet of each Audio Event to pace
 
 ## Config
 
@@ -42,8 +42,8 @@ Outputs:
 
 ## Outlets
 
-- **Started** · `EXEC` — Signal for controlling execution flow between nodes
-- **Stopped** · `EXEC` — Signal for controlling execution flow between nodes
+- **Started** · `EXEC` — Fires when the beat starts, also when already running
+- **Stopped** · `EXEC` — Fires after Stop
 
 ## Settings
 

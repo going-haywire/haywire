@@ -6,11 +6,11 @@ Edits a solid/linear/radial fill and outputs it as a CSS value.
 
 ## Config
 
-- **Fill** · `FILL` — Solid colour or gradient background
+- **Fill** · `FILL` — The solid, linear or radial fill to edit
 
 ## Outlets
 
-- **CSS** · `STRING` — Text data
+- **CSS** · `STRING` — The fill as a CSS background value
 
 ## Reference
 

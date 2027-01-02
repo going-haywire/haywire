@@ -25,18 +25,18 @@ drawn while linked, or always when *Show Control Pins* is on.
 
 ## Inlets
 
-- **Execution Signal** · `EXEC` — Signal for controlling execution flow between nodes
+- **Execution Signal** · `EXEC` — Passes control straight through to the outlet
 
 ## Swinglets
 
-- **Top 0** · `ADD` — Grows a new port from whatever connects to it
-- **Right 0** · `ADD` — Grows a new port from whatever connects to it
-- **Bottom 0** · `ADD` — Grows a new port from whatever connects to it
-- **Left 0** · `ADD` — Grows a new port from whatever connects to it
+- **Top 0** · `ADD` — Link another annotation here to draw an arrow; a new slot opens
+- **Right 0** · `ADD` — Link another annotation here to draw an arrow; a new slot opens
+- **Bottom 0** · `ADD` — Link another annotation here to draw an arrow; a new slot opens
+- **Left 0** · `ADD` — Link another annotation here to draw an arrow; a new slot opens
 
 ## Outlets
 
-- **Execution Signal** · `EXEC` — Signal for controlling execution flow between nodes
+- **Execution Signal** · `EXEC` — Fires each time the inlet runs
 
 ## Settings
 

@@ -24,11 +24,11 @@ Outputs:
 
 ## Outlets
 
-- **Listen** · `CLIP_CALLBACK` — Subscription for emitters that deliver whole audio clips
-- **Clip Ready** · `EXEC` — Signal for controlling execution flow between nodes
-- **Clip** · `AUDIO_CLIP` — A whole audio clip, such as one utterance, as one block. Never saved with the graph.
-- **Timestamp (s)** · `FLOAT` — Decimal number
-- **Clip Number** · `INT` — Whole number
+- **Listen** · `CLIP_CALLBACK` — Connect to the clip-callback inlet of an emitter, such as Clip Segmenter
+- **Clip Ready** · `EXEC` — Fires for each clip that arrives
+- **Clip** · `AUDIO_CLIP` — The clip the emitter sent
+- **Timestamp (s)** · `FLOAT` — Where the clip starts, in seconds since the emitter's first block
+- **Clip Number** · `INT` — The count of clips the emitter has sent
 
 ## Settings
 

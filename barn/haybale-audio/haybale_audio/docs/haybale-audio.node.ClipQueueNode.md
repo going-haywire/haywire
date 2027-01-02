@@ -30,9 +30,9 @@ Outputs:
 
 ## Inlets
 
-- **Push** · `EXEC` — Signal for controlling execution flow between nodes
-- **Pop** · `EXEC` — Signal for controlling execution flow between nodes
-- **Clear** · `EXEC` — Signal for controlling execution flow between nodes
+- **Push** · `EXEC` — Adds the clip on Clip to the queue
+- **Pop** · `EXEC` — Takes the next clip, by Order, onto the Clip outlet
+- **Clear** · `EXEC` — Drops every clip in the queue
 - **Clip** · `AUDIO_CLIP` — The clip to push
 
 ## Config
@@ -41,10 +41,10 @@ Outputs:
 
 ## Outlets
 
-- **Pushed** · `EXEC` — Signal for controlling execution flow between nodes
-- **Popped** · `EXEC` — Signal for controlling execution flow between nodes
-- **Empty** · `EXEC` — Signal for controlling execution flow between nodes
-- **Cleared** · `EXEC` — Signal for controlling execution flow between nodes
+- **Pushed** · `EXEC` — Fires after a push
+- **Popped** · `EXEC` — Fires after a pop that took a clip
+- **Empty** · `EXEC` — Fires after a pop on an empty queue
+- **Cleared** · `EXEC` — Fires after a clear
 - **Clip** · `AUDIO_CLIP` — The clip the last pop took
 - **Count** · `INT` — Clips waiting in the queue
 

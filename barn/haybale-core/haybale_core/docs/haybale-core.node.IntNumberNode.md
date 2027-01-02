@@ -13,11 +13,11 @@ inlets. Nothing clamps the value: one outside the range is sent on unchanged.
 
 ## Inlets
 
-- **In** · `INT` — Whole number
+- **In** · `INT` — A value to show on the control and send on from Value
 
 ## Outlets
 
-- **Value** · `INT` — Whole number
+- **Value** · `INT` — The value set on the control, or the last one In brought
 
 ## Settings
 

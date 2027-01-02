@@ -13,11 +13,11 @@ are. An error names a channel the block does not have.
 
 ## Inlets
 
-- **Audio** · `AUDIO` — A block of audio samples. Never saved with the graph.
+- **Audio** · `AUDIO` — The block to split into channels
 
 ## Outlets
 
-- **Channel 0** · `ADD` — Grows a new port from whatever connects to it
+- **Channel 0** · `ADD` — Connect to add an output for channel 0
 
 ## Reference
 

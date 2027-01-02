@@ -39,9 +39,9 @@ Outputs:
 
 ## Inlets
 
-- **Write** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **Write** · `AUDIO_EXEC` — Converts the block on Audio to Sample Rate and sends it on
 - **Audio** · `AUDIO` — Block to convert
-- **Subscribers** · `POOLED` — Connect to an Audio Event node.
+- **Subscribers** · `POOLED` — Connect the Listen outlet of each Audio Event that gets the new blocks
 
 ## Config
 
@@ -49,7 +49,7 @@ Outputs:
 
 ## Outlets
 
-- **Next** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **Next** · `AUDIO_EXEC` — Fires after each block Write took
 
 ## Settings
 

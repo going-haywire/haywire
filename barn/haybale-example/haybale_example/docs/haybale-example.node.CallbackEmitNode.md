@@ -16,19 +16,19 @@ Listeners set to Pooled share each emit; Backlog Size emits wait while all are b
 
 ## Inlets
 
-- **Execute** · `EXEC` — Signal for controlling execution flow between nodes
-- **Sequential** · `BOOL` — Sequential Mode - if multiple callbacks, emit in sequence
-- **Payload** · `FLOAT` — Decimal number
-- **Trigger** · `POOLED` — Multi-source aggregation
+- **Execute** · `EXEC` — Emits the callback with Payload, then fires Then
+- **Sequential** · `BOOL` — Emit to one Trigger edge per run, in turn, instead of to all
+- **Payload** · `FLOAT` — Number sent with the callback, under the key value
+- **Trigger** · `POOLED` — Connect the Listen outlet of each Callback Event to run
 
 ## Config
 
-- **Custom Name** · `FOLD` — Hides or shows the ports inside it
-- **Callback Name** · `STRING` — Text data
+- **Custom Name** · `FOLD` — Open to emit to a callback name instead of the Trigger edges
+- **Callback Name** · `STRING` — Name to emit to while Custom Name is open
 
 ## Outlets
 
-- **Then** · `EXEC` — Signal for controlling execution flow between nodes
+- **Then** · `EXEC` — Fires once the callback is emitted
 
 ## Settings
 

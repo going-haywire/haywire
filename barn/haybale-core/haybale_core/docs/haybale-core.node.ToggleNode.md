@@ -10,11 +10,11 @@ arrives. When the feeding edge goes, the switch keeps its last value.
 
 ## Inlets
 
-- **In** · `BOOL` — True or False
+- **In** · `BOOL` — A value to show on the control and send on from Value
 
 ## Outlets
 
-- **Value** · `BOOL` — True or False
+- **Value** · `BOOL` — The value set on the control, or the last one In brought
 
 ## Settings
 

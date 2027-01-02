@@ -18,11 +18,11 @@ have no effect.
 
 ## Outlets
 
-- **Listen** · `IMAGE_CALLBACK` — Subscription for emitters that deliver single images
-- **Frame Ready** · `EXEC` — Signal for controlling execution flow between nodes
-- **Image** · `IMAGE` — A picture of any channel layout. Pixels are kept as made and converted on demand.
-- **Timestamp (s)** · `FLOAT` — Decimal number
-- **Frame Number** · `INT` — Whole number
+- **Listen** · `IMAGE_CALLBACK` — Connect to the image-callback inlet of an emitter, such as a camera
+- **Frame Ready** · `EXEC` — Fires for each image that arrives
+- **Image** · `IMAGE` — The image the emitter sent
+- **Timestamp (s)** · `FLOAT` — Seconds since the emitter started; 0 when it sends none
+- **Frame Number** · `INT` — The image's count from the emitter; 0 when it sends none
 
 ## Settings
 
