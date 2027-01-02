@@ -329,3 +329,20 @@ def test_generate_writes_an_index_the_studio_reads(haybale_testing_copy):
     assert pooled.direction == "inlet"
     assert pooled.type == ("haybale-core:type:POOLED", "haybale-testing:type:TEST_INT")
     assert pooled.data_type == ("haybale-testing:type:TEST_INT",)
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("ambient_di_put_back")
+def test_the_docs_boot_creates_no_library_state(tmp_path):
+    """A state's ``on_enable`` would open a project or fetch from the network during ``haywire docs``.
+
+    Without a workspace root, ``HaystackState`` and ``MarketplaceState`` failed theirs and logged it
+    on every run (#758). ``ExampleCacheState`` stands for every state: none is created.
+    """
+    from haybale_testing.states.example_cache import ExampleCacheState
+    from haywire.core.di.context import get_library_state_container
+    from haywire_studio.packaging.docs.generate import generate_all_docs
+
+    assert generate_all_docs(str(tmp_path)) == {}  # no library under tmp_path: nothing written
+
+    assert get_library_state_container().get(ExampleCacheState) is None

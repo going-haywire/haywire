@@ -7,7 +7,7 @@ from typing import Any
 
 import toml
 
-from haywire.core.di.config import create_library_system_service
+from haywire.core.di.config import LibrarySystemService, create_library_system_service
 from haywire.core.library.haybale_toml import read_raw
 from haywire.core.library.index import INDEX_FILE
 from haywire.core.library.registry import LibraryRegistry
@@ -193,6 +193,21 @@ def _generate_one(
     return coverage_report(doc) + examples.problems, naming_report(doc)
 
 
+def _boot_library_system(root: Path) -> LibrarySystemService:
+    """Boot the library system the generator reads, with ``root`` as its workspace root.
+
+    The generator only reads the registries, so no library state is created: a state's
+    ``on_enable`` would open the last haystack or refresh the marketplace over the
+    network, and fails here without an ambient workspace root (#758).
+    """
+    return create_library_system_service(
+        workspace_root=str(root),
+        enable_file_watching=False,
+        watch_settings=False,
+        enable_states=False,
+    )
+
+
 def generate_docs(library_path: str | None, version: str | None = None) -> list[str]:
     """Generate docs for the single library at or around ``library_path`` (default: cwd).
 
@@ -208,11 +223,7 @@ def generate_docs(library_path: str | None, version: str | None = None) -> list[
     """
     lib_root = Path(library_path).resolve() if library_path else Path.cwd()
 
-    service = create_library_system_service(
-        workspace_root=str(lib_root),
-        enable_file_watching=False,
-        watch_settings=False,
-    )
+    service = _boot_library_system(lib_root)
     library_id = _library_id_for_path(service, lib_root)
     registry = service.injector.get(LibraryRegistry)
     module_dir = _module_dir(Path(registry.get_library_identity(library_id).folder_path).resolve())
@@ -238,11 +249,7 @@ def generate_all_docs(repo_root: str | None, version: str | None = None) -> dict
     """
     root = Path(repo_root).resolve() if repo_root else Path.cwd()
 
-    service = create_library_system_service(
-        workspace_root=str(root),
-        enable_file_watching=False,
-        watch_settings=False,
-    )
+    service = _boot_library_system(root)
     registry = service.injector.get(LibraryRegistry)
     exempt = _coverage_exempt(root)
 

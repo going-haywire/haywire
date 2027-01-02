@@ -137,10 +137,13 @@ def _live_resolver(workspace_root: Path) -> Resolver:
         StateRegistry,
     )
 
+    # Only the registries are read: no state is created, as one would open a project or
+    # fetch from the network, and fails without an ambient workspace root (#758).
     service = create_library_system_service(
         workspace_root=str(workspace_root),
         enable_file_watching=False,
         watch_settings=False,
+        enable_states=False,
     )
     known: set[str] = set()
     for registry_cls in registry_classes:
