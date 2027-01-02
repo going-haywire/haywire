@@ -1,6 +1,6 @@
 """Fixtures of the skin tests: a node's card drawn on a page as the canvas draws it (``on_card.py``).
 
-``user`` and ``studio`` are the panel folder's (``tests/ui/panel/conftest.py``): a page under
+``user`` and ``studio`` are the UI folders' (``tests/ui/conftest.py``): a page under
 NiceGUI's user simulation whose pages go with the test, and a real session for the tests that
 open a graph editor. ``graph`` is a real graph over the session's libraries; ``cards`` draws its
 nodes' cards through the studio's ``SkinFactory`` and a ``UINode``, each writing through an edit
@@ -22,7 +22,6 @@ from haywire.ui.skin.factory import SkinFactory
 from haywire.ui.skin.registry import SkinRegistry
 from haywire.ui.widget.registry import WidgetRegistry
 from tests.conftest import edit_route
-from tests.ui.panel.conftest import anyio_backend, studio, user  # noqa: F401
 from tests.ui.skin.on_card import CardPage, SkinLibrary, drop_skin_libraries, write_skin_library
 
 
@@ -39,7 +38,7 @@ def graph(own_ambient_di: Any, library_system: Any) -> Iterator[BaseGraph]:
 
 
 @pytest.fixture
-async def cards(user: User, library_system: Any) -> AsyncIterator[CardPage]:  # noqa: F811
+async def cards(user: User, library_system: Any) -> AsyncIterator[CardPage]:
     """Draw node cards on a page: ``await cards.draw(wrapper)``; every card is torn down after the test.
 
     A card writes through an edit route of its graph's level, at level mode ``edit``, as on a

@@ -8,8 +8,8 @@ panel writes at ``EDIT``), ADR 0060 (a row menu's writers carry the stamp) and
 
 A card is drawn on a page as the canvas draws it, through the studio's ``SkinFactory`` and a real
 ``UINode`` (``on_card.py``), with its default skin. A panel form is drawn on a page
-(``on_form.draw_form``) with the panel folder's real session context (``ctx``): ``render_settings``
-reads the session's settings registry and the principal's tier from it.
+(``on_form.draw_form``) with a real session's context (``ctx``, ``tests/ui/conftest.py``):
+``render_settings`` reads the session's settings registry and the principal's tier from it.
 """
 
 from __future__ import annotations
@@ -29,7 +29,6 @@ from haywire.ui.access_stamp import REQUIRES_CLASS, stamp_requires, stamped_mode
 from haywire.ui.panel.render_utils import render_settings
 from haywire.ui.skin.pin_render import add_pin_tooltip
 from tests.conftest import edit_route, make_node
-from tests.ui.panel.conftest import ctx, studio  # noqa: F401  # the panel folder's real session context
 from tests.ui.panel.on_form import draw_form
 from tests.ui.skin.on_card import PIN, SKIN_PRELUDE, Card, SkinLibrary, on_page
 
@@ -118,7 +117,7 @@ def _field_cells(form: Any) -> list[ui.element]:
     return [e for e in form.box.descendants() if "sf-widget" in e.classes]
 
 
-async def test_a_panel_settings_widget_requires_edit(user, graph, library_system, ctx):  # noqa: F811
+async def test_a_panel_settings_widget_requires_edit(user, graph, library_system, ctx):
     node: Any = make_node(graph, _SETTINGS_NODE).node
     bag = node.example
     route = edit_route(Editor(graph, library_system.get_node_factory()))
@@ -136,7 +135,7 @@ async def test_a_panel_settings_widget_requires_edit(user, graph, library_system
     assert any(e in cells for e in stamped)
 
 
-async def test_a_panel_without_a_route_stamps_nothing(user, graph, ctx):  # noqa: F811
+async def test_a_panel_without_a_route_stamps_nothing(user, graph, ctx):
     node: Any = make_node(graph, _SETTINGS_NODE).node
     bag = node.example
 

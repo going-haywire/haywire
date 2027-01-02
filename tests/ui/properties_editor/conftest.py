@@ -1,6 +1,6 @@
 """Fixtures of the Properties editor's tests: a real session, a page, and panels of the test's own.
 
-``user``, ``studio`` and ``anyio_backend`` are the panel folder's (``tests/ui/panel/conftest.py``):
+``user``, ``studio`` and ``anyio_backend`` are the UI folders' (``tests/ui/conftest.py``):
 a page under NiceGUI's user simulation, and a real session of the studio rooted at ``tmp_path``.
 The Properties editor reads its panels from the app's registry (``library_service``'s
 ``PanelRegistry``), so a library of the test's own is scanned into that registry
@@ -16,7 +16,6 @@ from typing import Any
 import pytest
 
 from haywire.ui.panel import PanelRegistry
-from tests.ui.panel.conftest import anyio_backend, studio, user  # noqa: F401
 from tests.ui.panel.on_panels import PanelLibrary, drop_panel_libraries, write_panel_library
 
 
