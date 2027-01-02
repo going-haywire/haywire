@@ -79,8 +79,7 @@ def _make_server(tmp_root: Path, library_paths: list[str]):
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     # Bounds a failing start only; a busy runner can take long to import and bind.
-    wait_until(lambda: server.started or not thread.is_alive(), timeout_s=60)
-    if not server.started:
+    if not (wait_until(lambda: server.started or not thread.is_alive(), timeout_s=60) and server.started):
         raise RuntimeError("Farmhand test server failed to start")
 
     handle = SimpleNamespace(

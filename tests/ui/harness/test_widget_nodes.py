@@ -124,7 +124,9 @@ def test_an_older_value_arriving_before_the_release_leaves_the_release_value(pag
     midway = float(slider.locator(".q-slider__text").inner_text())
     assert 0.1 < midway < 0.9, midway
     # Everything the server sends about the mid-way value is held once the inlet shows it.
-    wait_until(page, lambda: midway in [float(text) for text in socket.downstream_texts()])
+    assert wait_until(page, lambda: midway in [float(text) for text in socket.downstream_texts()]), (
+        f"the server never sent the mid-way value {midway} to the inlet"
+    )
     sent_midway = len(socket.held)
     last_text = socket.downstream_texts(sent_midway)[-1]
     page.mouse.move(box["x"] + box["width"] + 20, y, steps=4)

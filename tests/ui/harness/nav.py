@@ -77,8 +77,9 @@ def wait_until(page: Page, check: Callable[[], object], timeout: int = 5000, int
 
     For a result that arrives after a round trip to the server or a repaint: how long
     that takes varies with the machine, so a fixed wait is either too short or wasted.
-    Running out of time does not raise: the test's own assertion then reports what is
-    there. A *check* that fails on a page mid-redraw counts as not yet true.
+    Running out of time does not raise: the ``assert`` in front of the call does, with its
+    message. ``tests/test_user_wait.py`` fails a call whose result is dropped (CS-V9). A
+    *check* that fails on a page mid-redraw counts as not yet true.
 
     Not for asserting that nothing happens: there a fixed wait is the only choice.
     """

@@ -125,7 +125,7 @@ def test_enter_creates_the_first_result_where_the_search_opened(page: Page, harn
     before = _node_ids(page)
     spot = _empty_spot(page)
     _press_shift_a_at(page, spot)
-    wait_until(page, lambda: _search_focused(page))
+    assert wait_until(page, lambda: _search_focused(page)), "the search takes the focus"
 
     page.keyboard.type("probe print")
     expect(page.locator(_HIGHLIGHTED)).to_have_count(1)
@@ -144,7 +144,7 @@ def test_enter_creates_the_first_result_where_the_search_opened(page: Page, harn
 def test_arrow_down_moves_the_highlight_to_the_next_result(page: Page, harness):
     _open(page, harness)
     _press_shift_a_at(page, _empty_spot(page))
-    wait_until(page, lambda: _search_focused(page))
+    assert wait_until(page, lambda: _search_focused(page)), "the search takes the focus"
 
     # One input event, so the results are drawn once: typing redraws them per key.
     page.locator(f"{_POPUP} input").fill("probe")
@@ -161,7 +161,7 @@ def test_escape_closes_the_search_and_creates_nothing(page: Page, harness):
     _open(page, harness)
     before = _node_ids(page)
     _press_shift_a_at(page, _empty_spot(page))
-    wait_until(page, lambda: _search_focused(page))
+    assert wait_until(page, lambda: _search_focused(page)), "the search takes the focus"
 
     page.keyboard.type("print")
     page.keyboard.press("Escape")
@@ -181,7 +181,7 @@ def test_shift_a_during_a_wire_drag_wires_the_picked_node(page: Page, harness):
     page.mouse.move(spot["x"], spot["y"])
     page.keyboard.press("Shift+A")
     page.wait_for_selector(_POPUP)
-    wait_until(page, lambda: _search_focused(page))
+    assert wait_until(page, lambda: _search_focused(page)), "the search takes the focus"
 
     page.keyboard.type("print probe")
     expect(page.locator(_HIGHLIGHTED)).to_have_count(1)
@@ -274,7 +274,7 @@ def test_the_search_opened_near_the_bottom_stays_inside_the_window(page: Page, h
     page.set_viewport_size({"width": 1280, "height": 560})
     _open(page, harness)
     _press_shift_a_at(page, {"x": _empty_spot(page)["x"], "y": 540})  # the canvas is 600 px high
-    wait_until(page, lambda: _search_focused(page))
+    assert wait_until(page, lambda: _search_focused(page)), "the search takes the focus"
 
     page.locator(f"{_POPUP} input").fill("e")
     expect(page.locator(_RESULT).nth(9)).to_be_attached()  # more results than fit below the spot
@@ -288,7 +288,7 @@ def test_the_search_opened_near_the_bottom_stays_inside_the_window(page: Page, h
 def test_the_results_scroll_and_the_highlighted_one_stays_in_view(page: Page, harness):
     _open(page, harness)
     _press_shift_a_at(page, _empty_spot(page))
-    wait_until(page, lambda: _search_focused(page))
+    assert wait_until(page, lambda: _search_focused(page)), "the search takes the focus"
 
     page.locator(f"{_POPUP} input").fill("e")
     results = page.locator(_RESULT)

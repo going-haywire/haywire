@@ -58,8 +58,9 @@ def _assert_style(page: Page, expected: str) -> None:
     """Assert the toolbar shows and its Style icon reaches *expected*."""
     page.wait_for_selector(_TOOLBAR, state="visible", timeout=5000)
     # A toolbar still up from the previous selection already passes the visibility wait.
-    wait_until(page, lambda: _style_state(page) == expected)
-    assert _style_state(page) == expected
+    assert wait_until(page, lambda: _style_state(page) == expected), (
+        f"Style is {_style_state(page)}, not {expected}"
+    )
 
 
 def test_selecting_one_styled_edge_shows_the_toolbar_with_style(page: Page, harness) -> None:

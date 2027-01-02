@@ -77,7 +77,7 @@ def test_download_to_fresh_models_volume_succeeds(fresh, http_server):
     def job_now() -> Any:
         return next(j for j in state.queue.jobs() if j.id == job_id)
 
-    wait_until(lambda: job_now().state not in ("queued", "running"))
+    assert wait_until(lambda: job_now().state not in ("queued", "running")), "the fetch ends"
     job = job_now()
     assert job.state == "done", job.error
     assert job.target is not None

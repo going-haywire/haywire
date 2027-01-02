@@ -177,13 +177,12 @@ def test_the_swatch_shrinks_with_a_narrow_panel(page: Page, harness):
     _set_kind(page, "Linear")
 
     wide = _swatch(page).bounding_box()
-    page.evaluate("() => { document.querySelector('[data-field]').style.width = '160px'; }")
-    wait_until(page, lambda: (_swatch(page).bounding_box() or wide)["width"] < wide["width"])
-    narrow = _swatch(page).bounding_box()
-
     assert wide is not None
-    assert narrow is not None
-    assert narrow["width"] < wide["width"], "swatch did not shrink with its panel"
+    page.evaluate("() => { document.querySelector('[data-field]').style.width = '160px'; }")
+
+    assert wait_until(page, lambda: (_swatch(page).bounding_box() or wide)["width"] < wide["width"]), (
+        f"swatch did not shrink with its panel: {wide} -> {_swatch(page).bounding_box()}"
+    )
 
 
 def test_number_fields_carry_no_native_spinner(page: Page, harness):

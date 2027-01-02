@@ -29,8 +29,9 @@ def test_external_mirror_change_shows_dot_and_reset(page: Page, harness):
     page.locator('[data-testid="ext-mirror"]').click()
 
     updated = page.locator('[data-field="intensity"]')
-    wait_until(page, lambda: updated.locator(".text-xs").first.inner_text().startswith("•"))
-    assert updated.locator(".text-xs").first.inner_text().startswith("•")
+    assert wait_until(page, lambda: updated.locator(".text-xs").first.inner_text().startswith("•")), (
+        "the external write marks the field changed"
+    )
     updated.locator(".sf-label").click(button="right")
     reset_item = page.locator('[data-row-menu] >> text="Reset to global default"')
     expect(reset_item).to_be_visible()

@@ -95,7 +95,9 @@ def test_edge_falls_back_to_ghost_pin_then_reattaches(page: Page, harness):
     """
     goto_ready(page, f"{harness}{_PATH}")
     page.wait_for_selector("#connection-svg path[data-edge-id]")
-    wait_until(page, lambda: _edge_starts_at(page, "dynamic_outlet_0"))
+    assert wait_until(page, lambda: _edge_starts_at(page, "dynamic_outlet_0")), (
+        "the edge is drawn from the dynamic outlet"
+    )
 
     # Initially the edge renders at the real dynamic outlet.
     assert _edge_count(page) == 1
@@ -106,10 +108,10 @@ def test_edge_falls_back_to_ghost_pin_then_reattaches(page: Page, harness):
 
     # Drop the port (port_count → 0): the real outlet disappears...
     page.click('[data-testid="drop-port"]')
-    wait_until(
+    assert wait_until(
         page,
         lambda: not _has_pin(page, "dynamic_outlet_0") and _edge_starts_at(page, "root_out@DynamicPort"),
-    )
+    ), "the outlet goes and the edge moves to the ghost outlet"
     assert not _has_pin(page, "dynamic_outlet_0"), "dynamic outlet should be removed"
     # ...but the edge survives and now renders at the node's ghost outlet.
     assert _edge_count(page) == 1, "edge must survive port removal (ghost fallback)"
@@ -123,7 +125,9 @@ def test_edge_falls_back_to_ghost_pin_then_reattaches(page: Page, harness):
     # Restore the port (port_count → 2): the real outlet returns and the edge
     # snaps back onto it.
     page.click('[data-testid="restore-port"]')
-    wait_until(page, lambda: _edge_starts_at(page, "dynamic_outlet_0"))
+    assert wait_until(page, lambda: _edge_starts_at(page, "dynamic_outlet_0")), (
+        "the edge goes back to the restored outlet"
+    )
     assert _has_pin(page, "dynamic_outlet_0"), "dynamic outlet should be restored"
     assert _edge_count(page) == 1
     start_restored = _edge_start_screen(page)
