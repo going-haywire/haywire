@@ -13,10 +13,15 @@ The expected values come from ``docs/architecture/execution/edges/edges-arch.md`
 link sets, displacement, propagation, the deferred ``on_change``), and the adapters and ports
 the test library declares: ``TEST_BOOL`` → ``TEST_INT`` → ``TEST_FLOAT`` → ``TEST_STRING``, one
 adapter a step, and ``TEST_TEMPERATURE`` derived from ``TEST_FLOAT``. The graph validates
-inline (``SyncScheduler``), so each edit's batch has run when the call returns.
+inline (``SyncScheduler``), so each edit's batch has run when the call returns. The rebuild
+tests hold the clock instead (``HeldScheduler``): inline, each port a rebuilt node's ``init()``
+adds runs a batch of its own in the middle of the rebuild, and those batches link the edges
+whatever the rebuild's own batch does. Held, the rebuild is one batch, and the test reads it.
 """
 
 from __future__ import annotations
+
+from collections.abc import Iterator
 
 import pytest
 
@@ -24,6 +29,7 @@ from haywire.core.edge.edge_wrapper import EdgeWrapper
 from haywire.core.graph.base import BaseGraph
 from haywire.core.node.node_wrapper import NodeWrapper
 from haywire.core.types import Propagation
+from tests.core.test_graph.graph_setup import HeldScheduler
 
 pytestmark = pytest.mark.integration
 
@@ -83,6 +89,21 @@ def _link(
 @pytest.fixture
 def graph(graph_with_library_system: BaseGraph) -> BaseGraph:
     return graph_with_library_system
+
+
+@pytest.fixture
+def held(own_ambient_di) -> Iterator[BaseGraph]:
+    """A graph whose batches run only on ``force_validation()``, one batch a call."""
+    graph = BaseGraph(filestem="Held", validation_scheduler=HeldScheduler())
+    yield graph
+    graph.cleanup()
+
+
+def _rebuilt(graph: BaseGraph, node: NodeWrapper) -> None:
+    """Drain what is queued, then run the one batch of ``node``'s rebuild."""
+    graph.force_validation()
+    graph.request_node_rebuild(node.node_id)
+    graph.force_validation()
 
 
 # ==================================================================
@@ -283,22 +304,26 @@ def test_a_displaced_edge_takes_over_when_the_active_one_is_removed(graph: BaseG
     assert edge_1.state.error_link is None
 
 
-def test_a_displaced_edge_that_stopped_working_does_not_take_over(graph: BaseGraph):
-    """Its source port went (``port_count`` 2 → 1 pops ``dynamic_outlet_1``) while it was displaced."""
+def test_a_displaced_edge_that_stopped_working_is_passed_over_for_the_next(graph: BaseGraph):
+    """The oldest displaced edge lost its source port (``port_count`` 2 → 1 pops ``dynamic_outlet_1``).
+
+    The take-over goes to the oldest displaced edge that still works, the next one.
+    """
     dynamic = _dynamic(graph)
-    node_b, node_c = _two(graph)
-    edge_1 = _link(graph, dynamic, "dynamic_outlet_1", node_c, "int_inlet")
-    edge_2 = _link(graph, node_b, "int_outlet", node_c, "int_inlet")
+    node_b, node_c, node_d = _three(graph)
+    dead = _link(graph, dynamic, "dynamic_outlet_1", node_c, "int_inlet")
+    working = _link(graph, node_b, "int_outlet", node_c, "int_inlet")
+    active = _link(graph, node_d, "int_outlet", node_c, "int_inlet")
     inlet = node_c.node.ports["int_inlet"]
 
     dynamic.node.ports["port_count"].set_value(1)
-    assert not edge_1.state.is_functional()
-    assert edge_1.edge_id in inlet.incoming.all  # still a candidate at that end
+    assert not dead.state.is_functional()
+    assert dead.edge_id in inlet.incoming.all  # still a candidate at that end, and the oldest
 
-    graph.remove_edge_wrapper(edge_2.edge_id)
+    graph.remove_edge_wrapper(active.edge_id)
 
-    assert not inlet.incoming.linked
-    assert not inlet.is_linked()
+    assert list(inlet.incoming.linked) == [working.edge_id]
+    assert not dead.state.is_linked
 
 
 # ==================================================================
@@ -443,17 +468,18 @@ def test_a_revalidated_node_keeps_its_edges_linked(graph: BaseGraph):
     assert edge.edge_id in node_b.node.ports["bool_inlet"].incoming.linked
 
 
-def test_a_rebuilt_node_gets_new_ports_and_its_edges_link_to_them(graph: BaseGraph):
+def test_a_rebuilt_node_gets_new_ports_and_its_edges_link_to_them(held: BaseGraph):
     """A rebuilt node gets new port objects; its edges are rebuilt in the same batch and link to them.
 
     A rebuild (``request_node_rebuild``) and a class reload take the same path for the edges:
     the batch rebuilds every edge of a node whose reason calls for a rebuild.
     """
-    node_a, node_b = _two(graph)
-    edge = _link(graph, node_a, "bool_outlet", node_b, "bool_inlet")
+    node_a, node_b = _two(held)
+    edge = _link(held, node_a, "bool_outlet", node_b, "bool_inlet")
+    held.force_validation()
     old_outlet = node_a.node.ports["bool_outlet"]
 
-    graph.request_node_rebuild(node_a.node_id)
+    _rebuilt(held, node_a)
 
     new_outlet = node_a.node.ports["bool_outlet"]
     assert new_outlet is not old_outlet
@@ -461,12 +487,13 @@ def test_a_rebuilt_node_gets_new_ports_and_its_edges_link_to_them(graph: BaseGra
     assert edge.edge_id in new_outlet.outgoing.linked
 
 
-def test_a_rebuilt_sink_keeps_its_edges_adapter_chain(graph: BaseGraph):
-    node_a, node_b = _two(graph)
-    edge = _link(graph, node_a, "bool_outlet", node_b, "int_inlet")  # through BoolToInt
+def test_a_rebuilt_sink_keeps_its_edges_adapter_chain(held: BaseGraph):
+    node_a, node_b = _two(held)
+    edge = _link(held, node_a, "bool_outlet", node_b, "int_inlet")  # through BoolToInt
+    held.force_validation()
     old_inlet = node_b.node.ports["int_inlet"]
 
-    graph.request_node_rebuild(node_b.node_id)
+    _rebuilt(held, node_b)
 
     new_inlet = node_b.node.ports["int_inlet"]
     assert new_inlet is not old_inlet
@@ -475,14 +502,16 @@ def test_a_rebuilt_sink_keeps_its_edges_adapter_chain(graph: BaseGraph):
     assert edge.edge_id in new_inlet.incoming.linked
 
 
-def test_a_rebuilt_sink_keeps_the_displaced_edge_displaced(graph: BaseGraph):
+def test_a_rebuilt_sink_keeps_the_displaced_edge_displaced(held: BaseGraph):
     """Both edges are rebuilt and linked in order, so the one linked last is active again."""
-    node_a, node_b, node_c = _three(graph)
-    edge_1 = _link(graph, node_a, "bool_outlet", node_c, "bool_inlet")
-    edge_2 = _link(graph, node_b, "bool_outlet", node_c, "bool_inlet")
+    node_a, node_b, node_c = _three(held)
+    edge_1 = _link(held, node_a, "bool_outlet", node_c, "bool_inlet")
+    held.force_validation()
+    edge_2 = _link(held, node_b, "bool_outlet", node_c, "bool_inlet")
+    held.force_validation()
     old_inlet = node_c.node.ports["bool_inlet"]
 
-    graph.request_node_rebuild(node_c.node_id)
+    _rebuilt(held, node_c)
 
     new_inlet = node_c.node.ports["bool_inlet"]
     assert new_inlet is not old_inlet
