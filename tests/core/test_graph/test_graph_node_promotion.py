@@ -1,4 +1,9 @@
-"""A setting promoted to a pin on a Graph-node card survives the card's interface rebuilds."""
+"""A setting promoted to a pin on a Graph-node card survives the card's interface rebuilds.
+
+The expected values come from the docstrings of ``GraphNode.reconcile_interface``,
+``promote_setting``, ``demote_setting`` and ``is_field_promoted``, and from ADR 0076 (a
+promoted pin is saved with its node).
+"""
 
 from __future__ import annotations
 
@@ -9,7 +14,7 @@ import pytest
 from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.scheduler import SyncScheduler
 from haywire.core.graph.subgraph import SubgraphDefinition
-from haywire.core.node.promotion import demote_setting, promote_setting
+from haywire.core.node.promotion import demote_setting, is_field_promoted, promote_setting
 from haywire.core.types.enums import PortOrigin, PortType
 from tests.conftest import make_node
 
@@ -61,19 +66,23 @@ def test_a_promoted_pin_survives_a_save_and_load(group) -> None:
     graph, _boundary, card, port_id = group
 
     reloaded = BaseGraph(filestem="reloaded", validation_scheduler=SyncScheduler())
-    assert reloaded.load_from_dict(graph.to_dict(include_data=True)) is True
+    try:
+        assert reloaded.load_from_dict(graph.to_dict(include_data=True)) is True
 
-    restored = reloaded.get_node_wrapper(card.node_id)
-    assert restored is not None
-    assert port_id in restored.node.ports
+        restored = reloaded.get_node_wrapper(card.node_id)
+        assert restored is not None
+        assert port_id in restored.node.ports
+    finally:
+        reloaded.cleanup()
 
 
 def test_demoting_a_setting_whose_pin_is_gone_clears_the_promotion(group) -> None:
     _graph, _boundary, card, port_id = group
     with card.node.rejig(include=[port_id]):
         pass
-    assert port_id in card.node.props._promoted_keys
+    assert port_id not in card.node.ports
+    assert is_field_promoted(card.node.props, "comment")
 
     demote_setting(card.node, port_id)
 
-    assert port_id not in card.node.props._promoted_keys
+    assert not is_field_promoted(card.node.props, "comment")

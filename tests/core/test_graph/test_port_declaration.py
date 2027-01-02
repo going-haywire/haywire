@@ -1,4 +1,11 @@
-"""A node's declaration, and a saved port holding only what differs from it."""
+"""A node's declaration, and a saved port holding only what differs from it.
+
+The expected values come from ADR 0076 (a graph file stores what differs from the code),
+ADR 0078 (a node follows its changed code where nothing conflicts), and the docstrings of
+``DataPort.to_dict`` (the floor and the fields that differ from the declaration) and
+``BaseNode.declaration``. Each copy a test builds is added to its graph, so the graph's
+``cleanup()`` releases its subscription to the session node factory.
+"""
 
 from __future__ import annotations
 
@@ -6,9 +13,9 @@ import pytest
 
 from haywire.barn.builtin.types import FLOAT
 from haywire.core.graph.base import BaseGraph
-from haywire.core.graph.scheduler import ThreadingTimerScheduler
 from haywire.core.node.node_wrapper import NodeWrapper
 from tests.conftest import make_node
+from tests.core.test_graph.graph_setup import HeldScheduler
 
 pytestmark = pytest.mark.integration
 
@@ -16,12 +23,9 @@ _ADD = "haybale-testing:node:AddFloatProbeNode"
 
 
 @pytest.fixture
-def held_graph(library_system):
-    graph = BaseGraph(
-        filestem="g", validation_scheduler=ThreadingTimerScheduler(), validation_delay_ms=60_000
-    )
+def held_graph(own_ambient_di):
+    graph = BaseGraph(filestem="g", validation_scheduler=HeldScheduler())
     yield graph
-    graph._validation.clear()
     graph.cleanup()
 
 
@@ -30,7 +34,7 @@ def _rebuilt(graph: BaseGraph, wrapper: NodeWrapper) -> NodeWrapper:
     saved = wrapper.serialize()
     copy = NodeWrapper(registry_key=saved["registry_key"], node_id="copy", graph=graph)
     copy.build(saved["node_data"])
-    return copy
+    return graph.add_node_wrapper(copy)
 
 
 def test_the_declaration_holds_the_ports_init_adds(held_graph: BaseGraph):
@@ -141,6 +145,7 @@ def test_a_code_change_to_a_declared_label_reaches_a_saved_node(held_graph: Base
     monkeypatch.setattr(node_cls, "init", init)
     loaded = NodeWrapper(registry_key=saved["registry_key"], node_id="copy", graph=held_graph)
     loaded.build(saved["node_data"])
+    held_graph.add_node_wrapper(loaded)
 
     assert loaded.node.ports["value_a"].label == "Renamed"
 
@@ -161,7 +166,7 @@ def _as_v4(wrapper: NodeWrapper) -> dict:
 def _built(graph: BaseGraph, wrapper: NodeWrapper, data: dict) -> NodeWrapper:
     copy = NodeWrapper(registry_key=wrapper.registry_key, node_id="copy", graph=graph)
     copy.build(data)
-    return copy
+    return graph.add_node_wrapper(copy)
 
 
 def test_a_legacy_declared_port_takes_its_fields_from_the_code(held_graph: BaseGraph):

@@ -1,4 +1,9 @@
-"""Stacking order: the ``z``/``stage_z`` fields, the order a view paints in, the four verbs."""
+"""Stacking order: the ``z``/``stage_z`` fields, the order a view paints in, the four verbs.
+
+The expected values come from the docstrings of ``haywire.core.graph.stacking`` (a view paints
+bottom to top by ``(z, position in the graph)``), ``Restack`` (what each verb moves) and
+``Editor.restack_nodes``, and from the z values each test sets.
+"""
 
 from __future__ import annotations
 
@@ -24,7 +29,7 @@ def _editor(graph, library_system) -> Editor:
 
 def _collect(graph) -> list[ValidationResult]:
     results: list[ValidationResult] = []
-    graph._validation.subscribe(results.append)
+    graph.subscribe_to_validation(results.append)
     return results
 
 
@@ -47,9 +52,19 @@ def _zs(wrappers, channel=PATCH) -> list[int]:
 # ---------------------------------------------------------------------------
 
 
-def test_channels_name_their_stacking_field():
-    assert PATCH.z == "z"
-    assert STAGE.z == "stage_z"
+def test_a_restacked_node_saves_its_place_in_each_view(graph_with_library_system, library_system):
+    """A file keeps each view's order under ``z`` and ``stage_z``, the names a saved graph holds."""
+    graph = graph_with_library_system
+    editor = _editor(graph, library_system)
+    wrappers, (a, _, _, _) = _four(graph)
+    wrappers[0].node.props.on_stage = True
+    wrappers[1].node.props.on_stage = True
+
+    assert editor.restack_nodes([a], Restack.FRONT)
+    assert editor.restack_nodes([a], Restack.FRONT, STAGE)
+
+    values = wrappers[0].serialize()["node_data"]["props"]["values"]
+    assert (values["z"], values["stage_z"]) == (1, 1)
 
 
 def test_an_untouched_graph_saves_no_stacking_fields(graph_with_library_system):

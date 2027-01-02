@@ -1,15 +1,27 @@
-"""Integration tests for edge connections using EdgeLinkProbeNode.
+"""Integration tests for edge connections between real probe nodes of the test library.
 
-Tests connection behaviors between different port types:
-- Data inlet many-to-one (replacement) and many-to-many (pooled)
-- Adapter chain creation for different type combinations
-- Execute flow connection rules (one outgoing connection)
-- Cross flow-type connection rejection (exec/data/callback isolation)
-- Derived type connections (TEST_TEMPERATURE → TEST_FLOAT)
-- Array type adapter chains
+Covers:
+- Each port end's link ceiling; a new edge on a full end displaces the active one, which is
+  kept and takes over again when the active one goes
+- Adapter chain creation for different type combinations, derived types and arrays
+- The formal check: wire keys, directions, a node joined to itself
+- Removal, and a node rebuilt or revalidated under its edges, dynamic ports included
+- Eager and lazy propagation, and the deferred ``on_change``
+
+The expected values come from ``docs/architecture/execution/edges/edges-arch.md``
+(*Connecting*, *Carrying values*, *Saving and reloading*), ADR 0105 (the link ceiling and
+link sets, displacement, propagation, the deferred ``on_change``), and the adapters and ports
+the test library declares: ``TEST_BOOL`` → ``TEST_INT`` → ``TEST_FLOAT`` → ``TEST_STRING``, one
+adapter a step, and ``TEST_TEMPERATURE`` derived from ``TEST_FLOAT``. The graph validates
+inline (``SyncScheduler``), so each edit's batch has run when the call returns. The rebuild
+tests hold the clock instead (``HeldScheduler``): inline, each port a rebuilt node's ``init()``
+adds runs a batch of its own in the middle of the rebuild, and those batches link the edges
+whatever the rebuild's own batch does. Held, the rebuild is one batch, and the test reads it.
 """
 
 from __future__ import annotations
+
+from collections.abc import Iterator
 
 import pytest
 
@@ -17,20 +29,37 @@ from haywire.core.edge.edge_wrapper import EdgeWrapper
 from haywire.core.graph.base import BaseGraph
 from haywire.core.node.node_wrapper import NodeWrapper
 from haywire.core.types import Propagation
+from tests.core.test_graph.graph_setup import HeldScheduler
+
+pytestmark = pytest.mark.integration
 
 
-def _make_node(graph: BaseGraph, position: tuple[float, float]) -> NodeWrapper:
-    """Create one EdgeLinkProbeNode, failing loudly if the factory returns None.
-
-    ``create_node_wrapper`` is Optional-returning; every test here treats a
-    failed creation as a broken precondition rather than a scenario, so narrow
-    it once with a clear message instead of dereferencing None downstream.
-    """
+def _probe_key() -> str:
     from haybale_testing.nodes.testbed.edge_link_probe import EdgeLinkProbeNode
 
-    wrapper = graph.create_node_wrapper(EdgeLinkProbeNode.class_identity.registry_key, position=position)
+    return EdgeLinkProbeNode.class_identity.registry_key
+
+
+def _make_node(graph: BaseGraph, position: tuple[float, float], key: str | None = None) -> NodeWrapper:
+    """Create one node (an EdgeLinkProbeNode unless ``key`` says otherwise), failing loudly on None."""
+    wrapper = graph.create_node_wrapper(key or _probe_key(), position=position)
     assert wrapper is not None, f"node creation failed at {position}"
     return wrapper
+
+
+def _two(graph: BaseGraph) -> tuple[NodeWrapper, NodeWrapper]:
+    return _make_node(graph, (100, 100)), _make_node(graph, (300, 100))
+
+
+def _three(graph: BaseGraph) -> tuple[NodeWrapper, NodeWrapper, NodeWrapper]:
+    return _make_node(graph, (100, 100)), _make_node(graph, (300, 100)), _make_node(graph, (500, 100))
+
+
+def _dynamic(graph: BaseGraph) -> NodeWrapper:
+    """A DynamicPortProbeNode: ``port_count`` (default 2) grows ``dynamic_outlet_<i>`` and its inlet."""
+    from haybale_testing.nodes.testbed.dynamic_port_probe import DynamicPortProbeNode
+
+    return _make_node(graph, (100, 100), DynamicPortProbeNode.class_identity.registry_key)
 
 
 def _link(
@@ -57,1225 +86,579 @@ def _link(
     return edge
 
 
-@pytest.mark.integration
-class TestEdges:
-    """Test edge connection behaviors using EdgeLinkProbeNode."""
-
-    # ------------------------------------------------------------------
-    # Helpers
-    # ------------------------------------------------------------------
-
-    def _create_two_nodes(self, graph: BaseGraph) -> tuple[NodeWrapper, NodeWrapper]:
-        """Create two EdgeLinkProbeNode instances and return their wrappers."""
-        return _make_node(graph, (100, 100)), _make_node(graph, (300, 100))
-
-    def _create_three_nodes(self, graph: BaseGraph) -> tuple[NodeWrapper, NodeWrapper, NodeWrapper]:
-        """Create three EdgeLinkProbeNode instances and return their wrappers."""
-        return (
-            _make_node(graph, (100, 100)),
-            _make_node(graph, (300, 100)),
-            _make_node(graph, (500, 100)),
-        )
-
-    def _get_port(self, node_wrapper: NodeWrapper, port_id: str):
-        """Get a DataPort by id from a node wrapper."""
-        return node_wrapper.node.ports[port_id]
-
-    # ==================================================================
-    # DATA INLET: Many-to-One (single-connection replacement)
-    # ==================================================================
-
-    def test_data_inlet_allows_single_edge(self, graph_with_library_system: BaseGraph, library_system):
-        """A standard data inlet should accept exactly one connection."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        edge = _link(graph, node_a, "bool_outlet", node_b, "bool_inlet")
-
-        assert edge is not None
-        assert edge.state.is_valid()
-
-        inlet_port = self._get_port(node_b, "bool_inlet")
-        assert inlet_port.is_linked()
-        assert len(inlet_port.incoming.linked) == 1
-
-    def test_data_inlet_second_valid_edge_replaces_first(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """When a second valid connection targets a single-connection inlet,
-        it should replace the first connection. The first edge should
-        become unlinked on the inlet side.
-        """
-        graph = graph_with_library_system
-        node_a, node_b, node_c = self._create_three_nodes(graph)
-
-        edge_1 = _link(graph, node_a, "bool_outlet", node_c, "bool_inlet")
-        edge_2 = _link(graph, node_b, "bool_outlet", node_c, "bool_inlet")
-
-        assert edge_1 is not None
-        assert edge_2 is not None
-
-        inlet_port = self._get_port(node_c, "bool_inlet")
-
-        # Inlet should only have one linked edge — the second one
-        assert len(inlet_port.incoming.linked) == 1
-        assert edge_2.edge_id in inlet_port.incoming.linked
-
-        # The second edge should not be valid
-        assert not edge_1.state.is_valid()
-
-        # The second edge should be valid
-        assert edge_2.state.is_valid()
-
-        # The first edge should no longer be linked on the inlet side
-        assert not edge_1.state.is_inlet_linked
-
-    def test_data_inlet_second_invalid_edge_does_not_replace_first(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """When a second connection to an inlet is invalid (e.g. cross flow-type),
-        it should NOT displace the first valid connection.
-        Only valid connections should cause replacement.
-        """
-        graph = graph_with_library_system
-        node_a, node_b, node_c = self._create_three_nodes(graph)
-
-        # First: a valid bool→bool connection
-        edge_valid = _link(graph, node_a, "bool_outlet", node_c, "bool_inlet")
-        assert edge_valid is not None
-        assert edge_valid.state.is_valid()
-
-        # Second: try to connect exec outlet → data inlet (cross flow-type)
-        edge_invalid = _link(graph, node_b, "execute_out", node_c, "bool_inlet")
-
-        # The invalid edge should not be functional
-        assert not edge_invalid.state.is_functional()
-
-        inlet_port = self._get_port(node_c, "bool_inlet")
-        # The first valid edge should still be linked
-        assert edge_valid.edge_id in inlet_port.incoming.linked
-        assert edge_valid.state.is_inlet_linked
-
-        assert edge_valid.state.is_valid()
-        assert not edge_invalid.state.is_valid()
-
-    def test_data_inlet_replacement_with_adapter_edge(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """A second connection that requires adapters (e.g. bool→int inlet)
-        should still replace the first connection if valid.
-        """
-        graph = graph_with_library_system
-        node_a, node_b, node_c = self._create_three_nodes(graph)
-
-        # First: int→int connection
-        edge_1 = _link(graph, node_a, "int_outlet", node_c, "int_inlet")
-        assert edge_1.state.is_valid()
-
-        # Second: bool→int connection (requires BoolToIntAdapter)
-        edge_2 = _link(graph, node_b, "bool_outlet", node_c, "int_inlet")
-        assert edge_2.state.is_valid()
-
-        inlet_port = self._get_port(node_c, "int_inlet")
-        assert len(inlet_port.incoming.linked) == 1
-        assert edge_2.edge_id in inlet_port.incoming.linked
-        assert not edge_1.state.is_inlet_linked
+@pytest.fixture
+def graph(graph_with_library_system: BaseGraph) -> BaseGraph:
+    return graph_with_library_system
 
-        assert not edge_1.state.is_valid()
 
-    # ==================================================================
-    # DATA INLET: Many-to-Many (Pooled Inlets)
-    # ==================================================================
-
-    def test_pooled_inlet_accepts_multiple_edges(self, graph_with_library_system: BaseGraph, library_system):
-        """Pooled inlets should accept multiple connections simultaneously."""
-        graph = graph_with_library_system
-        node_a, node_b, node_c = self._create_three_nodes(graph)
-
-        edge_1 = _link(graph, node_a, "bool_outlet", node_c, "pooled_bool_inlet")
-        edge_2 = _link(graph, node_b, "bool_outlet", node_c, "pooled_bool_inlet")
-
-        assert edge_1 is not None
-        assert edge_2 is not None
-        assert edge_1.state.is_valid()
-        assert edge_2.state.is_valid()
-
-        pooled_port = self._get_port(node_c, "pooled_bool_inlet")
-        assert pooled_port.takes_many_links is True
-        assert len(pooled_port.incoming.linked) == 2
-
-    def test_pooled_inlet_with_adapter_edges(self, graph_with_library_system: BaseGraph, library_system):
-        """Pooled inlets should accept connections from different
-        source types that require adapter chains.
-        """
-        graph = graph_with_library_system
-        node_a, node_b, node_c = self._create_three_nodes(graph)
-
-        # bool→pooled_int (requires BoolToIntAdapter)
-        edge_1 = _link(graph, node_a, "bool_outlet", node_c, "pooled_int_inlet")
-        # int→pooled_int (same type)
-        edge_2 = _link(graph, node_b, "int_outlet", node_c, "pooled_int_inlet")
-
-        assert edge_1.state.is_valid()
-        assert edge_2.state.is_valid()
-
-        pooled_port = self._get_port(node_c, "pooled_int_inlet")
-        assert len(pooled_port.incoming.linked) == 2
-
-    def test_data_outlet_allows_multiple_edges(self, graph_with_library_system: BaseGraph, library_system):
-        """Data outlets should allow multiple outgoing connections."""
-        graph = graph_with_library_system
-        node_a, node_b, node_c = self._create_three_nodes(graph)
-
-        edge_1 = _link(graph, node_a, "bool_outlet", node_b, "bool_inlet")
-        edge_2 = _link(graph, node_a, "bool_outlet", node_c, "bool_inlet")
-
-        assert edge_1.state.is_valid()
-        assert edge_2.state.is_valid()
-
-        outlet_port = self._get_port(node_a, "bool_outlet")
-        assert outlet_port.takes_many_links is True
-        assert len(outlet_port.outgoing.linked) == 2
-
-    # ==================================================================
-    # ADAPTER CHAIN CREATION
-    # ==================================================================
-
-    def test_same_type_no_adapter_chain(self, graph_with_library_system: BaseGraph, library_system):
-        """Same type → same type should produce an empty adapter chain (ReturnAdapter)."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        edge = _link(graph, node_a, "bool_outlet", node_b, "bool_inlet")
-
-        assert edge.state.is_valid()
-        # ReturnAdapter has no registry keys
-        assert len(edge.edge.chain_adapter_keys) == 0
-
-    def test_bool_to_int_one_adapter(self, graph_with_library_system: BaseGraph, library_system):
-        """TEST_BOOL → TEST_INT should use one adapter (BoolToIntAdapter)."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        edge = _link(graph, node_a, "bool_outlet", node_b, "int_inlet")
-
-        assert edge.state.is_valid()
-        assert len(edge.edge.chain_adapter_keys) == 1
-
-    def test_bool_to_float_two_adapters(self, graph_with_library_system: BaseGraph, library_system):
-        """TEST_BOOL → TEST_FLOAT should chain two adapters (Bool→Int→Float)."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        edge = _link(graph, node_a, "bool_outlet", node_b, "float_inlet")
-
-        assert edge.state.is_valid()
-        assert len(edge.edge.chain_adapter_keys) == 2
-
-    def test_bool_to_string_three_adapters(self, graph_with_library_system: BaseGraph, library_system):
-        """TEST_BOOL → TEST_STRING should chain three adapters (Bool→Int→Float→String)."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        edge = _link(graph, node_a, "bool_outlet", node_b, "string_inlet")
-
-        assert edge.state.is_valid()
-        assert len(edge.edge.chain_adapter_keys) == 3
-
-    def test_array_same_element_type_no_element_adapter(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """Test array outlet to pooled_array_string_inlet for
-        ARRAY[TEST_STRING] → ARRAY[TEST_STRING] (same).
-        """
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        edge = _link(graph, node_a, "array_string_outlet", node_b, "pooled_array_string_inlet")
-
-        assert edge.state.is_valid()
-        # Same element type ARRAY[STRING] → ARRAY[STRING] = ReturnAdapter
-        assert len(edge.edge.chain_adapter_keys) == 0
-
-    def test_array_different_element_type_has_adapter(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """ARRAY[TEST_BOOL] outlet → pooled ARRAY[TEST_STRING] inlet should
-        require an ArrayArrayAdapter wrapping a scalar chain.
-
-        Since pooled_array_string_inlet stores ARRAY[TEST_STRING],
-        and the outlet is ARRAY[TEST_BOOL], adapter chain should have
-        the ArrayArrayAdapter + element adapters.
-        """
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        edge = _link(graph, node_a, "array_bool_outlet", node_b, "pooled_array_string_inlet")
-
-        assert edge.state.is_valid()
-        # Should have adapter(s) for element conversion
-        assert len(edge.edge.chain_adapter_keys) == 4
-
-    # ==================================================================
-    # DERIVED TYPE CONNECTIONS (TEST_TEMPERATURE extends TEST_FLOAT)
-    # ==================================================================
-
-    def test_derived_type_to_parent_type_no_adapter(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """TEST_TEMPERATURE (derived from TEST_FLOAT) → TEST_FLOAT inlet
-        should work without any adapters (child → parent passthrough).
-        """
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        edge = _link(graph, node_a, "temperature_outlet", node_b, "float_inlet")
-
-        assert edge.state.is_valid()
-        assert len(edge.edge.chain_adapter_keys) == 0
-
-    def test_derived_type_to_string_via_parent_chain(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """TEST_TEMPERATURE → TEST_STRING should resolve via the
-        ancestor chain: TEMPERATURE (as FLOAT) → STRING uses
-        FloatToStringAdapter (1 adapter via MRO fallback).
-        """
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        edge = _link(graph, node_a, "temperature_outlet", node_b, "string_inlet")
-
-        assert edge.state.is_valid()
-        assert len(edge.edge.chain_adapter_keys) >= 1
-
-    def test_parent_type_to_derived_type_rejected(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """TEST_FLOAT → TEST_TEMPERATURE inlet should fail because
-        parent → child is a narrowing conversion. Not every float
-        is a valid temperature. An explicit adapter would be required.
-        """
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        edge = _link(graph, node_a, "float_outlet", node_b, "temperature_inlet")
+@pytest.fixture
+def held(own_ambient_di) -> Iterator[BaseGraph]:
+    """A graph whose batches run only on ``force_validation()``, one batch a call."""
+    graph = BaseGraph(filestem="Held", validation_scheduler=HeldScheduler())
+    yield graph
+    graph.cleanup()
 
-        assert not edge.state.is_built
-        assert edge.state.error_build is not None
-
-    # ==================================================================
-    # EXECUTE FLOW CONNECTIONS (CONTROL type)
-    # ==================================================================
 
-    def test_exec_edge_valid(self, graph_with_library_system: BaseGraph, library_system):
-        """Basic EXEC outlet → EXEC inlet should be valid."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
+def _rebuilt(graph: BaseGraph, node: NodeWrapper) -> None:
+    """Drain what is queued, then run the one batch of ``node``'s rebuild."""
+    graph.force_validation()
+    graph.request_node_rebuild(node.node_id)
+    graph.force_validation()
 
-        edge = _link(graph, node_a, "execute_out", node_b, "execute_inlet")
 
-        assert edge is not None
-        assert edge.state.is_formally_validated
+# ==================================================================
+# A valid edge
+# ==================================================================
 
-    def test_exec_outlet_single_edge_only(self, graph_with_library_system: BaseGraph, library_system):
-        """EXEC outlets should only allow one outgoing connection.
-        A second connection should replace the first.
-        """
-        graph = graph_with_library_system
-        node_a, node_b, node_c = self._create_three_nodes(graph)
 
-        edge_1 = _link(graph, node_a, "execute_out", node_b, "execute_inlet")
-        edge_2 = _link(graph, node_a, "execute_out", node_c, "execute_inlet")
+def test_a_valid_data_edge_is_built_tested_and_linked_at_both_ends(graph: BaseGraph):
+    node_a, node_b = _two(graph)
 
-        outlet_port = self._get_port(node_a, "execute_out")
-        assert outlet_port.takes_many_links is False
-        assert len(outlet_port.outgoing.linked) == 1
+    edge = _link(graph, node_a, "bool_outlet", node_b, "bool_inlet")
 
-        # The second edge should be the one linked
-        assert edge_2.edge_id in outlet_port.outgoing.linked
-        # The first edge should no longer be linked on the outlet side
-        assert not edge_1.state.is_outlet_linked
+    state = edge.state
+    assert state.is_registered
+    assert state.is_formally_validated
+    assert state.is_built
+    assert state.has_test_passed
+    assert state.is_inlet_linked
+    assert state.is_outlet_linked
+    assert state.is_linked
+    assert state.is_functional()
+    assert state.is_valid()
+    assert state.get_error() is None
+    assert list(node_b.node.ports["bool_inlet"].incoming.linked) == [edge.edge_id]
 
-        assert not edge_1.state.is_valid()
-        assert edge_2.state.is_valid()
 
-    def test_exec_inlet_single_edge_only(self, graph_with_library_system: BaseGraph, library_system):
-        """EXEC inlets should allow more than one incoming connection."""
-        graph = graph_with_library_system
-        node_a, node_b, node_c = self._create_three_nodes(graph)
+def test_an_exec_edge_is_valid(graph: BaseGraph):
+    node_a, node_b = _two(graph)
 
-        edge_1 = _link(graph, node_a, "execute_out", node_c, "execute_inlet")
-        edge_2 = _link(graph, node_b, "execute_out", node_c, "execute_inlet")
+    edge = _link(graph, node_a, "execute_out", node_b, "execute_inlet")
 
-        inlet_port = self._get_port(node_c, "execute_inlet")
-        assert len(inlet_port.incoming.linked) == 2
+    assert edge.state.is_valid()
 
-        assert edge_1.state.is_valid()
-        assert edge_2.state.is_valid()
 
-    # ==================================================================
-    # CALLBACK FLOW CONNECTIONS
-    # ==================================================================
+def test_a_callback_edge_passes_the_formal_check(graph: BaseGraph):
+    """Its wire keys match; a callback outlet is only built against an event node, so no more."""
+    node_a, node_b = _two(graph)
 
-    def test_callback_edge_valid(self, graph_with_library_system: BaseGraph, library_system):
-        """CALLBACK outlet → CALLBACK inlet should pass formal validation."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
+    edge = _link(graph, node_a, "callback_outlet", node_b, "callback_inlet")
 
-        edge = _link(graph, node_a, "callback_outlet", node_b, "callback_inlet")
+    assert edge.state.is_formally_validated
 
-        assert edge is not None
-        assert edge.state.is_formally_validated
 
-        # Note: formal validation checks type compatibility and flow type rules,
-        # but the edge may not be fully "valid" until built, especially for
-        # callbacks outlets can only be attached to event nodes
+# ==================================================================
+# The link ceiling
+# ==================================================================
 
-    # ==================================================================
-    # CROSS FLOW-TYPE CONNECTION REJECTION
-    # ==================================================================
 
-    def test_exec_to_data_inlet_rejected(self, graph_with_library_system: BaseGraph, library_system):
-        """EXEC outlet → DATA inlet should be rejected (flow type mismatch)."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
+@pytest.mark.parametrize(
+    ("port_id", "takes_many"),
+    [
+        ("bool_outlet", True),
+        ("execute_out", False),
+        ("bool_inlet", False),
+        ("execute_inlet", True),
+        ("pooled_bool_inlet", True),
+        ("pooled_array_string_inlet", True),
+    ],
+    ids=[
+        "data-outlet",
+        "control-outlet",
+        "data-inlet",
+        "control-inlet",
+        "pooled-inlet",
+        "pooled-array-inlet",
+    ],
+)
+def test_each_port_end_has_its_link_ceiling(graph: BaseGraph, port_id: str, takes_many: bool):
+    """Outlets take many edges except a control outlet; inlets take one except a control and a pooled one."""
+    node_a, _ = _two(graph)
 
-        edge = _link(graph, node_a, "execute_out", node_b, "bool_inlet")
+    assert node_a.node.ports[port_id].takes_many_links is takes_many
 
-        assert not edge.state.is_formally_validated
-        assert edge.state.error_formal is not None
 
-        assert not edge.state.is_valid()
+def test_a_pooled_inlet_takes_many_edges_of_different_types(graph: BaseGraph):
+    node_a, node_b, node_c = _three(graph)
 
-    def test_data_to_exec_inlet_rejected(self, graph_with_library_system: BaseGraph, library_system):
-        """DATA outlet → EXEC inlet should be rejected (flow type mismatch)."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
+    edge_1 = _link(graph, node_a, "bool_outlet", node_c, "pooled_int_inlet")  # through BoolToInt
+    edge_2 = _link(graph, node_b, "int_outlet", node_c, "pooled_int_inlet")
 
-        edge = _link(graph, node_a, "bool_outlet", node_b, "execute_inlet")
+    assert edge_1.state.is_valid()
+    assert edge_2.state.is_valid()
+    assert set(node_c.node.ports["pooled_int_inlet"].incoming.linked) == {edge_1.edge_id, edge_2.edge_id}
 
-        assert not edge.state.is_formally_validated
-        assert edge.state.error_formal is not None
 
-        assert not edge.state.is_valid()
+def test_a_data_outlet_takes_many_edges(graph: BaseGraph):
+    node_a, node_b, node_c = _three(graph)
 
-    def test_exec_to_callback_inlet_rejected(self, graph_with_library_system: BaseGraph, library_system):
-        """EXEC outlet → CALLBACK inlet should be rejected (flow type mismatch)."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
+    edge_1 = _link(graph, node_a, "bool_outlet", node_b, "bool_inlet")
+    edge_2 = _link(graph, node_a, "bool_outlet", node_c, "bool_inlet")
 
-        edge = _link(graph, node_a, "execute_out", node_b, "callback_inlet")
+    assert edge_1.state.is_valid()
+    assert edge_2.state.is_valid()
+    assert set(node_a.node.ports["bool_outlet"].outgoing.linked) == {edge_1.edge_id, edge_2.edge_id}
 
-        assert not edge.state.is_formally_validated
-        assert edge.state.error_formal is not None
 
-        assert not edge.state.is_valid()
+def test_an_exec_inlet_takes_many_edges(graph: BaseGraph):
+    node_a, node_b, node_c = _three(graph)
 
-    def test_callback_to_exec_inlet_rejected(self, graph_with_library_system: BaseGraph, library_system):
-        """CALLBACK outlet → EXEC inlet should be rejected (flow type mismatch)."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
+    edge_1 = _link(graph, node_a, "execute_out", node_c, "execute_inlet")
+    edge_2 = _link(graph, node_b, "execute_out", node_c, "execute_inlet")
 
-        edge = _link(graph, node_a, "callback_outlet", node_b, "execute_inlet")
+    assert edge_1.state.is_valid()
+    assert edge_2.state.is_valid()
+    assert set(node_c.node.ports["execute_inlet"].incoming.linked) == {edge_1.edge_id, edge_2.edge_id}
 
-        assert not edge.state.is_formally_validated
-        assert edge.state.error_formal is not None
 
-        assert not edge.state.is_valid()
+def test_removing_one_edge_of_a_pooled_inlet_keeps_the_others(graph: BaseGraph):
+    node_a, node_b, node_c = _three(graph)
+    edge_1 = _link(graph, node_a, "bool_outlet", node_c, "pooled_bool_inlet")
+    edge_2 = _link(graph, node_b, "bool_outlet", node_c, "pooled_bool_inlet")
 
-    def test_callback_to_data_inlet_rejected(self, graph_with_library_system: BaseGraph, library_system):
-        """CALLBACK outlet → DATA inlet should be rejected (flow type mismatch)."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
+    graph.remove_edge_wrapper(edge_1.edge_id)
 
-        edge = _link(graph, node_a, "callback_outlet", node_b, "bool_inlet")
+    assert list(node_c.node.ports["pooled_bool_inlet"].incoming.linked) == [edge_2.edge_id]
+    assert edge_2.state.is_valid()
 
-        assert not edge.state.is_formally_validated
-        assert edge.state.error_formal is not None
 
-        assert not edge.state.is_valid()
+# ==================================================================
+# Displacement
+# ==================================================================
 
-    def test_data_to_callback_inlet_rejected(self, graph_with_library_system: BaseGraph, library_system):
-        """DATA outlet → CALLBACK inlet should be rejected (flow type mismatch)."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
 
-        edge = _link(graph, node_a, "bool_outlet", node_b, "callback_inlet")
+@pytest.mark.parametrize(
+    "first_outlet",
+    ["bool_outlet", "int_outlet"],
+    ids=["same-type", "through-an-adapter"],
+)
+def test_a_second_edge_on_a_full_inlet_displaces_the_first_which_is_kept(
+    graph: BaseGraph, first_outlet: str
+):
+    """The new edge is the inlet's one linked edge; the displaced one stays at that end, drawn invalid."""
+    node_a, node_b, node_c = _three(graph)
+    inlet_id = "bool_inlet" if first_outlet == "bool_outlet" else "int_inlet"
+    second_outlet = "bool_outlet"  # bool → int goes through BoolToInt
 
-        assert not edge.state.is_formally_validated
-        assert edge.state.error_formal is not None
+    edge_1 = _link(graph, node_a, first_outlet, node_c, inlet_id)
+    edge_2 = _link(graph, node_b, second_outlet, node_c, inlet_id)
 
-        assert not edge.state.is_valid()
+    inlet = node_c.node.ports[inlet_id]
+    assert list(inlet.incoming.linked) == [edge_2.edge_id]
+    assert edge_2.state.is_valid()
+    assert edge_1.edge_id in inlet.incoming.all
+    assert not edge_1.state.is_inlet_linked
+    assert not edge_1.state.is_valid()
+    assert edge_1.edge_id in graph.edge_wrappers
 
-    # ==================================================================
-    # DIRECTION VALIDATION (outlet-to-outlet, inlet-to-inlet)
-    # ==================================================================
 
-    def test_outlet_to_outlet_rejected(self, graph_with_library_system: BaseGraph, library_system):
-        """Connecting outlet → outlet should be rejected."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
+def test_an_invalid_edge_displaces_nothing(graph: BaseGraph):
+    node_a, node_b, node_c = _three(graph)
+    edge_valid = _link(graph, node_a, "bool_outlet", node_c, "bool_inlet")
 
-        edge = _link(graph, node_a, "bool_outlet", node_b, "bool_outlet")
+    edge_invalid = _link(graph, node_b, "execute_out", node_c, "bool_inlet")  # a control wire
 
-        assert not edge.state.is_formally_validated
-        assert edge.state.error_formal is not None
+    assert not edge_invalid.state.is_functional()
+    assert list(node_c.node.ports["bool_inlet"].incoming.linked) == [edge_valid.edge_id]
+    assert edge_valid.state.is_valid()
 
-        assert not edge.state.is_valid()
 
-    def test_inlet_to_inlet_rejected(self, graph_with_library_system: BaseGraph, library_system):
-        """Connecting inlet → inlet should be rejected."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
+def test_an_edge_displaced_at_an_inlet_tells_its_source_outlet(graph: BaseGraph):
+    """The outlet drops its pipe, so it no longer feeds the inlet."""
+    node_a, node_b, node_c = _three(graph)
+    edge_1 = _link(graph, node_a, "bool_outlet", node_c, "bool_inlet")
+    assert edge_1.edge_id in node_a.node.ports["bool_outlet"].outgoing.linked
 
-        edge = _link(graph, node_a, "bool_inlet", node_b, "bool_inlet")
+    _link(graph, node_b, "bool_outlet", node_c, "bool_inlet")
 
-        assert not edge.state.is_formally_validated
-        assert edge.state.error_formal is not None
+    assert edge_1.edge_id not in node_a.node.ports["bool_outlet"].outgoing.linked
+    assert not edge_1.state.is_outlet_linked
+    assert not edge_1.state.is_linked
 
-        assert not edge.state.is_valid()
 
-    # ==================================================================
-    # SELF-CONNECTION
-    # ==================================================================
+def test_an_edge_displaced_at_an_outlet_does_not_tell_its_inlet(graph: BaseGraph):
+    """ADR 0105: "one displaced at an outlet does not tell its inlet"."""
+    node_a, node_b, node_c = _three(graph)
+    edge_1 = _link(graph, node_a, "execute_out", node_b, "execute_inlet")
 
-    def test_self_edge_data(self, graph_with_library_system: BaseGraph, library_system):
-        """Connecting a node's outlet to its own inlet should create
-        an edge that passes formal validation (same node, valid types).
-        """
-        graph = graph_with_library_system
-        node_a, _ = self._create_two_nodes(graph)
+    edge_2 = _link(graph, node_a, "execute_out", node_c, "execute_inlet")
 
-        edge = _link(graph, node_a, "bool_outlet", node_a, "bool_inlet")
+    assert list(node_a.node.ports["execute_out"].outgoing.linked) == [edge_2.edge_id]
+    assert not edge_1.state.is_outlet_linked
+    assert edge_1.edge_id in node_b.node.ports["execute_inlet"].incoming.linked
+    assert edge_1.state.is_inlet_linked
+    assert not edge_1.state.is_linked
 
-        assert edge is not None
-        assert not edge.state.is_formally_validated
 
-        assert not edge.state.is_valid()
+def test_a_displaced_edge_takes_over_when_the_active_one_is_removed(graph: BaseGraph):
+    node_a, node_b, node_c = _three(graph)
+    edge_1 = _link(graph, node_a, "bool_outlet", node_c, "bool_inlet")
+    edge_2 = _link(graph, node_b, "bool_outlet", node_c, "bool_inlet")
+    assert not edge_1.state.is_linked
 
-    # ==================================================================
-    # EDGE REMOVAL
-    # ==================================================================
+    graph.remove_edge_wrapper(edge_2.edge_id)
 
-    def test_remove_edge_unlinks_ports(self, graph_with_library_system: BaseGraph, library_system):
-        """Removing an edge should unlink it from both ports."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
+    assert list(node_c.node.ports["bool_inlet"].incoming.linked) == [edge_1.edge_id]
+    assert edge_1.state.is_inlet_linked
+    assert edge_1.state.is_outlet_linked
+    assert edge_1.state.error_link is None
 
-        edge = _link(graph, node_a, "bool_outlet", node_b, "bool_inlet")
-        assert edge.state.is_valid()
 
-        outlet_port = self._get_port(node_a, "bool_outlet")
-        inlet_port = self._get_port(node_b, "bool_inlet")
+def test_a_displaced_edge_that_stopped_working_is_passed_over_for_the_next(graph: BaseGraph):
+    """The oldest displaced edge lost its source port (``port_count`` 2 → 1 pops ``dynamic_outlet_1``).
 
-        assert outlet_port.is_linked()
-        assert inlet_port.is_linked()
+    The take-over goes to the oldest displaced edge that still works, the next one.
+    """
+    dynamic = _dynamic(graph)
+    node_b, node_c, node_d = _three(graph)
+    dead = _link(graph, dynamic, "dynamic_outlet_1", node_c, "int_inlet")
+    working = _link(graph, node_b, "int_outlet", node_c, "int_inlet")
+    active = _link(graph, node_d, "int_outlet", node_c, "int_inlet")
+    inlet = node_c.node.ports["int_inlet"]
+
+    dynamic.node.ports["port_count"].set_value(1)
+    assert not dead.state.is_functional()
+    assert dead.edge_id in inlet.incoming.all  # still a candidate at that end, and the oldest
+
+    graph.remove_edge_wrapper(active.edge_id)
+
+    assert list(inlet.incoming.linked) == [working.edge_id]
+    assert not dead.state.is_linked
+
+
+# ==================================================================
+# Adapter chains
+# ==================================================================
+
+
+@pytest.mark.parametrize(
+    ("outlet", "inlet", "adapters"),
+    [
+        ("bool_outlet", "bool_inlet", 0),
+        ("bool_outlet", "int_inlet", 1),
+        ("bool_outlet", "float_inlet", 2),
+        ("bool_outlet", "string_inlet", 3),
+        ("temperature_outlet", "float_inlet", 0),
+        ("temperature_outlet", "string_inlet", 1),
+        ("array_string_outlet", "pooled_array_string_inlet", 0),
+        ("array_bool_outlet", "pooled_array_string_inlet", 4),
+    ],
+    ids=[
+        "same-type",
+        "one-step",
+        "two-steps",
+        "three-steps",
+        "derived-to-its-base",
+        "derived-through-its-base",
+        "array-of-the-same-type",
+        "array-through-an-element-chain",
+    ],
+)
+def test_an_edge_takes_the_shortest_chain_of_adapters(
+    graph: BaseGraph, outlet: str, inlet: str, adapters: int
+):
+    """A type passes to its own base type unchanged; anything else needs the shortest chain.
+
+    An array converts through the array adapter wrapping the element chain (1 + 3 for
+    ``TEST_BOOL`` to ``TEST_STRING``).
+    """
+    node_a, node_b = _two(graph)
+
+    edge = _link(graph, node_a, outlet, node_b, inlet)
+
+    assert edge.state.is_valid()
+    assert len(edge.edge.chain_adapter_keys) == adapters
 
-        graph.remove_edge_wrapper(edge.edge_id)
 
-        assert not outlet_port.is_linked()
-        assert not inlet_port.is_linked()
+@pytest.mark.parametrize(
+    ("outlet", "inlet"),
+    [("float_outlet", "temperature_inlet"), ("bool_outlet", "pooled_array_string_inlet")],
+    ids=["base-to-derived", "scalar-to-compound"],
+)
+def test_an_edge_no_chain_can_convert_fails_to_build(graph: BaseGraph, outlet: str, inlet: str):
+    """A base type does not narrow to a derived one, and a scalar and a compound type never connect."""
+    node_a, node_b = _two(graph)
+
+    edge = _link(graph, node_a, outlet, node_b, inlet)
+
+    assert not edge.state.is_built
+    assert edge.state.error_build is not None
+    assert not edge.state.is_valid()
+    assert edge.edge_id in graph.edge_wrappers  # kept in the graph, drawn invalid
+
 
-    def test_remove_edge_from_pooled_inlet_keeps_others(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """Removing one edge from a pooled inlet should not affect
-        other connections to the same inlet.
-        """
-        graph = graph_with_library_system
-        node_a, node_b, node_c = self._create_three_nodes(graph)
+# ==================================================================
+# The formal check
+# ==================================================================
 
-        edge_1 = _link(graph, node_a, "bool_outlet", node_c, "pooled_bool_inlet")
-        edge_2 = _link(graph, node_b, "bool_outlet", node_c, "pooled_bool_inlet")
+
+@pytest.mark.parametrize(
+    ("outlet", "inlet", "to_itself"),
+    [
+        ("execute_out", "bool_inlet", False),
+        ("bool_outlet", "execute_inlet", False),
+        ("execute_out", "callback_inlet", False),
+        ("callback_outlet", "execute_inlet", False),
+        ("callback_outlet", "bool_inlet", False),
+        ("bool_outlet", "callback_inlet", False),
+        ("bool_outlet", "bool_outlet", False),
+        ("bool_inlet", "bool_inlet", False),
+        ("bool_outlet", "bool_inlet", True),
+    ],
+    ids=[
+        "control-to-data",
+        "data-to-control",
+        "control-to-callback",
+        "callback-to-control",
+        "callback-to-data",
+        "data-to-callback",
+        "outlet-to-outlet",
+        "inlet-to-inlet",
+        "a-node-to-itself",
+    ],
+)
+def test_an_edge_between_pins_that_do_not_connect_fails_its_formal_check(
+    graph: BaseGraph, outlet: str, inlet: str, to_itself: bool
+):
+    """Pins connect only when their wire keys match, outlet to inlet, and never a node to itself."""
+    node_a, node_b = _two(graph)
 
-        assert edge_1.state.is_valid()
-        assert edge_2.state.is_valid()
+    edge = _link(graph, node_a, outlet, node_a if to_itself else node_b, inlet)
+
+    assert not edge.state.is_formally_validated
+    assert edge.state.error_formal is not None
+    assert edge.state.get_error() is not None
+    assert not edge.state.is_valid()
 
-        pooled_port = self._get_port(node_c, "pooled_bool_inlet")
-        assert len(pooled_port.incoming.linked) == 2
 
-        graph.remove_edge_wrapper(edge_1.edge_id)
+# ==================================================================
+# Removal
+# ==================================================================
 
-        assert len(pooled_port.incoming.linked) == 1
-        assert edge_2.edge_id in pooled_port.incoming.linked
-        assert edge_2.state.is_valid()
 
-    # ==================================================================
-    # EDGE STATE INSPECTION
-    # ==================================================================
+def test_removing_an_edge_takes_it_off_both_ports_in_both_tiers(graph: BaseGraph):
+    node_a, node_b = _two(graph)
+    edge = _link(graph, node_a, "bool_outlet", node_b, "bool_inlet")
+    outlet_port = node_a.node.ports["bool_outlet"]
+    inlet_port = node_b.node.ports["bool_inlet"]
+    assert outlet_port.is_linked()
+    assert inlet_port.is_linked()
 
-    def test_valid_edge_state_flags(self, graph_with_library_system: BaseGraph, library_system):
-        """A valid data edge should have all state flags set correctly."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
+    graph.remove_edge_wrapper(edge.edge_id)
 
-        edge = _link(graph, node_a, "bool_outlet", node_b, "bool_inlet")
+    assert not outlet_port.is_linked()
+    assert not inlet_port.is_linked()
+    assert edge.edge_id not in inlet_port.incoming.all
+    assert edge.edge_id not in outlet_port.outgoing.all
 
-        state = edge.state
-        assert state.is_registered
-        assert state.is_formally_validated
-        assert state.is_built
-        assert state.has_test_passed
-        assert state.is_inlet_linked
-        assert state.is_outlet_linked
-        assert state.is_linked
-        assert state.is_functional()
-        assert state.is_valid()
-        assert state.get_error() is None
 
-    def test_invalid_edge_has_error(self, graph_with_library_system: BaseGraph, library_system):
-        """An invalid edge (cross flow-type) should have an error set."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
+# ==================================================================
+# A node rebuilt or revalidated under its edges
+# ==================================================================
 
-        edge = _link(graph, node_a, "execute_out", node_b, "bool_inlet")
 
-        state = edge.state
-        assert not state.is_valid()
-        assert state.get_error() is not None
+def test_a_revalidated_node_keeps_its_edges_linked(graph: BaseGraph):
+    node_a, node_b = _two(graph)
+    edge = _link(graph, node_a, "bool_outlet", node_b, "bool_inlet")
 
-    # ==================================================================
-    # INCOMPATIBLE SCALAR-TO-COMPOUND CONNECTIONS
-    # ==================================================================
+    graph.request_node_revalidation(node_a.node_id)
 
-    def test_scalar_to_array_inlet_rejected(self, graph_with_library_system: BaseGraph, library_system):
-        """A scalar outlet (TEST_BOOL) to an array-typed pooled inlet
-        (Pooled ARRAY[TEST_STRING]) should fail since scalar ↔ compound
-        is not supported.
-        """
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
+    assert edge.state.is_valid()
+    assert edge.edge_id in node_a.node.ports["bool_outlet"].outgoing.linked
+    assert edge.edge_id in node_b.node.ports["bool_inlet"].incoming.linked
 
-        edge = _link(graph, node_a, "bool_outlet", node_b, "pooled_array_string_inlet")
 
-        assert not edge.state.is_built
-        assert not edge.state.is_valid()
+def test_a_rebuilt_node_gets_new_ports_and_its_edges_link_to_them(held: BaseGraph):
+    """A rebuilt node gets new port objects; its edges are rebuilt in the same batch and link to them.
 
-    # ==================================================================
-    # MULTIPLE ADAPTER CHAIN VERIFICATION
-    # ==================================================================
+    A rebuild (``request_node_rebuild``) and a class reload take the same path for the edges:
+    the batch rebuilds every edge of a node whose reason calls for a rebuild.
+    """
+    node_a, node_b = _two(held)
+    edge = _link(held, node_a, "bool_outlet", node_b, "bool_inlet")
+    held.force_validation()
+    old_outlet = node_a.node.ports["bool_outlet"]
 
-    def test_int_to_float_one_adapter(self, graph_with_library_system: BaseGraph, library_system):
-        """TEST_INT → TEST_FLOAT should use one adapter (IntToFloatAdapter)."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
+    _rebuilt(held, node_a)
 
-        edge = _link(graph, node_a, "int_outlet", node_b, "float_inlet")
+    new_outlet = node_a.node.ports["bool_outlet"]
+    assert new_outlet is not old_outlet
+    assert edge.state.is_valid()
+    assert edge.edge_id in new_outlet.outgoing.linked
 
-        assert edge.state.is_valid()
-        assert len(edge.edge.chain_adapter_keys) == 1
 
-    def test_int_to_string_two_adapters(self, graph_with_library_system: BaseGraph, library_system):
-        """TEST_INT → TEST_STRING should chain two adapters (Int→Float→String)."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
+def test_a_rebuilt_sink_keeps_its_edges_adapter_chain(held: BaseGraph):
+    node_a, node_b = _two(held)
+    edge = _link(held, node_a, "bool_outlet", node_b, "int_inlet")  # through BoolToInt
+    held.force_validation()
+    old_inlet = node_b.node.ports["int_inlet"]
 
-        edge = _link(graph, node_a, "int_outlet", node_b, "string_inlet")
+    _rebuilt(held, node_b)
 
-        assert edge.state.is_valid()
-        assert len(edge.edge.chain_adapter_keys) == 2
+    new_inlet = node_b.node.ports["int_inlet"]
+    assert new_inlet is not old_inlet
+    assert edge.state.is_valid()
+    assert len(edge.edge.chain_adapter_keys) == 1
+    assert edge.edge_id in new_inlet.incoming.linked
 
-    def test_float_to_string_one_adapter(self, graph_with_library_system: BaseGraph, library_system):
-        """TEST_FLOAT → TEST_STRING should use one adapter (FloatToStringAdapter)."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
 
-        edge = _link(graph, node_a, "float_outlet", node_b, "string_inlet")
+def test_a_rebuilt_sink_keeps_the_displaced_edge_displaced(held: BaseGraph):
+    """Both edges are rebuilt and linked in order, so the one linked last is active again."""
+    node_a, node_b, node_c = _three(held)
+    edge_1 = _link(held, node_a, "bool_outlet", node_c, "bool_inlet")
+    held.force_validation()
+    edge_2 = _link(held, node_b, "bool_outlet", node_c, "bool_inlet")
+    held.force_validation()
+    old_inlet = node_c.node.ports["bool_inlet"]
 
-        assert edge.state.is_valid()
-        assert len(edge.edge.chain_adapter_keys) == 1
+    _rebuilt(held, node_c)
 
-    # ==================================================================
-    # POOLED PORT CONFIGURATION
-    # ==================================================================
+    new_inlet = node_c.node.ports["bool_inlet"]
+    assert new_inlet is not old_inlet
+    assert list(new_inlet.incoming.linked) == [edge_2.edge_id]
+    assert edge_2.state.is_valid()
+    assert edge_1.edge_id in new_inlet.incoming.all
 
-    def test_pooled_port_allows_multiple_edges_flag(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """All pooled inlets take many links."""
-        graph = graph_with_library_system
-        node_a, _ = self._create_two_nodes(graph)
 
-        pooled_port_ids = [
-            "pooled_bool_inlet",
-            "pooled_int_inlet",
-            "pooled_float_inlet",
-            "pooled_temperature_inlet",
-            "pooled_string_inlet",
-            "pooled_array_string_inlet",
-        ]
+def test_a_dynamic_port_that_goes_takes_its_edge_off(graph: BaseGraph):
+    dynamic = _dynamic(graph)
+    node_b, _ = _two(graph)
+    edge = _link(graph, dynamic, "dynamic_outlet_1", node_b, "int_inlet")
+    assert edge.state.is_valid()
 
-        for port_id in pooled_port_ids:
-            port = self._get_port(node_a, port_id)
-            assert port.takes_many_links is True, f"Port {port_id} should allow multiple connections"
+    dynamic.node.ports["port_count"].set_value(1)
 
-    def test_standard_data_inlet_disallows_multiple_edges(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """Standard data inlets should NOT allow multiple connections."""
-        graph = graph_with_library_system
-        node_a, _ = self._create_two_nodes(graph)
+    assert "dynamic_outlet_1" not in dynamic.node.ports
+    assert not edge.state.is_linked
+    assert not node_b.node.ports["int_inlet"].is_linked()
 
-        single_port_ids = [
-            "bool_inlet",
-            "int_inlet",
-            "float_inlet",
-            "string_inlet",
-            "temperature_inlet",
-        ]
 
-        for port_id in single_port_ids:
-            port = self._get_port(node_a, port_id)
-            assert port.takes_many_links is False, f"Port {port_id} should NOT allow multiple connections"
+def test_a_dynamic_port_that_stays_keeps_its_edge(graph: BaseGraph):
+    dynamic = _dynamic(graph)
+    node_b, _ = _two(graph)
+    edge = _link(graph, dynamic, "dynamic_outlet_0", node_b, "int_inlet")
 
-    # ==================================================================
-    # TWO-TIER PORT STORAGE & RE-ENABLEMENT
-    # ==================================================================
-
-    def test_displaced_edge_remains_in_all_edges(self, graph_with_library_system: BaseGraph, library_system):
-        """When a second valid edge displaces the first on a single-connection
-        inlet, the displaced edge should leave _linked_edges but remain
-        tracked in _all_edges.
-        """
-        graph = graph_with_library_system
-        node_a, node_b, node_c = self._create_three_nodes(graph)
+    dynamic.node.ports["port_count"].set_value(3)
 
-        edge_1 = _link(graph, node_a, "bool_outlet", node_c, "bool_inlet")
-        edge_2 = _link(graph, node_b, "bool_outlet", node_c, "bool_inlet")
+    assert "dynamic_outlet_2" in dynamic.node.ports
+    assert edge.state.is_valid()
+    assert edge.state.is_linked
 
-        inlet_port = self._get_port(node_c, "bool_inlet")
 
-        # Displaced edge leaves _linked_edges
-        assert edge_1.edge_id not in inlet_port.incoming.linked
-        # But remains in _all_edges
-        assert edge_1.edge_id in inlet_port.incoming.all
-        # Active edge is in both
-        assert edge_2.edge_id in inlet_port.incoming.linked
-        assert edge_2.edge_id in inlet_port.incoming.all
+def test_a_static_port_keeps_its_edge_when_every_dynamic_port_goes(graph: BaseGraph):
+    dynamic = _dynamic(graph)
+    node_b, _ = _two(graph)
+    edge = _link(graph, dynamic, "bool_outlet", node_b, "bool_inlet")
 
-    def test_reenable_after_active_edge_removed(self, graph_with_library_system: BaseGraph, library_system):
-        """When the active edge on a single-connection inlet is removed,
-        a previously displaced but functional edge should be automatically
-        re-enabled (promoted back to _linked_edges).
-        """
-        graph = graph_with_library_system
-        node_a, node_b, node_c = self._create_three_nodes(graph)
-
-        edge_1 = _link(graph, node_a, "bool_outlet", node_c, "bool_inlet")
-        edge_2 = _link(graph, node_b, "bool_outlet", node_c, "bool_inlet")
-
-        # edge_1 is displaced, edge_2 is active
-        assert not edge_1.state.is_linked
-        assert edge_2.state.is_linked
-
-        # Remove the active edge
-        graph.remove_edge_wrapper(edge_2.edge_id)
-
-        inlet_port = self._get_port(node_c, "bool_inlet")
+    dynamic.node.ports["port_count"].set_value(0)
 
-        # edge_1 should be re-enabled
-        assert edge_1.edge_id in inlet_port.incoming.linked
-        assert edge_1.state.is_linked
-        assert edge_1.state.is_inlet_linked
-        assert edge_1.state.is_outlet_linked
-        assert edge_1.state.error_link is None
+    assert "dynamic_outlet_0" not in dynamic.node.ports
+    assert edge.state.is_valid()
+    assert edge.state.is_linked
 
-    def test_detach_removes_from_all_edges(self, graph_with_library_system: BaseGraph, library_system):
-        """detach() (via remove_edge_wrapper) should fully remove the edge
-        from both _linked_edges and _all_edges on both ports.
-        """
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        edge = _link(graph, node_a, "bool_outlet", node_b, "bool_inlet")
-        assert edge.state.is_valid()
-
-        outlet_port = self._get_port(node_a, "bool_outlet")
-        inlet_port = self._get_port(node_b, "bool_inlet")
-
-        graph.remove_edge_wrapper(edge.edge_id)
-
-        # Fully removed from both tiers on both ports
-        assert edge.edge_id not in inlet_port.incoming.linked
-        assert edge.edge_id not in inlet_port.incoming.all
-        assert edge.edge_id not in outlet_port.outgoing.linked
-        assert edge.edge_id not in outlet_port.outgoing.all
 
-    def test_asymmetric_inlet_displacement(self, graph_with_library_system: BaseGraph, library_system):
-        """When an edge is displaced from an INLET, the source outlet
-        MUST be informed (the outlet removes the edge from its linked set
-        so pipes are rebuilt correctly).
-        """
-        graph = graph_with_library_system
-        node_a, node_b, node_c = self._create_three_nodes(graph)
+def test_a_widget_write_with_on_change_fires_it_at_once(graph: BaseGraph):
+    """Only an edge's write defers ``on_change``: ``port_count`` regrows the ports as it is set."""
+    dynamic = _dynamic(graph)
+    assert "dynamic_outlet_2" not in dynamic.node.ports
 
-        edge_1 = _link(graph, node_a, "bool_outlet", node_c, "bool_inlet")
-        assert edge_1.state.is_valid()
-
-        # Displace edge_1 at the inlet
-        _link(graph, node_b, "bool_outlet", node_c, "bool_inlet")
-
-        outlet_port_a = self._get_port(node_a, "bool_outlet")
-
-        # edge_1 should be removed from the source outlet's linked set
-        assert edge_1.edge_id not in outlet_port_a.outgoing.linked
-        # edge_1 should not be linked on either side
-        assert not edge_1.state.is_inlet_linked
-        assert not edge_1.state.is_outlet_linked
-        assert not edge_1.state.is_linked
-
-    def test_asymmetric_outlet_displacement(self, graph_with_library_system: BaseGraph, library_system):
-        """When an edge is displaced from an OUTLET (e.g. exec outlet,
-        single-connection), the sink inlet should NOT be informed.
-        The inlet retains the stale edge in its linked set.
-        """
-        graph = graph_with_library_system
-        node_a, node_b, node_c = self._create_three_nodes(graph)
-
-        # Exec outlets are single-connection
-        edge_1 = _link(graph, node_a, "execute_out", node_b, "execute_inlet")
-        assert edge_1.state.is_valid()
-
-        # Displace edge_1 at the outlet
-        _link(graph, node_a, "execute_out", node_c, "execute_inlet")
-
-        outlet_port_a = self._get_port(node_a, "execute_out")
-        inlet_port_b = self._get_port(node_b, "execute_inlet")
-
-        # edge_1 should be removed from outlet
-        assert edge_1.edge_id not in outlet_port_a.outgoing.linked
-        # Sink inlet NOT informed — edge_1 remains in inlet's linked set
-        assert edge_1.edge_id in inlet_port_b.incoming.linked
-
-        # Edge state reflects asymmetry
-        assert edge_1.state.is_inlet_linked  # Stale but harmless
-        assert not edge_1.state.is_outlet_linked
-        assert not edge_1.state.is_linked
-
-    def test_reenable_skips_nonfunctional(self, graph_with_library_system: BaseGraph, library_system):
-        """Re-enablement should skip edges that lost functionality
-        (e.g. adapter chain broke during hot reload). Only functional
-        candidates should be promoted.
-        """
-        graph = graph_with_library_system
-        node_a, node_b, node_c = self._create_three_nodes(graph)
-
-        edge_1 = _link(graph, node_a, "bool_outlet", node_c, "bool_inlet")
-        edge_2 = _link(graph, node_b, "bool_outlet", node_c, "bool_inlet")
-
-        # edge_1 is displaced; simulate hot reload failure
-        edge_1._state.is_built = False
-
-        # Remove the active edge
-        graph.remove_edge_wrapper(edge_2.edge_id)
-
-        inlet_port = self._get_port(node_c, "bool_inlet")
-
-        # edge_1 is not functional, so it should NOT be re-enabled
-        assert edge_1.edge_id not in inlet_port.incoming.linked
-        assert not inlet_port.is_linked()
-
-    # ==================================================================
-    # VALIDATION PIPELINE: HOT RELOAD & RECONFIGURATION
-    # ==================================================================
-
-    def _create_dynamic_node(self, graph: BaseGraph):
-        """Create a DynamicPortProbeNode and return its wrapper."""
-        from haybale_testing.nodes.testbed.dynamic_port_probe import DynamicPortProbeNode
-
-        return graph.create_node_wrapper(
-            DynamicPortProbeNode.class_identity.registry_key, position=(100, 100)
-        )
-
-    def test_node_validation_edges_stay_valid(self, graph_with_library_system: BaseGraph, library_system):
-        """After marking a node dirty with NODE_VALIDATION_REQUESTED, all edges
-        attached to that node should remain valid and linked.
-        """
-        from haywire.core.graph.types import ChangeReason
-
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        edge = _link(graph, node_a, "bool_outlet", node_b, "bool_inlet")
-        assert edge.state.is_valid()
-
-        # Simulate node validation request (e.g. port reconfiguration)
-        graph._validation.mark_node_dirty(node_a.node_id, ChangeReason.NODE_VALIDATION_REQUESTED)
-
-        # Edge should still be valid after validation
-        assert edge.state.is_valid()
-        assert edge.state.is_linked
-
-        # Ports should still have the edge
-        outlet_port = self._get_port(node_a, "bool_outlet")
-        inlet_port = self._get_port(node_b, "bool_inlet")
-        assert edge.edge_id in outlet_port.outgoing.linked
-        assert edge.edge_id in inlet_port.incoming.linked
-
-    def test_node_hot_reload_edges_survive_rebuild(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """After a full node hot reload (NODE_HOT_RELOADED), the node is
-        completely rebuilt with new port objects. Edges should survive
-        by rebinding to the new ports.
-        """
-        from haywire.core.graph.types import ChangeReason
-
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        edge = _link(graph, node_a, "bool_outlet", node_b, "bool_inlet")
-        assert edge.state.is_valid()
-
-        # Remember old port objects
-        old_outlet = self._get_port(node_a, "bool_outlet")
-
-        # Simulate hot reload — rebuilds the entire node
-        graph._validation.mark_node_dirty(node_a.node_id, ChangeReason.NODE_HOT_RELOADED)
-
-        # Edge should be valid after rebuild
-        assert edge.state.is_valid()
-        assert edge.state.is_linked
-
-        # Port objects should be NEW (node was re-instantiated)
-        new_outlet = self._get_port(node_a, "bool_outlet")
-        assert new_outlet is not old_outlet
-
-        # Edge should be linked at the new port
-        assert edge.edge_id in new_outlet.outgoing.linked
-
-        # Edge should be linked at the new port
-        assert edge.edge_id in new_outlet.outgoing.linked
-
-    def test_node_hot_reload_adapter_chain_survives(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """An edge with an adapter chain (bool→int) should survive a hot
-        reload of either node, rebuilding its adapter chain against
-        the new port objects.
-        """
-        from haywire.core.graph.types import ChangeReason
-
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        # bool→int requires BoolToIntAdapter
-        edge = _link(graph, node_a, "bool_outlet", node_b, "int_inlet")
-        assert edge.state.is_valid()
-        assert len(edge.edge.chain_adapter_keys) == 1
-
-        # Hot reload the sink node
-        graph._validation.mark_node_dirty(node_b.node_id, ChangeReason.NODE_HOT_RELOADED)
-
-        # Edge should survive with adapter chain intact
-        assert edge.state.is_valid()
-        assert len(edge.edge.chain_adapter_keys) == 1
-
-        # Linked at new ports
-        new_inlet = self._get_port(node_b, "int_inlet")
-        assert edge.edge_id in new_inlet.incoming.linked
-
-    def test_node_hot_reload_displaced_edge_survives(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """After a hot reload, displaced edges should still be tracked
-        in _all_edges on the rebuilt ports, and the active edge should
-        be the one that was last linked.
-        """
-        from haywire.core.graph.types import ChangeReason
-
-        graph = graph_with_library_system
-        node_a, node_b, node_c = self._create_three_nodes(graph)
-
-        # edge_1 will be displaced by edge_2
-        edge_1 = _link(graph, node_a, "bool_outlet", node_c, "bool_inlet")
-        edge_2 = _link(graph, node_b, "bool_outlet", node_c, "bool_inlet")
-
-        assert not edge_1.state.is_linked
-        assert edge_2.state.is_valid()
-
-        # Hot reload the sink node (rebuilds ports)
-        graph._validation.mark_node_dirty(node_c.node_id, ChangeReason.NODE_HOT_RELOADED)
-
-        new_inlet = self._get_port(node_c, "bool_inlet")
-
-        # After rebuild: both edges are rebuilt and link() is called
-        # in order. edge_1 links first, then edge_2 displaces it.
-        assert edge_2.state.is_valid()
-        assert edge_2.edge_id in new_inlet.incoming.linked
-
-        # edge_1 was displaced again — in _all_edges but not _linked_edges
-        assert edge_1.edge_id in new_inlet.incoming.all
-        assert edge_1.edge_id not in new_inlet.incoming.linked
-
-    def test_dynamic_port_removal_detaches_edge(self, graph_with_library_system: BaseGraph, library_system):
-        """When a dynamic port is removed via push/pop reconfiguration,
-        the edge connected to that port should be detached (unlinked
-        from both ports).
-        """
-        graph = graph_with_library_system
-        dyn_node = self._create_dynamic_node(graph)
-        node_b, _ = self._create_two_nodes(graph)
-
-        # Connect to dynamic_outlet_1 (exists with default port_count=2)
-        edge = _link(graph, dyn_node, "dynamic_outlet_1", node_b, "int_inlet")
-        assert edge.state.is_valid()
-
-        # Reconfigure to port_count=1 — removes dynamic_inlet_1, dynamic_outlet_1
-        dyn_node.node.ports["port_count"].set_value(1)
-
-        # The dynamic port is gone
-        assert "dynamic_outlet_1" not in dyn_node.node.ports
-
-        # Edge should no longer be linked (port was destroyed)
-        assert not edge.state.is_linked
-
-    def test_dynamic_port_edge_survives_reconfiguration(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """When a dynamic port survives push/pop reconfiguration (same ID
-        re-added), the edge connected to it should remain valid after
-        validation rebuilds it.
-        """
-        graph = graph_with_library_system
-        dyn_node = self._create_dynamic_node(graph)
-        node_b, _ = self._create_two_nodes(graph)
-
-        # Connect to dynamic_outlet_0 (always present when count >= 1)
-        edge = _link(graph, dyn_node, "dynamic_outlet_0", node_b, "int_inlet")
-        assert edge.state.is_valid()
-
-        # Reconfigure to port_count=3 — dynamic_outlet_0 survives, adds 2
-        dyn_node.node.ports["port_count"].set_value(3)
-
-        # Port still exists
-        assert "dynamic_outlet_0" in dyn_node.node.ports
-
-        # Edge should be valid after rebuild
-        assert edge.state.is_valid()
-        assert edge.state.is_linked
-
-        # New dynamic ports should also be available
-        assert "dynamic_outlet_2" in dyn_node.node.ports
-
-    def test_static_port_edge_survives_dynamic_reconfiguration(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """Edges connected to static ports (not affected by push/pop)
-        should be completely unaffected by dynamic port reconfiguration.
-        """
-        graph = graph_with_library_system
-        dyn_node = self._create_dynamic_node(graph)
-        node_b, _ = self._create_two_nodes(graph)
-
-        # Connect to the static bool_outlet
-        edge = _link(graph, dyn_node, "bool_outlet", node_b, "bool_inlet")
-        assert edge.state.is_valid()
-
-        # Reconfigure dynamic ports to 0 — removes all dynamic ports
-        dyn_node.node.ports["port_count"].set_value(0)
-
-        # Static edge should be completely unaffected
-        assert edge.state.is_valid()
-        assert edge.state.is_linked
-
-        # Dynamic ports are gone, but static ports remain
-        assert "dynamic_outlet_0" not in dyn_node.node.ports
-        assert "bool_outlet" in dyn_node.node.ports
-
-    # ==================================================================
-    # LAZY PROPAGATION
-    # ==================================================================
-
-    def test_lazy_edge_creation(self, graph_with_library_system: BaseGraph, library_system):
-        """create_edge_wrapper(..., propagation=LAZY) should set it on the edge."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        edge = _link(graph, node_a, "bool_outlet", node_b, "bool_inlet", lazy=True)
-
-        assert edge is not None
-        assert edge.state.is_valid()
-        assert edge.propagation is Propagation.LAZY
-        assert edge.edge.propagation is Propagation.LAZY
-
-    def test_lazy_edge_serialization(self, graph_with_library_system: BaseGraph, library_system):
-        """The chosen propagation should survive to_dict()."""
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        edge = _link(graph, node_a, "bool_outlet", node_b, "bool_inlet", lazy=True)
-
-        # Serialize and check
-        edge_dict = edge.edge.to_dict()
-        assert edge_dict["propagation"] == "lazy"
-
-        # Eager edge should serialize as "eager"
-        node_c, _ = self._create_two_nodes(graph)
-        eager_edge = _link(graph, node_a, "int_outlet", node_c, "int_inlet", lazy=False)
-        assert eager_edge.edge.to_dict()["propagation"] == "eager"
-
-    def test_eager_edge_defers_on_change(self, graph_with_library_system: BaseGraph, library_system):
-        """Eager edge pushes value to inlet, but on_change should NOT fire
-        at push time. It fires during resolve_dirty_data() instead.
-        """
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        # Connect bool→bool (eager, same type, no adapter)
-        edge = _link(graph, node_a, "bool_outlet", node_b, "bool_inlet")
-        assert edge.state.is_valid()
-
-        inlet_port = self._get_port(node_b, "bool_inlet")
-        outlet_port = self._get_port(node_a, "bool_outlet")
-
-        # Set value on outlet — pipes propagate to inlet
-        outlet_port.set_value(False)
-
-        # Inlet should have the value stored (eager push happened)
-        assert not inlet_port.get_value()
-
-        # Port should be marked dirty (deferred)
-        assert inlet_port.id in node_b.node._has_dirty_ports
-
-    def test_lazy_edge_does_not_push_value(self, graph_with_library_system: BaseGraph, library_system):
-        """Lazy edge should NOT transform/push value when outlet changes.
-        It should only mark the inlet as dirty with the pipe reference.
-        """
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        edge = _link(graph, node_a, "bool_outlet", node_b, "bool_inlet", lazy=True)
-        assert edge.state.is_valid()
-
-        inlet_port = self._get_port(node_b, "bool_inlet")
-        outlet_port = self._get_port(node_a, "bool_outlet")
-
-        # Get inlet's value before outlet changes
-        original_value = inlet_port.get_value()
-
-        # Set outlet value — lazy pipe should NOT push
-        outlet_port.set_value(not original_value)
-
-        # Inlet should still have original value (not pushed)
-        assert inlet_port.get_value() == original_value
-
-        # But inlet port should be marked dirty
-        assert inlet_port.id in node_b.node._has_dirty_ports
-
-        # And _pending_lazy_pipes should have an entry
-        assert len(inlet_port._pending_lazy_pipes) == 1
-
-    def test_lazy_edge_pulls_on_resolve(self, graph_with_library_system: BaseGraph, library_system):
-        """resolve_dirty_data() should pull the latest value through the
-        adapter chain from the source outlet.
-        """
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        # bool→int requires adapter (BoolToIntAdapter)
-        edge = _link(graph, node_a, "bool_outlet", node_b, "int_inlet", lazy=True)
-        assert edge.state.is_valid()
-        assert len(edge.edge.chain_adapter_keys) == 1
-
-        inlet_port = self._get_port(node_b, "int_inlet")
-        outlet_port = self._get_port(node_a, "bool_outlet")
-
-        # Set outlet to True — lazy, not pushed yet
-        outlet_port.set_value(True)
-        original_inlet_value = inlet_port.get_value()
-
-        # Resolve dirty data — should pull and transform
-        inlet_port.resolve_dirty_data()
-
-        # Inlet should now have the transformed value (True → 1 via BoolToInt)
-        resolved_value = inlet_port.get_value()
-        assert resolved_value != original_inlet_value
-        assert resolved_value is not None
-
-        # Pending lazy pipes should be cleared
-        assert len(inlet_port._pending_lazy_pipes) == 0
-
-    def test_lazy_always_latest(self, graph_with_library_system: BaseGraph, library_system):
-        """When outlet changes A→B→C before resolve, lazy inlet should get C
-        (always-latest semantics, skipping intermediates).
-        """
-        graph = graph_with_library_system
-        node_a, node_b = self._create_two_nodes(graph)
-
-        edge = _link(graph, node_a, "int_outlet", node_b, "int_inlet", lazy=True)
-        assert edge.state.is_valid()
-
-        inlet_port = self._get_port(node_b, "int_inlet")
-        outlet_port = self._get_port(node_a, "int_outlet")
-
-        # Change outlet 3 times — lazy, none pushed
-        outlet_port.set_value(10)
-        outlet_port.set_value(20)
-        outlet_port.set_value(30)
-
-        # Resolve — should get latest value (30)
-        inlet_port.resolve_dirty_data()
-
-        assert inlet_port.get_value() == 30
-
-    def test_mixed_pooled_on_change_debounce(self, graph_with_library_system: BaseGraph, library_system):
-        """Pooled inlet with eager + lazy edges: on_change should fire
-        once during resolve_dirty_data(), not per-edge-push.
-        """
-        graph = graph_with_library_system
-        node_a, node_b, node_c = self._create_three_nodes(graph)
-
-        # Both connect to pooled_bool_inlet on node_c
-        eager_edge = _link(graph, node_a, "bool_outlet", node_c, "pooled_bool_inlet", lazy=False)
-        lazy_edge = _link(graph, node_b, "bool_outlet", node_c, "pooled_bool_inlet", lazy=True)
-        assert eager_edge.state.is_valid()
-        assert lazy_edge.state.is_valid()
-
-        pooled_port = self._get_port(node_c, "pooled_bool_inlet")
-
-        # Both edges should be linked
-        assert eager_edge.edge_id in pooled_port.incoming.linked
-        assert lazy_edge.edge_id in pooled_port.incoming.linked
-
-        # Change both outlets
-        outlet_a = self._get_port(node_a, "bool_outlet")
-        outlet_b = self._get_port(node_b, "bool_outlet")
-        outlet_a.set_value(True)
-        outlet_b.set_value(False)
-
-        # Port should be dirty
-        assert pooled_port.id in node_c.node._has_dirty_ports
-
-        # Lazy edge should have pending pipe
-        assert len(pooled_port._pending_lazy_pipes) == 1
-
-        # Resolve — pulls lazy data, fires on_change once
-        pooled_port.resolve_dirty_data()
-
-        # Pending should be cleared
-        assert len(pooled_port._pending_lazy_pipes) == 0
-
-    def test_widget_change_fires_on_change_immediately(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """Widget/programmatic change (no edge_id) with on_change
-        should fire on_change immediately, not deferred.
-        """
-        graph = graph_with_library_system
-        dyn_node = self._create_dynamic_node(graph)
-
-        # port_count has on_change='hb_reconfigure'
-        config_port = dyn_node.node.ports["port_count"]
-        assert config_port.on_change == "hb_reconfigure"
-
-        # Start with 2 dynamic ports
-        assert "dynamic_outlet_0" in dyn_node.node.ports
-        assert "dynamic_outlet_1" in dyn_node.node.ports
-
-        # Widget change (no edge_id) — should fire on_change immediately
-        config_port.set_value(3)
-
-        # Reconfigure should have already happened (immediate on_change)
-        assert "dynamic_outlet_2" in dyn_node.node.ports
+    dynamic.node.ports["port_count"].set_value(3)
+
+    assert "dynamic_outlet_2" in dynamic.node.ports
+
+
+# ==================================================================
+# Propagation
+# ==================================================================
+
+
+def test_the_chosen_propagation_is_on_the_edge_and_saved(graph: BaseGraph):
+    node_a, node_b, node_c = _three(graph)
+
+    lazy = _link(graph, node_a, "bool_outlet", node_b, "bool_inlet", lazy=True)
+    eager = _link(graph, node_a, "int_outlet", node_c, "int_inlet", lazy=False)
+
+    assert lazy.state.is_valid()
+    assert lazy.propagation is Propagation.LAZY
+    assert lazy.edge.to_dict()["propagation"] == "lazy"
+    assert eager.propagation is Propagation.EAGER
+    assert eager.edge.to_dict()["propagation"] == "eager"
+
+
+def _on_change_probes(graph: BaseGraph) -> tuple[NodeWrapper, NodeWrapper]:
+    """Two OnChangeProbeNodes, the first's ``path_out`` feeding the second's ``path_in`` eagerly.
+
+    ``path_in``'s ``on_change`` appends ``(port id, value)`` to the node's ``heard``.
+    """
+    from haybale_testing.nodes.testbed.on_change_probe import OnChangeProbeNode
+
+    key = OnChangeProbeNode.class_identity.registry_key
+    source, sink = _make_node(graph, (100, 100), key), _make_node(graph, (300, 100), key)
+    _link(graph, source, "path_out", sink, "path_in")
+    sink.node.heard.clear()  # type: ignore[attr-defined]
+    return source, sink
+
+
+def test_an_eager_write_arrives_at_once_and_defers_on_change_to_the_resolve(graph: BaseGraph):
+    """``on_change`` fires once, just before the node runs, however many writes came in."""
+    source, sink = _on_change_probes(graph)
+    inlet = sink.node.ports["path_in"]
+
+    source.node.out("path_out", "/tmp/first.txt")
+    source.node.out("path_out", "/tmp/second.txt")
+
+    assert inlet.get_value() == "/tmp/second.txt"
+    assert sink.node.heard == []  # type: ignore[attr-defined]
+
+    inlet.resolve_dirty_data()
+
+    assert sink.node.heard == [("path_in", "/tmp/second.txt")]  # type: ignore[attr-defined]
+
+
+def test_a_lazy_edge_delivers_through_its_chain_only_when_the_inlet_resolves(graph: BaseGraph):
+    node_a, node_b = _two(graph)
+    _link(graph, node_a, "bool_outlet", node_b, "int_inlet", lazy=True)  # through BoolToInt
+    inlet = node_b.node.ports["int_inlet"]
+    node_a.node.ports["bool_outlet"].set_value(False)
+    inlet.resolve_dirty_data()
+    assert inlet.get_value() == 0
+
+    node_a.node.ports["bool_outlet"].set_value(True)
+    assert inlet.get_value() == 0  # not pushed
+
+    inlet.resolve_dirty_data()
+
+    assert inlet.get_value() == 1
+
+
+def test_a_lazy_inlet_pulls_the_latest_value(graph: BaseGraph):
+    """Always the latest: three writes before the resolve deliver the last."""
+    node_a, node_b = _two(graph)
+    _link(graph, node_a, "int_outlet", node_b, "int_inlet", lazy=True)
+    outlet = node_a.node.ports["int_outlet"]
+    inlet = node_b.node.ports["int_inlet"]
+
+    outlet.set_value(10)
+    outlet.set_value(20)
+    outlet.set_value(30)
+    inlet.resolve_dirty_data()
+
+    assert inlet.get_value() == 30
+
+
+def test_a_pooled_inlet_takes_the_eager_value_at_once_and_the_lazy_one_when_it_resolves(graph: BaseGraph):
+    """A pooled inlet reads as a dict keyed by the id of each feeding edge (ports guide)."""
+    node_a, node_b, node_c = _three(graph)
+    eager = _link(graph, node_a, "bool_outlet", node_c, "pooled_bool_inlet", lazy=False)
+    lazy = _link(graph, node_b, "bool_outlet", node_c, "pooled_bool_inlet", lazy=True)
+    pooled = node_c.node.ports["pooled_bool_inlet"]
+    assert set(pooled.incoming.linked) == {eager.edge_id, lazy.edge_id}
+
+    node_a.node.out("bool_outlet", True)
+    node_b.node.out("bool_outlet", True)
+    assert pooled.get_value().get(eager.edge_id) is True
+    assert pooled.get_value().get(lazy.edge_id) is not True
+
+    pooled.resolve_dirty_data()
+
+    assert pooled.get_value() == {eager.edge_id: True, lazy.edge_id: True}

@@ -1,8 +1,14 @@
-"""A previous setup stays with its node: moves keep it, copies drop it. See ADR 0062."""
+"""A previous setup stays with its node: moves keep it, copies drop it. See ADR 0062.
+
+The expected values come from ADR 0062 (a previous setup belongs to the node it was kept
+for) and ``NodeWrapper.set_previous_setup``. Each test builds its graph on the inline
+clock, with the session library system ambient, and releases it after.
+"""
 
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -22,14 +28,15 @@ def _print_key() -> str:
     return PrintProbeNode.class_identity.registry_key
 
 
-def _graph_and_editor(library_system) -> tuple[BaseGraph, Editor]:
+@pytest.fixture
+def graph_and_editor(own_ambient_di, library_system) -> Iterator[tuple[BaseGraph, Editor]]:
     graph = BaseGraph("Copies", validation_scheduler=SyncScheduler())
-    return graph, Editor(graph, library_system.get_node_factory())
+    yield graph, Editor(graph, library_system.get_node_factory())
+    graph.cleanup()
 
 
 def _held_printer(graph: BaseGraph) -> Any:
     wrapper: Any = graph.create_node_wrapper(_print_key(), position=(10.0, 10.0))
-    graph._validation.force_immediate_validation()
     wrapper.set_previous_setup(wrapper.serialize()["node_data"])
     return wrapper
 
@@ -53,8 +60,8 @@ def _held_inside(definition: Any) -> list[Any]:
     return [w for w in definition.node_wrappers.values() if w.previous_setup is not None]
 
 
-def test_a_pasted_node_holds_no_previous_setup(graph_with_library_system, library_system):
-    graph, editor = _graph_and_editor(library_system)
+def test_a_pasted_node_holds_no_previous_setup(graph_and_editor):
+    graph, editor = graph_and_editor
     held = _held_printer(graph)
 
     payload = build_clipboard_payload(graph, [held.node_id], [])
@@ -68,8 +75,8 @@ def test_a_pasted_node_holds_no_previous_setup(graph_with_library_system, librar
     assert held.previous_setup is not None
 
 
-def test_a_pasted_group_holds_none_inside_either(graph_with_library_system, library_system):
-    graph, editor = _graph_and_editor(library_system)
+def test_a_pasted_group_holds_none_inside_either(graph_and_editor):
+    graph, editor = graph_and_editor
     held = _held_printer(graph)
     host, definition = _group(graph, editor, [held.node_id])
     assert _held_inside(definition)
@@ -84,8 +91,8 @@ def test_a_pasted_group_holds_none_inside_either(graph_with_library_system, libr
     assert _held_inside(graph.get_subgraph(new_host.node.subgraph_key)) == []
 
 
-def test_a_macro_document_holds_no_previous_setup(graph_with_library_system, library_system):
-    graph, editor = _graph_and_editor(library_system)
+def test_a_macro_document_holds_no_previous_setup(graph_and_editor):
+    graph, editor = graph_and_editor
     held = _held_printer(graph)
     _host, definition = _group(graph, editor, [held.node_id])
     assert _held_inside(definition)
@@ -94,8 +101,8 @@ def test_a_macro_document_holds_no_previous_setup(graph_with_library_system, lib
     assert _held_inside(definition)
 
 
-def test_collapse_to_group_keeps_it(graph_with_library_system, library_system):
-    graph, editor = _graph_and_editor(library_system)
+def test_collapse_to_group_keeps_it(graph_and_editor):
+    graph, editor = graph_and_editor
     held = _held_printer(graph)
     kept = held.previous_setup
 

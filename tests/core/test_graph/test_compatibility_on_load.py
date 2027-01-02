@@ -1,6 +1,17 @@
-"""Integration: loading a graph applies Compatibility Warnings to node state."""
+"""Integration: loading a graph applies Compatibility Warnings to node state.
+
+The expected values come from the docstrings of ``CompatibilityWarning`` (a node saved with
+the library *below* the warning's version triggers it; one with no component is
+library-wide), ``BaseLibrary.compatibility_warnings`` (reset the node to re-derive it from
+current code) and ``BaseGraph.request_node_rebuild``. Each
+test authors the testing library's warning the way a library does, by what its
+``compatibility_warnings`` returns, put back by ``monkeypatch`` after the test; the testing
+library declares none of its own. Every graph is released after its test.
+"""
 
 from __future__ import annotations
+
+from collections.abc import Callable, Iterator
 
 import pytest
 
@@ -9,119 +20,91 @@ from haywire.core.graph.scheduler import SyncScheduler
 from haywire.core.library.compatibility import CompatibilityWarning
 from tests.conftest import make_node
 
+pytestmark = pytest.mark.integration
 
-def _wrapper(graph, node_id):
-    """``get_node_wrapper`` narrowed — a missing node is a broken precondition."""
-    found = graph.get_node_wrapper(node_id)
-    assert found is not None, f"no node wrapper {node_id!r}"
-    return found
+_DISPLAY = "haybale-testing:node:DisplayProbeNode"
 
 
-@pytest.mark.integration
-def test_load_applies_node_compatibility_warning(library_system, monkeypatch):
-    reg = library_system.get_node_registry()
-    disp_key = next(k for k in reg.list_names() if k == "haybale-testing:node:DisplayProbeNode")
+@pytest.fixture
+def new_graph(own_ambient_di) -> Iterator[Callable[[str], BaseGraph]]:
+    graphs: list[BaseGraph] = []
 
-    # Author a warning on the testing library, landing in a FUTURE version
-    # relative to whatever the live library is, so a saved-below-version node fires.
-    lib_registry = library_system.get_library_registry()
-    testing_lib = lib_registry._libraries["haybale-testing"]
-    live_version = testing_lib.identity.version
+    def build(name: str) -> BaseGraph:
+        graph = BaseGraph(filestem=name, validation_scheduler=SyncScheduler())
+        graphs.append(graph)
+        return graph
 
-    # Pick a warning version strictly ABOVE the saved version we will fake below.
-    warning = CompatibilityWarning(
-        version="999.0.0",
-        component=disp_key,  # registry_key string is accepted
-        message="frame inlet widget strategy became author-declared",
-    )
-    monkeypatch.setattr(type(testing_lib), "compatibility_warnings", lambda self: [warning], raising=False)
+    yield build
+    for graph in graphs:
+        graph.cleanup()
 
-    # Build a one-node graph, serialize, then force the saved library version low.
-    g1 = BaseGraph(filestem="g1", validation_scheduler=SyncScheduler())
-    a = make_node(g1, disp_key, position=(100, 100))
-    data = g1.to_dict(include_data=False)
-    # Stamp an old saved version in the requires table.
-    data["requires"]["haybale-testing"] = "0.0.1"
 
-    g2 = BaseGraph(filestem="g2", validation_scheduler=SyncScheduler())
-    assert g2.load_from_dict(data) is True
+@pytest.fixture
+def warn(library_system, monkeypatch) -> Callable[[CompatibilityWarning], None]:
+    """Have the testing library declare ``warning`` for the rest of the test."""
 
-    state = _wrapper(g2, a.node_id).state
+    def declare(warning: CompatibilityWarning) -> None:
+        testing_lib = library_system.get_library_registry().get_library("haybale-testing")
+        assert testing_lib is not None
+        monkeypatch.setattr(
+            type(testing_lib), "compatibility_warnings", lambda self: [warning], raising=False
+        )
+
+    return declare
+
+
+def _reloaded(new_graph, saved_version: str) -> tuple[BaseGraph, str]:
+    """Save a one-node graph as if the testing library had been ``saved_version``, and load it."""
+    saved = new_graph("saved")
+    node_id = make_node(saved, _DISPLAY, position=(100, 100)).node_id
+    data = saved.to_dict(include_data=False)
+    data["requires"]["haybale-testing"] = saved_version
+
+    loaded = new_graph("loaded")
+    assert loaded.load_from_dict(data) is True
+    assert loaded.get_node_wrapper(node_id) is not None
+    return loaded, node_id
+
+
+def test_load_applies_node_compatibility_warning(new_graph, warn):
+    warn(CompatibilityWarning(version="999.0.0", component=_DISPLAY, message="became author-declared"))
+
+    graph, node_id = _reloaded(new_graph, "0.0.1")
+
+    state = graph.get_node_wrapper(node_id).state  # type: ignore[union-attr]
     assert state.has_warning() is True
     assert any(w.kind == "compatibility" and "author-declared" in w.message for w in state.warnings)
-    assert live_version  # sanity: live version was readable
 
 
-@pytest.mark.integration
-def test_load_does_not_warn_when_saved_version_current(library_system, monkeypatch):
-    reg = library_system.get_node_registry()
-    disp_key = next(k for k in reg.list_names() if k == "haybale-testing:node:DisplayProbeNode")
-    lib_registry = library_system.get_library_registry()
-    testing_lib = lib_registry._libraries["haybale-testing"]
+@pytest.mark.parametrize("saved_version", ["0.0.2", "9.9.9"], ids=["at-the-version", "above-it"])
+def test_load_does_not_warn_when_saved_version_current(new_graph, warn, saved_version):
+    warn(CompatibilityWarning(version="0.0.2", component=_DISPLAY, message="x"))
 
-    warning = CompatibilityWarning(version="0.0.2", component=disp_key, message="x")
-    monkeypatch.setattr(type(testing_lib), "compatibility_warnings", lambda self: [warning], raising=False)
+    graph, node_id = _reloaded(new_graph, saved_version)
 
-    g1 = BaseGraph(filestem="g1", validation_scheduler=SyncScheduler())
-    a = make_node(g1, disp_key, position=(100, 100))
-    data = g1.to_dict(include_data=False)
-    data["requires"]["haybale-testing"] = "9.9.9"  # newer than warning
-
-    g2 = BaseGraph(filestem="g2", validation_scheduler=SyncScheduler())
-    g2.load_from_dict(data)
-    assert _wrapper(g2, a.node_id).state.has_warning() is False
+    assert graph.get_node_wrapper(node_id).state.has_warning() is False  # type: ignore[union-attr]
 
 
-@pytest.mark.integration
-def test_library_wide_finding_lands_on_graph(library_system, monkeypatch):
-    reg = library_system.get_node_registry()
-    disp_key = next(k for k in reg.list_names() if k == "haybale-testing:node:DisplayProbeNode")
-    lib_registry = library_system.get_library_registry()
-    testing_lib = lib_registry._libraries["haybale-testing"]
-
-    warning = CompatibilityWarning(
-        version="999.0.0", component=None, message="A library-wide convention changed."
+def test_library_wide_finding_lands_on_graph(new_graph, warn):
+    warn(
+        CompatibilityWarning(version="999.0.0", component=None, message="A library-wide convention changed.")
     )
-    monkeypatch.setattr(type(testing_lib), "compatibility_warnings", lambda self: [warning], raising=False)
 
-    g1 = BaseGraph(filestem="g1", validation_scheduler=SyncScheduler())
-    a = make_node(g1, disp_key, position=(100, 100))
-    data = g1.to_dict(include_data=False)
-    data["requires"]["haybale-testing"] = "0.0.1"
-
-    g2 = BaseGraph(filestem="g2", validation_scheduler=SyncScheduler())
-    g2.load_from_dict(data)
+    graph, node_id = _reloaded(new_graph, "0.0.1")
 
     # Library-wide finding stashed on the graph; node itself has no per-node badge.
-    assert "A library-wide convention changed." in g2.library_compatibility_findings
-    assert _wrapper(g2, a.node_id).state.has_warning() is False
+    assert "A library-wide convention changed." in graph.library_compatibility_findings
+    assert graph.get_node_wrapper(node_id).state.has_warning() is False  # type: ignore[union-attr]
 
 
-@pytest.mark.integration
-def test_reset_clears_compatibility_warning(library_system, monkeypatch):
-    """Resetting a node rebuilds it from current code, so the advisory
-    compatibility warning (derived from the saved file) must clear.
+def test_reset_clears_compatibility_warning(new_graph, warn):
+    """Resetting a node rebuilds it from current code, so the advisory warning, derived from
+    the saved file, must clear.
     """
-    reg = library_system.get_node_registry()
-    disp_key = next(k for k in reg.list_names() if k == "haybale-testing:node:DisplayProbeNode")
-    lib_registry = library_system.get_library_registry()
-    testing_lib = lib_registry._libraries["haybale-testing"]
+    warn(CompatibilityWarning(version="999.0.0", component=_DISPLAY, message="strategy changed"))
+    graph, node_id = _reloaded(new_graph, "0.0.1")
+    assert graph.get_node_wrapper(node_id).state.has_warning() is True  # type: ignore[union-attr]
 
-    warning = CompatibilityWarning(
-        version="999.0.0", component=disp_key, message="frame inlet widget strategy changed"
-    )
-    monkeypatch.setattr(type(testing_lib), "compatibility_warnings", lambda self: [warning], raising=False)
+    graph.request_node_rebuild(node_id)
 
-    g1 = BaseGraph(filestem="g1", validation_scheduler=SyncScheduler())
-    a = make_node(g1, disp_key, position=(100, 100))
-    data = g1.to_dict(include_data=False)
-    data["requires"]["haybale-testing"] = "0.0.1"
-
-    g2 = BaseGraph(filestem="g2", validation_scheduler=SyncScheduler())
-    g2.load_from_dict(data)
-    wrapper = _wrapper(g2, a.node_id)
-    assert wrapper.state.has_warning() is True
-
-    # Reset = full rebuild from current code (what request_node_rebuild without data triggers).
-    wrapper.build()
-    assert wrapper.state.has_warning() is False
+    assert graph.get_node_wrapper(node_id).state.has_warning() is False  # type: ignore[union-attr]

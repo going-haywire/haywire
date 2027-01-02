@@ -1,4 +1,11 @@
-"""The graph measures one canvas extent per channel and moves nodes on and off the stage."""
+"""The graph measures one canvas extent per channel and moves nodes on and off the stage.
+
+The expected values come from the docstrings of ``BaseGraph.canvas_extent`` (an unmeasured
+channel reads as the minimum), ``BaseGraph._check_canvas_size`` (the rule an add, a move and
+a removal measure by), ``BaseGraph.create_node_wrapper``, ``ChangeReason.NODE_STAGE_CHANGED``,
+``haywire.core.graph.stage`` (the margin rule) and ``Editor.add_to_stage`` and
+``remove_from_stage``. Every extent is measured by the graph's own add, move or removal.
+"""
 
 from __future__ import annotations
 
@@ -29,12 +36,12 @@ def _collect(graph) -> list[ValidationResult]:
     The fixture graph validates synchronously, so every write is its own batch.
     """
     results: list[ValidationResult] = []
-    graph._validation.subscribe(results.append)
+    graph.subscribe_to_validation(results.append)
     return results
 
 
-def _node(graph, x: float = 0.0, y: float = 0.0):
-    return graph.create_node_wrapper(_key(), position=(x, y))
+def _node(graph, x: float = 0.0, y: float = 0.0, **props):
+    return graph.create_node_wrapper(_key(), position=(x, y), props=props or None)
 
 
 # ---------------------------------------------------------------------------
@@ -45,13 +52,9 @@ def _node(graph, x: float = 0.0, y: float = 0.0):
 def test_stage_extent_measures_only_on_stage_nodes_plus_the_origin(graph_with_library_system):
     graph = graph_with_library_system
     off = _node(graph)
-    on = _node(graph)
-    off.node.props.stage_x = 9000.0
-    off.node.props.stage_y = 9000.0
-    on.node.props.on_stage = True
-    on.node.props.stage_x = 2500.0
-
-    graph._check_canvas_size(STAGE)
+    on = _node(graph, on_stage=True)
+    assert graph.move_node(off.node_id, 9000, 9000, STAGE)
+    assert graph.move_node(on.node_id, 2500, 0, STAGE)
 
     width, height = graph.canvas_extent(STAGE)
     assert width > 2500 + STAGE.origin  # the on-stage node grows the width
@@ -62,9 +65,8 @@ def test_stage_extent_measures_only_on_stage_nodes_plus_the_origin(graph_with_li
 def test_stage_extent_of_an_empty_stage_is_the_minimum(graph_with_library_system):
     graph = graph_with_library_system
     node = _node(graph)
-    node.node.props.stage_x = 9000.0
 
-    graph._check_canvas_size(STAGE)
+    assert graph.move_node(node.node_id, 9000, 0, STAGE)
 
     assert graph.canvas_extent(STAGE) == (_CANVAS_MIN_SIZE, _CANVAS_MIN_SIZE)
 
@@ -102,10 +104,7 @@ def test_validation_result_carries_extents_per_channel(graph_with_library_system
 
 def test_add_and_remove_check_every_channel(graph_with_library_system):
     graph = graph_with_library_system
-    wrapper = _node(graph)
-    wrapper.node.props.on_stage = True
-    wrapper.node.props.stage_x = 6000.0
-    graph._check_canvas_size(STAGE)
+    wrapper = _node(graph, on_stage=True, stage_x=6000.0)
     assert graph.canvas_extent(STAGE)[0] > _CANVAS_MIN_SIZE
 
     graph.remove_node_wrapper(wrapper)
