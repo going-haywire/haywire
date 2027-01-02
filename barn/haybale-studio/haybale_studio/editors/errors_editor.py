@@ -310,11 +310,7 @@ class ErrorsEditor(BaseEditor):
                     ui.column().classes("w-full gap-4"),
                     on_open_in_studio=self._open_in_studio_callback(),
                 )
-                with (
-                    ui.row()
-                    .classes("justify-end w-full pt-3 mt-4")
-                    .style("border-top: 1px solid var(--hw-border);")
-                ):
+                with hui.action_row().classes("pt-3 mt-4").style("border-top: 1px solid var(--hw-border);"):
                     ui.button("Close", icon=hui.icon.close, on_click=popup.close).props("flat")
         popup.on_close(popup.delete)
         popup.open()

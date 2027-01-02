@@ -212,8 +212,7 @@ async def test_a_menu_opened_and_dismissed_again_and_again_leaves_no_popup_on_th
             send(user, menu, "popup-close")  # the browser closes it on a click beside it
         assert not menu.is_open, "the menu did not close"
 
-    await eventually(lambda: _on_the_page(user, Popup) == [])
-    assert _on_the_page(user, Popup) == []
+    assert await eventually(lambda: _on_the_page(user, Popup) == [])
 
 
 @pytest.mark.integration
@@ -232,6 +231,5 @@ async def test_a_command_that_closes_its_menu_and_goes_on_finishes_before_the_me
 
     click(user, command)
 
-    await eventually(lambda: _on_the_page(user, Popup) == [])
+    assert await eventually(lambda: _on_the_page(user, Popup) == []), "the closed menu stayed on the page"
     assert library.FINISHED == [True], "the command did not finish"
-    assert _on_the_page(user, Popup) == [], "the closed menu stayed on the page"

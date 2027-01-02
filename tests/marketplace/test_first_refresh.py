@@ -199,7 +199,7 @@ async def test_a_feed_the_first_refresh_cannot_fetch_is_shown_as_unavailable(use
     env.feeds.release.set()
     state = MarketplaceState()
     state.on_enable()
-    await eventually(lambda: state.last_report is not None, timeout_s=10)
+    assert await eventually(lambda: state.last_report is not None, timeout_s=10)
     report = state.last_report
     assert report is not None
     assert report.unavailable_urls == [gone]

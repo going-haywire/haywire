@@ -171,8 +171,7 @@ async def hover(user: User, anchor: ui.element) -> FlyoutMenu:
     """
     menu = flyout_of(anchor)
     send(user, anchor, "mouseenter")
-    await eventually(lambda: menu.value is True)
-    assert menu.value is True, "the anchor's menu did not open on hover"
+    assert await eventually(lambda: menu.value is True), "the anchor's menu did not open on hover"
     return menu
 
 

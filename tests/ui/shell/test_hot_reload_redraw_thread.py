@@ -174,7 +174,7 @@ async def test_a_skin_reloaded_off_the_loop_redraws_its_cards_on_the_loop(studio
 
     try:
         await asyncio.to_thread(skin_registry.event_dispatcher, modified)
-        await eventually(lambda: card_redraws)
+        assert await eventually(lambda: card_redraws)
 
         assert card_redraws == [loop_thread]
     finally:
