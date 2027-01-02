@@ -3,7 +3,7 @@
 UI rendering is not exercised here (``test_new_node_flow_render.py``), nor the two entries that
 open the flow (``test_new_node_entries.py``). The property under test: nothing is written until
 Create, and Create reports what the registry answered. A helper thread plays the file watcher,
-as in the authoring pipeline's own tests. ``_Host`` stands in for the flow's ``NewNodeHost``, the
+as in the authoring pipeline's own tests. ``Host`` stands in for the flow's ``NewNodeHost``, the
 protocol the flow is built against; the editor's adapter to it is ``EditorNewNodeHost``.
 """
 
@@ -40,7 +40,7 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
-class _Host:
+class Host:
     def __init__(self) -> None:
         self.placed: list[str] = []
         self.revealed: list[str] = []
@@ -56,7 +56,7 @@ class _Host:
         self.opened.append(path)
 
 
-class _Libraries(FakeLibraries):
+class Libraries(FakeLibraries):
     def __init__(self, library) -> None:
         super().__init__(library.identity)
         self._library = library
@@ -75,7 +75,7 @@ def env(src_modules, target, dst_library):
     registry = NodeRegistry()
     classes = {cls.class_identity.registry_key: cls for cls in (single.SingleNode, multi.ChildNode)}
     return {
-        "host": _Host(),
+        "host": Host(),
         "registry": registry,
         "target": target,
         "library": dst_library,
@@ -93,7 +93,7 @@ def new_flow(env, **kwargs):
     return NewNodeFlow(
         host=env["host"],
         targets=kwargs.pop("targets", [env["target"]]),
-        libraries=_Libraries(env["library"]),
+        libraries=Libraries(env["library"]),
         registry=env["registry"],
         ledger=kwargs.pop("ledger", ErrorLedger()),
         templates={"Source": [_info(env["templated"])]},
@@ -106,7 +106,7 @@ def new_flow(env, **kwargs):
     )
 
 
-def _watch_for(registry, identity, plan) -> threading.Thread:
+def watch_for(registry, identity, plan) -> threading.Thread:
     """Hand the registry a CREATED event once ``plan.path`` holds ``plan.source``, from another thread.
 
     If it never does, nothing is handed over: the flow's own wait for the registration runs
@@ -240,7 +240,7 @@ async def test_planning_writes_nothing(env, anyio_backend):
 async def test_create_writes_and_reports_the_registered_key(env, anyio_backend):
     flow = new_flow(env, source_cls=env["single"])
     await flow.advance_from_details()
-    thread = _watch_for(env["registry"], env["library"].identity, flow.plan)
+    thread = watch_for(env["registry"], env["library"].identity, flow.plan)
 
     await flow.advance_from_planned()
     thread.join()
@@ -256,7 +256,7 @@ async def test_create_writes_and_reports_the_registered_key(env, anyio_backend):
 async def test_place_and_edit_call_the_host(env, anyio_backend):
     flow = new_flow(env, source_cls=env["single"])
     await flow.advance_from_details()
-    thread = _watch_for(env["registry"], env["library"].identity, flow.plan)
+    thread = watch_for(env["registry"], env["library"].identity, flow.plan)
     await flow.advance_from_planned()
     thread.join()
 
@@ -276,7 +276,7 @@ async def test_a_failed_import_reports_the_error_and_opens_the_file(env, anyio_b
     flow = new_flow(env, source_cls=env["single"], ledger=ledger)
     await flow.advance_from_details()
     flow.plan.source = BROKEN
-    thread = _watch_for(env["registry"], env["library"].identity, flow.plan)
+    thread = watch_for(env["registry"], env["library"].identity, flow.plan)
 
     await flow.advance_from_planned()
     thread.join()

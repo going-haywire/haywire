@@ -93,11 +93,32 @@ through removal, undo and redo.
 ### A node template
 
 A node with `template=True` is a starting point the New Node wizard copies into a
-library; the copy is new code that never follows its template. This whole file is the
-builtin data template:
+library; the copy is new code that never follows its template. The wizard lists the
+templates by library:
+
+| Template | Library | Starts | File |
+|---|---|---|---|
+| Data Node | Builtin | a data node: one number in, one number out | `packages/haywire-core/src/haywire/barn/builtin/nodes/templates/data_node.py` |
+| Control Node | Builtin | a control node: an `EXEC` inlet and outlet, one number through | `packages/haywire-core/src/haywire/barn/builtin/nodes/templates/control_node.py` |
+| Emitter Node | Core | a control node that triggers the flows of the listeners linked to its pooled `CALLBACK` inlet ([callbacks](../../architecture/execution/callbacks/callbacks-arch.md)) | `barn/haybale-core/haybale_core/nodes/templates/emitter_node.py` |
+
+This whole file is the builtin data template:
 
 ```python
 --8<-- "packages/haywire-core/src/haywire/barn/builtin/nodes/templates/data_node.py"
+```
+
+And the control template:
+
+```python
+--8<-- "packages/haywire-core/src/haywire/barn/builtin/nodes/templates/control_node.py"
+```
+
+And the emitter template, whose copy imports haybale-core's `POOLED`, so the wizard links
+haybale-core to the library it writes into:
+
+```python
+--8<-- "barn/haybale-core/haybale_core/nodes/templates/emitter_node.py"
 ```
 
 `tests/core/test_authoring/test_templates_and_targets.py` checks every registered
@@ -105,6 +126,9 @@ template.
 
 ## Rules
 
+- **Every port has a description of its own.** One short sentence on what the value means
+  on this node, never empty and never its type's default; `haywire docs` lists the ports
+  that have none ([describing a port](../../guides/ports.md#describing-a-port)).
 - **`init()` declares ports, and only that.** It gives the same ports each time it runs
   and reads no value the user sets: on a load it runs first, and the saved node is laid
   over it ([ADR 0076](../../adr/0076-a-graph-file-stores-what-differs-from-the-code.md)).

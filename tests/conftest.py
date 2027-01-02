@@ -336,6 +336,18 @@ def _restore_ambient_di(snap: dict) -> None:
 
 
 @pytest.fixture
+def ambient_di_put_back() -> Generator[None, None, None]:
+    """Put back the ambient DI context after a test that boots a library system itself.
+
+    For a test whose code under test boots one (``haywire docs``, ``haywire verify``), so no
+    fixture of its own builds it (tests/README.md, *Ambient DI in tests*).
+    """
+    snap = _snapshot_ambient_di()
+    yield
+    _restore_ambient_di(snap)
+
+
+@pytest.fixture
 def test_injector(project_root: Path) -> Generator[Injector, None, None]:
     """Provide a fresh test injector for each test.
 

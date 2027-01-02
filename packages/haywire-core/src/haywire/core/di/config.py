@@ -393,8 +393,16 @@ class LibrarySystemService:
         self.injector = injector
         self._initialized = False
 
-    def initialize(self) -> LibrarySystemService:
+    def initialize(self, enable_states: bool = True) -> LibrarySystemService:
         """Initialize the library system by loading all libraries.
+
+        Args:
+            enable_states: Create every enabled library's states and run their
+                           ``on_enable``. Off, the state classes are still
+                           registered, but no state is created: for a boot
+                           that only reads the registries, such as
+                           ``haywire docs``, where a state's ``on_enable``
+                           would do work nobody asked for (#758).
 
         Returns:
             Self for method chaining
@@ -484,7 +492,8 @@ class LibrarySystemService:
         # Subscribe BEFORE the enable loop so CLASS_ADDED events during each
         # library's enable() instantiate its state classes immediately.
         # on_enable is deferred until after the loop.
-        library_state_container.subscribe_to_lifecycle_events()
+        if enable_states:
+            library_state_container.subscribe_to_lifecycle_events()
 
         # AppState.on_enable resolves framework services from these globals;
         # publish before any on_enable runs.
@@ -497,10 +506,11 @@ class LibrarySystemService:
         # Subscribe AFTER the enable loop, then catch up on every library that
         # was enabled. Filter on library.enabled so persisted-disabled libraries
         # (skipped above) aren't falsely marked enabled.
-        library_state_container.subscribe_to_library_callbacks(library_registry)
-        for library in library_registry._libraries.values():
-            if library.enabled:
-                library_state_container.on_library_enabled(library)
+        if enable_states:
+            library_state_container.subscribe_to_library_callbacks(library_registry)
+            for library in library_registry._libraries.values():
+                if library.enabled:
+                    library_state_container.on_library_enabled(library)
 
         self._log_library_discovery_results()
         self.log_registry_status()
@@ -935,6 +945,7 @@ def create_library_system_service(
     watch_settings: bool = True,
     host_store: HostStore | None = None,
     workspace_settings_path: str | None = None,
+    enable_states: bool = True,
 ) -> LibrarySystemService:
     """Create and initialize a complete library system service.
 
@@ -960,6 +971,13 @@ def create_library_system_service(
                               real workspace_root for library discovery but
                               must not write settings back into it — see
                               .insights/project_tests_wrote_workspace_settings.md.
+        enable_states:        Create every enabled library's states and run
+                              their ``on_enable``. Off, the state classes are
+                              still registered, but no state is created: for a
+                              command that only reads the registries
+                              (``haywire docs``, ``haywire verify``), where a
+                              state would open a project or fetch from the
+                              network, and fails without a workspace root (#758).
 
     Returns:
         Initialized LibrarySystemService.
@@ -975,7 +993,7 @@ def create_library_system_service(
     )
 
     service = LibrarySystemService(injector)
-    service.initialize()
+    service.initialize(enable_states=enable_states)
 
     return service
 
