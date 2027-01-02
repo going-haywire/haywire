@@ -393,6 +393,104 @@ def test_coverage_names_the_error_of_a_node_that_failed_to_build():
     ]
 
 
+def _port(pid: str, direction: str = "inlet", described: bool = False, hidden: bool = False) -> PortInfo:
+    return PortInfo(
+        id=pid,
+        direction=direction,
+        label=pid.title(),
+        description="",
+        wire_type=None,
+        role=None,
+        data_type="lib:type:FLOAT",
+        hidden=hidden,
+        deprecation="",
+        has_own_description=described,
+    )
+
+
+def _node_with(*ports: PortInfo, kind: str = "node", template: bool = False) -> ComponentRecord:
+    """A node with nothing missing but what its ports lack."""
+    return ComponentRecord(
+        registry_key=f"lib:{kind}:probe",
+        kind=kind,
+        library_id="lib",
+        label="Probe",
+        description="d",
+        deprecation="",
+        hidden=False,
+        docstring="doc",
+        ports=list(ports),
+        template=template,
+    )
+
+
+def _coverage(rec: ComponentRecord) -> list[str]:
+    return coverage_report(LibraryDoc("lib", "Lib", "1.0.0", "", [rec]))
+
+
+class TestPortsWithoutADescriptionOfTheirOwn:
+    """Every port a node declares has a description of its own (issue #777); the report names the rest."""
+
+    def test_one_line_names_every_such_port_of_a_node(self):
+        (line,) = _coverage(
+            _node_with(
+                _port("exec"),
+                _port("mode", "config"),
+                _port("through", "swinglet"),
+                _port("done", "outlet"),
+            )
+        )
+
+        assert line.startswith("lib:node:probe:")
+        for pid in ("exec", "mode", "through", "done"):
+            assert f"`{pid}`" in line
+
+    def test_a_described_port_is_not_named(self):
+        (line,) = _coverage(_node_with(_port("exec"), _port("threshold", described=True)))
+
+        assert "`exec`" in line
+        assert "threshold" not in line
+
+    def test_a_node_whose_ports_are_all_described_reports_nothing(self):
+        assert (
+            _coverage(_node_with(_port("exec", described=True), _port("done", "outlet", described=True)))
+            == []
+        )
+
+    def test_a_hidden_port_is_named(self):
+        """Hidden is where the card starts; the user can show the row, and then reads the description."""
+        (line,) = _coverage(_node_with(_port("debug", hidden=True)))
+
+        assert "`debug`" in line
+
+    def test_a_macros_ports_are_checked(self):
+        (line,) = _coverage(_node_with(_port("in_slot"), kind="macro"))
+
+        assert "`in_slot`" in line
+
+    def test_a_node_template_is_not_checked(self):
+        """The wizard clones a template's ports: a description there would pass the check in every clone."""
+        assert _coverage(_node_with(_port("x"), template=True)) == []
+
+    def test_it_joins_the_nodes_other_gaps_on_its_one_line(self):
+        rec = ComponentRecord(
+            registry_key="lib:node:probe",
+            kind="node",
+            library_id="lib",
+            label="Probe",
+            description="",
+            deprecation="",
+            hidden=False,
+            docstring="doc",
+            ports=[_port("exec")],
+        )
+
+        (line,) = _coverage(rec)
+
+        assert "no description" in line
+        assert "`exec`" in line
+
+
 def test_the_indexes_list_every_component_kind():
     assert set(_KIND_ORDER) == set(kind_registry_map())
 

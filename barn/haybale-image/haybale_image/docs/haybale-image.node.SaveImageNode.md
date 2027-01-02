@@ -50,7 +50,7 @@ For Each File → Load Image → … → Save Image (Path = Output Path)
 
 - **If Exists** · `STRING` — When the file exists: overwrite, skip, or unique-suffix (adds a number)
 - **Depth** · `STRING` — Bits per channel: source keeps the image's own, or 8, 16, 32
-- **Saving** · `PROGRESS`
+- **Saving** · `PROGRESS` — Saving bar: empty while the node is idle, else how far it is and what it is doing
 
 ## Outlets
 
@@ -66,7 +66,7 @@ For Each File → Load Image → … → Save Image (Path = Output Path)
 - **WebP lossless** (webp) · default `None` — Save WebP files without losing detail; WebP quality is then ignored
 - **TIFF compression** (tiff) · default `None` — Compression of saved TIFF files; none of them loses detail
 - **AVIF quality** (avif) · default `None` — Quality of saved AVIF files, from 0 (smallest) to 100 (best)
-- **Saving** (progress) · default `PROGRESS(active=False, fraction=None, label='')`
+- **Saving** (progress) · default `PROGRESS(active=False, fraction=None, label='')` — Saving bar: empty while the node is idle, else how far it is and what it is doing
 
 ## Reference
 

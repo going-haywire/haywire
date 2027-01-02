@@ -184,7 +184,13 @@ def _reference(rec: ComponentRecord, ports: list[PortInfo], settings: list[Setti
 
 
 def coverage_report(doc: LibraryDoc) -> list[str]:
-    """One line per gap the author should fill. Never fabricates content."""
+    """One line per component with a gap the author should fill. Never fabricates content.
+
+    A node's or macro's ports without a description of their own (none, or only
+    their type's) are its last gap, named by id, hidden ports included. A node
+    template is not checked for them: the New Node wizard clones its ports, and
+    a description it carried would pass the check in every clone.
+    """
     report: list[str] = []
     for c in doc.components:
         gaps = []
@@ -198,6 +204,12 @@ def coverage_report(doc: LibraryDoc) -> list[str]:
             gaps.append(f"no ports, building it failed: {c.build_error}")
         elif c.kind in _PORT_BEARING_KINDS and not c.ports:
             gaps.append("no ports")
+        checks_ports = c.kind in _PORT_BEARING_KINDS and not c.template
+        undescribed = [p.id for p in c.ports if not p.has_own_description] if checks_ports else []
+        if undescribed:
+            gaps.append(
+                f"ports without a description of their own: {', '.join(f'`{pid}`' for pid in undescribed)}"
+            )
         if gaps:
             report.append(f"{c.registry_key}: {', '.join(gaps)}")
     return report
