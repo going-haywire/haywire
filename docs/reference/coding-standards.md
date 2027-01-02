@@ -583,7 +583,7 @@ model downloads. Everything inside the process is real: a graph, a library syste
 (`graph_with_library_system`), the injector (`test_injector`), a registry. Check the state
 or the output the code leaves behind, not the calls it made to other Haywire code.
 
-✗ (`tests/core/test_graph/test_clipboard_payload.py`)
+✗ (`tests/core/test_graph/test_clipboard_payload.py`, before #772)
 
 ```python
 wrapper = MagicMock()
