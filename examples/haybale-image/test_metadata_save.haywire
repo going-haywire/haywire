@@ -2,7 +2,7 @@
   "format_version": 6,
   "filestem": "test_metadata_save",
   "created_at": "2026-11-07T09:29:50.528093",
-  "modified_at": "2026-12-24T14:26:31.225526",
+  "modified_at": "2027-01-02T15:05:30.616672",
   "requires": {
     "haybale-core": "0.6.11",
     "haybale-image": "0.6.11",
@@ -13,6 +13,7 @@
       "exec": {
         "kwargs": {
           "label": "Execute",
+          "description": "Fires once when execution starts",
           "id": "exec",
           "port_type": "outlet",
           "show_widget": "never"
@@ -24,6 +25,7 @@
       "timestamp": {
         "kwargs": {
           "label": "Start Time",
+          "description": "When execution started, in seconds since the epoch",
           "store_strategy": 4,
           "id": "timestamp",
           "port_type": "outlet",
@@ -132,6 +134,8 @@
     "haybale-core:node:PrintNode": {
       "exec": {
         "kwargs": {
+          "label": "Run",
+          "description": "Prints Message to the studio console",
           "id": "exec",
           "port_type": "inlet"
         },
@@ -141,6 +145,8 @@
       },
       "done": {
         "kwargs": {
+          "label": "Done",
+          "description": "Fires once the message is printed",
           "id": "done",
           "port_type": "outlet",
           "order": 1,
@@ -152,6 +158,7 @@
       },
       "message": {
         "kwargs": {
+          "description": "The text to print",
           "default": {
             "value": "Hello, World!"
           },
@@ -390,6 +397,7 @@
           "translation_in": {
             "kwargs": {
               "label": "translation",
+              "description": "The value to stamp as the field translation",
               "store_strategy": 2,
               "id": "translation_in",
               "port_type": "inlet",
@@ -430,6 +438,7 @@
           "secret_in": {
             "kwargs": {
               "label": "secret",
+              "description": "The value to stamp as the field secret",
               "store_strategy": 2,
               "id": "secret_in",
               "port_type": "inlet",
@@ -902,6 +911,7 @@
           "secret_out": {
             "kwargs": {
               "label": "secret",
+              "description": "The carrier's field secret; the type's default if missing",
               "store_strategy": 4,
               "id": "secret_out",
               "port_type": "outlet",

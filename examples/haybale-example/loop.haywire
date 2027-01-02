@@ -2,7 +2,7 @@
   "format_version": 6,
   "filestem": "loop",
   "created_at": "2026-10-30T22:29:40.262622",
-  "modified_at": "2026-12-24T13:08:51.962296",
+  "modified_at": "2027-01-02T15:05:30.545988",
   "requires": {
     "haybale-core": "0.6.11",
     "haybale-example": "0.6.11"
@@ -12,6 +12,7 @@
       "exec": {
         "kwargs": {
           "label": "Execute",
+          "description": "Fires once when execution starts",
           "id": "exec",
           "port_type": "outlet",
           "show_widget": "never"
@@ -23,6 +24,7 @@
       "timestamp": {
         "kwargs": {
           "label": "Start Time",
+          "description": "When execution started, in seconds since the epoch",
           "store_strategy": 4,
           "id": "timestamp",
           "port_type": "outlet",
@@ -38,6 +40,7 @@
       "exec": {
         "kwargs": {
           "label": "Execute",
+          "description": "Compares Compare with With and fires True or False",
           "id": "exec",
           "port_type": "inlet"
         },
@@ -48,7 +51,7 @@
       "DataType": {
         "kwargs": {
           "label": "Data Type",
-          "description": "",
+          "description": "Type of the two values compared; changing it rebuilds Compare and With",
           "default": {
             "value": "int"
           },
@@ -76,6 +79,7 @@
       "true": {
         "kwargs": {
           "label": "True",
+          "description": "Fires when the comparison holds",
           "id": "true",
           "port_type": "outlet",
           "order": 2,
@@ -88,6 +92,7 @@
       "false": {
         "kwargs": {
           "label": "False",
+          "description": "Fires when the comparison fails",
           "id": "false",
           "port_type": "outlet",
           "order": 3,
@@ -100,6 +105,7 @@
       "test": {
         "kwargs": {
           "label": "Test",
+          "description": "Not written by the node; it always holds 0",
           "store_strategy": 4,
           "id": "test",
           "port_type": "outlet",
@@ -115,6 +121,7 @@
       "execute": {
         "kwargs": {
           "label": "Execute",
+          "description": "Starts the loop at Start",
           "id": "execute",
           "port_type": "inlet"
         },
@@ -125,6 +132,7 @@
       "start": {
         "kwargs": {
           "label": "Start",
+          "description": "First index, inclusive",
           "store_strategy": 2,
           "id": "start",
           "port_type": "inlet",
@@ -137,6 +145,7 @@
       "end": {
         "kwargs": {
           "label": "End",
+          "description": "Index the loop stops at, exclusive",
           "default": {
             "value": 10
           },
@@ -152,6 +161,7 @@
       "step": {
         "kwargs": {
           "label": "Step",
+          "description": "Added to the index each pass; negative counts down, 0 ends the loop at once",
           "default": {
             "value": 1
           },
@@ -167,6 +177,7 @@
       "break_loop": {
         "kwargs": {
           "label": "Break",
+          "description": "Ends the loop and fires Stopped",
           "id": "break_loop",
           "port_type": "inlet",
           "order": 4
@@ -178,6 +189,7 @@
       "loop_body": {
         "kwargs": {
           "label": "Loop Body",
+          "description": "Fires once per index; the next pass starts when the body's flow returns",
           "id": "loop_body",
           "port_type": "outlet",
           "order": 5,
@@ -191,6 +203,7 @@
       "index": {
         "kwargs": {
           "label": "Index",
+          "description": "The current index, written before each Loop Body",
           "store_strategy": 4,
           "id": "index",
           "port_type": "outlet",
@@ -204,7 +217,7 @@
       "completed": {
         "kwargs": {
           "label": "Completed",
-          "description": "Signal the loop completed",
+          "description": "Fires when the index reaches End",
           "id": "completed",
           "port_type": "outlet",
           "order": 7,
@@ -217,7 +230,7 @@
       "stopped": {
         "kwargs": {
           "label": "Stopped",
-          "description": "Signal if the loop was interruted and was never completed",
+          "description": "Fires when Break ended the loop before it reached End",
           "id": "stopped",
           "port_type": "outlet",
           "order": 8,
@@ -231,6 +244,8 @@
     "haybale-core:node:LoggerNode": {
       "exec": {
         "kwargs": {
+          "label": "Run",
+          "description": "Logs Prepend followed by Message at the chosen severity",
           "id": "exec",
           "port_type": "inlet"
         },
@@ -240,6 +255,8 @@
       },
       "done": {
         "kwargs": {
+          "label": "Done",
+          "description": "Fires once the message is logged",
           "id": "done",
           "port_type": "outlet",
           "order": 1,
@@ -252,7 +269,7 @@
       "severity": {
         "kwargs": {
           "label": "Severity",
-          "description": "Log level this message is emitted at.",
+          "description": "Log level the message is logged at",
           "default": {
             "value": "INFO"
           },
@@ -281,6 +298,7 @@
       "prepend": {
         "kwargs": {
           "label": "Prepend",
+          "description": "Text put before Message, with no space between",
           "default": {
             "value": "My Message to you:"
           },
@@ -295,6 +313,7 @@
       },
       "message": {
         "kwargs": {
+          "description": "The text to log",
           "default": {
             "value": "Hello, World!"
           },
@@ -312,6 +331,7 @@
       "exec": {
         "kwargs": {
           "label": "Execute",
+          "description": "Fires when execution shuts down",
           "id": "exec",
           "port_type": "outlet",
           "show_widget": "never"
@@ -323,6 +343,7 @@
       "timestamp": {
         "kwargs": {
           "label": "Shutdown Time",
+          "description": "When shutdown began, in seconds since the epoch",
           "store_strategy": 4,
           "id": "timestamp",
           "port_type": "outlet",
@@ -338,6 +359,7 @@
       "start": {
         "kwargs": {
           "label": "Start",
+          "description": "Starts emitting ticks at Target FPS",
           "id": "start",
           "port_type": "inlet"
         },
@@ -348,6 +370,7 @@
       "stop": {
         "kwargs": {
           "label": "Stop",
+          "description": "Stops the ticks",
           "id": "stop",
           "port_type": "inlet",
           "order": 1
@@ -359,7 +382,7 @@
       "target_fps": {
         "kwargs": {
           "label": "Target FPS",
-          "description": "Targeted Frames per second - needs a start signal to be applied",
+          "description": "Ticks per second; a change applies at the next Start",
           "default": {
             "value": 60.0
           },
@@ -382,6 +405,7 @@
       "callback_names": {
         "kwargs": {
           "label": "Trigger",
+          "description": "Connect the Listen outlet of each Tick Event to run",
           "store_strategy": 2,
           "color": "#ff3c00",
           "id": "callback_names",
@@ -398,6 +422,7 @@
       "started": {
         "kwargs": {
           "label": "Started",
+          "description": "Fires after Start, also when already ticking",
           "id": "started",
           "port_type": "outlet",
           "order": 4,
@@ -410,6 +435,7 @@
       "stopped": {
         "kwargs": {
           "label": "Stopped",
+          "description": "Fires when Stop ended the ticks",
           "id": "stopped",
           "port_type": "outlet",
           "order": 5,
@@ -424,6 +450,7 @@
       "listen_callback": {
         "kwargs": {
           "label": "Listen",
+          "description": "Connect to the Trigger inlet of a Tick Emit or a Run Button",
           "id": "listen_callback",
           "port_type": "outlet",
           "show_widget": "never"
@@ -435,6 +462,7 @@
       "exec": {
         "kwargs": {
           "label": "Execute",
+          "description": "Fires on each trigger from the emitter",
           "id": "exec",
           "port_type": "outlet",
           "order": 1,
@@ -447,6 +475,7 @@
       "delta_time": {
         "kwargs": {
           "label": "Delta Time",
+          "description": "Seconds since the emitter's previous trigger; 0.016 when it sends none",
           "store_strategy": 4,
           "id": "delta_time",
           "port_type": "outlet",
@@ -462,6 +491,7 @@
       "operator": {
         "kwargs": {
           "label": "Operator",
+          "description": "The operation applied to Value A and Value B",
           "store_strategy": 2,
           "id": "operator",
           "port_type": "inlet"
@@ -473,6 +503,7 @@
       "value_a": {
         "kwargs": {
           "label": "Value A",
+          "description": "The first operand",
           "store_strategy": 2,
           "id": "value_a",
           "port_type": "inlet",
@@ -485,6 +516,7 @@
       "value_b": {
         "kwargs": {
           "label": "Value B",
+          "description": "The second operand; dividing by 0 gives 0",
           "store_strategy": 2,
           "id": "value_b",
           "port_type": "inlet",
@@ -497,6 +529,7 @@
       "result": {
         "kwargs": {
           "label": "Result",
+          "description": "Value A and Value B combined by Operator",
           "store_strategy": 4,
           "id": "result",
           "port_type": "outlet",
@@ -866,7 +899,7 @@
           "condition": {
             "kwargs": {
               "label": "Condition",
-              "description": "set form of comparison",
+              "description": "How Compare is tested against With",
               "default": {
                 "value": "=="
               },
@@ -899,6 +932,7 @@
           "compare": {
             "kwargs": {
               "label": "Compare",
+              "description": "The value tested",
               "store_strategy": 2,
               "id": "compare",
               "port_type": "inlet",
@@ -914,6 +948,7 @@
           "with": {
             "kwargs": {
               "label": "With",
+              "description": "The value Compare is tested against",
               "store_strategy": 2,
               "id": "with",
               "port_type": "inlet",
