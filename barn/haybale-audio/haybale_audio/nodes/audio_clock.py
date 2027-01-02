@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from haybale_audio.emitter import BlockPump, deliver_to_subscribers, set_status
+from haybale_audio.emitter import BlockPump, deliver_to_subscribers, post_setting
 from haybale_audio.value import AudioBlock
 from haywire.api import (
     EXEC,
@@ -13,7 +13,9 @@ from haywire.api import (
     LabelWidget,
     NodeSettings,
     NodeType,
+    PortType,
     Promotable,
+    StoreStrategy,
     bag,
     node,
     setting,
@@ -40,6 +42,20 @@ class ClockSettings(NodeSettings):
         category="Clock",
         description="Samples per block. 256 at 48 kHz is a block every 5.3 ms.",
         promotable=Promotable.CONFIG,
+    )
+    status = setting[STRING](
+        "Idle",
+        label="Status",
+        category="Clock",
+        description=(
+            "What the clock does now: Idle, Running with the length of its blocks, No subscriber, "
+            "Stopped, or Error. On the card by default; promote it to an outlet to read it in the "
+            "graph."
+        ),
+        widget=LabelWidget.config(),
+        promotable=Promotable.OUTLET | Promotable.CONFIG,
+        promote_default=PortType.CONFIG,
+        store=StoreStrategy.NEVER,
     )
 
 
@@ -93,7 +109,6 @@ class AudioClockNode(BaseNode):
                 "callbacks", label="Subscribers", description="Connect to an Audio Event node."
             )
         )
-        self.add(STRING.as_config("status", default="Idle", label="Status", widget=LabelWidget.config()))
         self.add(EXEC.as_outlet("started", label="Started"))
         self.add(EXEC.as_outlet("stopped", label="Stopped"))
 
@@ -111,7 +126,7 @@ class AudioClockNode(BaseNode):
             return self.hb_start(context)
         if context.control_pin == "stop":
             self.hb_stop()
-            set_status(self, "Stopped")
+            post_setting(self, self.clock, "status", "Stopped")
             return "stopped"
         return None
 
@@ -119,7 +134,7 @@ class AudioClockNode(BaseNode):
         if self.hb_pump is not None and self.hb_pump.running:
             return "started"
         if not (self.value("callbacks") or {}):
-            set_status(self, "No subscriber")
+            post_setting(self, self.clock, "status", "No subscriber")
             return None
         silence = AudioBlock.silence(1, int(self.clock.block_size), int(self.clock.sample_rate))
         self.hb_pump = BlockPump(
@@ -127,10 +142,12 @@ class AudioClockNode(BaseNode):
             deliver=lambda block, number, seconds: deliver_to_subscribers(
                 context, self.value("callbacks"), block, number, seconds
             ),
-            on_end=lambda error: set_status(self, f"Error: {error}" if error else "Stopped"),
+            on_end=lambda error: post_setting(
+                self, self.clock, "status", f"Error: {error}" if error else "Stopped"
+            ),
         )
         self.hb_pump.start()
-        set_status(self, f"Running {silence.duration * 1000:.1f} ms blocks")
+        post_setting(self, self.clock, "status", f"Running {silence.duration * 1000:.1f} ms blocks")
         return "started"
 
     def hb_stop(self) -> None:

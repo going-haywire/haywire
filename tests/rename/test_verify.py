@@ -96,3 +96,21 @@ def test_cli_exit_code_reflects_resolution(tmp_path):
     _graph(tmp_path, "g.haywire", "hay-gone:node:Add")
     assert run_verify_cli(workspace_root=tmp_path, resolver=lambda key: False) != 0
     assert run_verify_cli(workspace_root=tmp_path, resolver=lambda key: True) == 0
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("ambient_di_put_back")
+def test_the_verify_boot_resolves_a_state_key_without_creating_the_state(tmp_path):
+    """A state's ``on_enable`` would open a project or fetch from the network during ``haywire verify``.
+
+    Without a workspace root, ``HaystackState`` and ``MarketplaceState`` failed theirs and logged it
+    (#758). The state classes stay registered, so a graph naming one still resolves.
+    """
+    from haybale_testing.states.example_cache import ExampleCacheState
+    from haywire.core.di.context import get_library_state_container
+    from haywire_studio.packaging.verify import run_verify_cli
+
+    _graph(tmp_path, "g.haywire", ExampleCacheState.class_identity.registry_key)
+
+    assert run_verify_cli(workspace_root=tmp_path) == 0
+    assert get_library_state_container().get(ExampleCacheState) is None

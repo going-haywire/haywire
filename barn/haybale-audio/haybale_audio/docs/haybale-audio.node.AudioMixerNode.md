@@ -55,7 +55,7 @@ Outputs:
 
 ## Config
 
-- **Status** · `STRING` — Text data
+- **Status** · `STRING` — What the mixer does now, in one word: Idle, Playing, or Dropouts while an input runs dry twice within 10 s. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Outlets
 
@@ -65,8 +65,9 @@ Outputs:
 ## Settings
 
 - **Prefill** (mixer) · default `8` — Blocks an input queues before it is mixed: the least it holds. After a wait for a tick longer than that, the input grows by itself, by Audio's Buffer growth at most.
+- **Status** (mixer) · default `'Idle'` — What the mixer does now, in one word: Idle, Playing, or Dropouts while an input runs dry twice within 10 s. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Reference
 
-- Ports: `tick` (`haybale-audio:type:AUDIO_EXEC`), `in_0` (`haywire-core:type:ADD`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`), `mixed` (`haybale-audio:type:AUDIO`)
-- Settings: `mixer.prefill`
+- Ports: `tick` (`haybale-audio:type:AUDIO_EXEC`), `in_0` (`haywire-core:type:ADD`), `next` (`haybale-audio:type:AUDIO_EXEC`), `mixed` (`haybale-audio:type:AUDIO`), `mixer.status` (`haywire-core:type:STRING`)
+- Settings: `mixer.prefill`, `mixer.status`

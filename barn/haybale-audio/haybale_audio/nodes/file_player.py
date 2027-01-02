@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from haybale_audio.emitter import BlockPump, deliver_to_subscribers, set_status
+from haybale_audio.emitter import BlockPump, deliver_to_subscribers, post_setting
 from haybale_audio.io.files import FileBlockReader
 from haywire.api import (
     BOOL,
@@ -16,7 +16,9 @@ from haywire.api import (
     NodeSettings,
     NodeType,
     PathWidget,
+    PortType,
     Promotable,
+    StoreStrategy,
     VolumePath,
     bag,
     node,
@@ -45,6 +47,20 @@ class PlayerSettings(NodeSettings):
         category="Playback",
         description="Start again at the end of the file instead of stopping.",
         promotable=Promotable.CONFIG,
+    )
+    status = setting[STRING](
+        "Idle",
+        label="Status",
+        category="Playback",
+        description=(
+            "What the player does now: Idle, Playing with the file's channels and rate, Finished, No "
+            "subscriber, Stopped, or Error. On the card by default; promote it to an outlet to read "
+            "it in the graph."
+        ),
+        widget=LabelWidget.config(),
+        promotable=Promotable.OUTLET | Promotable.CONFIG,
+        promote_default=PortType.CONFIG,
+        store=StoreStrategy.NEVER,
     )
 
 
@@ -94,7 +110,6 @@ class FilePlayerNode(BaseNode):
                 "callbacks", label="Subscribers", description="Connect to an Audio Event node."
             )
         )
-        self.add(STRING.as_config("status", default="Idle", label="Status", widget=LabelWidget.config()))
         self.add(EXEC.as_outlet("started", label="Started"))
         self.add(EXEC.as_outlet("stopped", label="Stopped"))
 
@@ -113,7 +128,7 @@ class FilePlayerNode(BaseNode):
             return self.hb_start(context, path)
         if context.control_pin == "stop":
             self.hb_stop()
-            set_status(self, "Stopped")
+            post_setting(self, self.playback, "status", "Stopped")
             return "stopped"
         return None
 
@@ -123,7 +138,7 @@ class FilePlayerNode(BaseNode):
         if path is None:
             raise ValueError("no audio file given")
         if not (self.value("callbacks") or {}):
-            set_status(self, "No subscriber")
+            post_setting(self, self.playback, "status", "No subscriber")
             return None
         reader = FileBlockReader(
             resolve_volume_path(path), int(self.playback.block_size), bool(self.playback.loop)
@@ -137,11 +152,13 @@ class FilePlayerNode(BaseNode):
             on_end=self.hb_on_end,
         )
         self.hb_pump.start()
-        set_status(self, f"Playing {reader.channels} ch at {reader.sample_rate} Hz")
+        post_setting(
+            self, self.playback, "status", f"Playing {reader.channels} ch at {reader.sample_rate} Hz"
+        )
         return "started"
 
     def hb_on_end(self, error: Exception | None) -> None:
-        set_status(self, f"Error: {error}" if error else "Finished")
+        post_setting(self, self.playback, "status", f"Error: {error}" if error else "Finished")
 
     def hb_stop(self) -> None:
         # post_init() may never have run (init() failed during a reset or reload).

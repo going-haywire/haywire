@@ -50,7 +50,7 @@ Outputs:
 
 ## Config
 
-- **Status** · `STRING` — Text data
+- **Status** · `STRING` — What the segmenter hears now: Listening or Speaking, the level, and the clips sent and discarded. The level helps to set the Threshold. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Outlets
 
@@ -64,10 +64,11 @@ Outputs:
 - **Post-roll (ms)** (segmenting) · default `100` — Audio kept from the pause that ends the clip, so a soft ending is not cut off. At most the Hang-over.
 - **Min Seconds** (segmenting) · default `0.3` — Shortest sound sent, pre-roll and post-roll left out; shorter is discarded.
 - **Max Seconds** (segmenting) · default `30.0` — Longest clip; a longer one is cut there and the sound goes on in the next.
+- **Status** (segmenting) · default `'Idle'` — What the segmenter hears now: Listening or Speaking, the level, and the clips sent and discarded. The level helps to set the Threshold. On the card by default; promote it to an outlet to read it in the graph.
 - **Backlog Size** (backlog) · default `16` — How many events wait while every pooled listener is busy.
 - **When Full** (backlog) · default `'Drop oldest'` — Drop oldest makes room by losing the oldest waiting event. Wait holds the emitter up to 5 s for room, then loses the new event.
 
 ## Reference
 
-- Ports: `add` (`haybale-audio:type:AUDIO_EXEC`), `cut` (`haywire-core:type:EXEC`), `audio` (`haybale-audio:type:AUDIO`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`)
-- Settings: `segmenting.threshold`, `segmenting.hangover_ms`, `segmenting.preroll_ms`, `segmenting.postroll_ms`, `segmenting.min_seconds`, `segmenting.max_seconds`, `backlog.size`, `backlog.full`
+- Ports: `add` (`haybale-audio:type:AUDIO_EXEC`), `cut` (`haywire-core:type:EXEC`), `audio` (`haybale-audio:type:AUDIO`), `callbacks` (`haybale-core:type:POOLED`), `next` (`haybale-audio:type:AUDIO_EXEC`), `segmenting.status` (`haywire-core:type:STRING`)
+- Settings: `segmenting.threshold`, `segmenting.hangover_ms`, `segmenting.preroll_ms`, `segmenting.postroll_ms`, `segmenting.min_seconds`, `segmenting.max_seconds`, `segmenting.status`, `backlog.size`, `backlog.full`

@@ -8,7 +8,7 @@ import time
 
 from haybale_audio.dsp.buffer import CATCH_UP_SECONDS, PullBuffer, Refill
 from haybale_audio.dsp.mix import mix
-from haybale_audio.emitter import RESYNC_AFTER, STATUS_INTERVAL, set_status
+from haybale_audio.emitter import RESYNC_AFTER, STATUS_INTERVAL, post_setting
 from haybale_audio.io.device import START_SECONDS
 from haybale_audio.manager.dropouts import DROPOUTS, Dropout, DropoutWatch
 from haybale_audio.settings.audio_settings import AudioSettings
@@ -25,7 +25,9 @@ from haywire.api import (
     NodeSettings,
     NodeType,
     PortOrigin,
+    PortType,
     Promotable,
+    StoreStrategy,
     bag,
     node,
     setting,
@@ -58,6 +60,20 @@ class MixerSettings(NodeSettings):
             "longer than that, the input grows by itself, by Audio's Buffer growth at most."
         ),
         promotable=Promotable.CONFIG,
+    )
+    status = setting[STRING](
+        "Idle",
+        label="Status",
+        category="Mixer",
+        description=(
+            "What the mixer does now, in one word: Idle, Playing, or Dropouts while an input runs dry "
+            "twice within 10 s. On the card by default; promote it to an outlet to read it in the "
+            "graph."
+        ),
+        widget=LabelWidget.config(),
+        promotable=Promotable.OUTLET | Promotable.CONFIG,
+        promote_default=PortType.CONFIG,
+        store=StoreStrategy.NEVER,
     )
 
 
@@ -124,7 +140,6 @@ class AudioMixerNode(BaseNode):
 
         self.add(AUDIO_EXEC.as_inlet("tick", label="Tick"))
         self.add(ADD[AUDIO].as_inlet(id=f"{_PREFIX}0", label="In 0", on_connect="hb_resolve"))
-        self.add(STRING.as_config("status", default="Idle", label="Status", widget=LabelWidget.config()))
         self.add(AUDIO_EXEC.as_outlet("next", label="Next"))
         self.add(AUDIO.as_outlet("mixed", label="Mixed"))
 
@@ -304,7 +319,7 @@ class AudioMixerNode(BaseNode):
         """Show ``text`` as the status, from any thread; an unchanged one is not written again."""
         if text != self.hb_status:
             self.hb_status = text
-            set_status(self, text)
+            post_setting(self, self.mixer, "status", text)
 
     def hb_reset(self) -> None:
         # post_init() may never have run (init() failed during a reset or reload).

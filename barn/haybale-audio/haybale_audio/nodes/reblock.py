@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from haybale_audio.dsp.reblock import Reblocker
-from haybale_audio.emitter import deliver_to_subscribers, set_status
+from haybale_audio.emitter import deliver_to_subscribers, post_setting
 from haybale_audio.value import AudioBlock
 from haywire.api import (
     INT,
@@ -13,7 +13,9 @@ from haywire.api import (
     LabelWidget,
     NodeSettings,
     NodeType,
+    PortType,
     Promotable,
+    StoreStrategy,
     bag,
     node,
     setting,
@@ -31,6 +33,19 @@ class ReblockSettings(NodeSettings):
         category="Reblock",
         description="Samples per delivered block.",
         promotable=Promotable.CONFIG,
+    )
+    status = setting[STRING](
+        "Idle",
+        label="Status",
+        category="Reblock",
+        description=(
+            "How many blocks it delivered, and their size. On the card by default; promote it to an "
+            "outlet to read it in the graph."
+        ),
+        widget=LabelWidget.config(),
+        promotable=Promotable.OUTLET | Promotable.CONFIG,
+        promote_default=PortType.CONFIG,
+        store=StoreStrategy.NEVER,
     )
 
 
@@ -91,7 +106,6 @@ class ReblockNode(BaseNode):
                 "callbacks", label="Subscribers", description="Connect to an Audio Event node."
             )
         )
-        self.add(STRING.as_config("status", default="Idle", label="Status", widget=LabelWidget.config()))
         self.add(AUDIO_EXEC.as_outlet("next", label="Next"))
 
     def post_init(self) -> None:
@@ -120,5 +134,7 @@ class ReblockNode(BaseNode):
                 self.hb_delivered * block.duration,
             )
             self.hb_delivered += 1
-        set_status(self, f"{self.hb_delivered} blocks of {self.reblock.block_size}")
+        post_setting(
+            self, self.reblock, "status", f"{self.hb_delivered} blocks of {self.reblock.block_size}"
+        )
         return "next"

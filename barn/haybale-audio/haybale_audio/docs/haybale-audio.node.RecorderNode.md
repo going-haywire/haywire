@@ -26,13 +26,18 @@ Outputs:
 
 ## Config
 
-- **Status** · `STRING` — Text data
+- **Status** · `STRING` — What the recording does now: Idle, Recording with the seconds written, or Stopped. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Outlets
 
 - **Next** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
 - **Frames** · `INT` — Whole number
 
+## Settings
+
+- **Status** (recording) · default `'Idle'` — What the recording does now: Idle, Recording with the seconds written, or Stopped. On the card by default; promote it to an outlet to read it in the graph.
+
 ## Reference
 
-- Ports: `write` (`haybale-audio:type:AUDIO_EXEC`), `stop` (`haywire-core:type:EXEC`), `audio` (`haybale-audio:type:AUDIO`), `path` (`haywire-core:type:FILE_PATH`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`), `frames` (`haywire-core:type:INT`)
+- Ports: `write` (`haybale-audio:type:AUDIO_EXEC`), `stop` (`haywire-core:type:EXEC`), `audio` (`haybale-audio:type:AUDIO`), `path` (`haywire-core:type:FILE_PATH`), `next` (`haybale-audio:type:AUDIO_EXEC`), `frames` (`haywire-core:type:INT`), `recording.status` (`haywire-core:type:STRING`)
+- Settings: `recording.status`

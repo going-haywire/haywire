@@ -75,6 +75,27 @@ def test_mixer_inputs_still_collect_after_a_save_and_load(graph_with_library_sys
     assert mixer.ports["in_1"].queues_values
 
 
+@pytest.mark.parametrize(("name", "bag"), [("DeviceOutNode", "output"), ("FilePlayerNode", "playback")])
+def test_a_node_saved_with_a_status_port_loads_with_its_status_in_the_panel(
+    graph_with_library_system, caplog, name, bag
+):
+    """Saved while the status was a config port of its own (#349, #368): the node loads valid, the old
+    port is gone, and the saved promotions win, so the status is in the panel until promoted by hand.
+    """
+    graph = graph_with_library_system
+    with caplog.at_level(logging.WARNING):
+        assert graph.load_from_file(str(FIXTURES / "pooled_audio_settings.haywire"))
+        graph.force_validation()
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR], "loads without an error"
+
+    (wrapper,) = [w for w in graph.list_node_wrappers() if type(w.node).__name__ == name]
+    assert wrapper.state.is_valid()
+    node = wrapper.node
+    assert "status" not in node.ports, "the status port of before is gone"
+    assert f"{bag}.status" not in node.ports, "the saved promotions win: promoted by hand once"
+    assert isinstance(getattr(node, bag).status, str), "the setting is there, in the panel"
+
+
 def test_an_edge_from_a_control_node_into_an_audio_pin_loads_invalid_and_is_kept(graph_with_library_system):
     """A graph saved when a Begin Play could drive a Recorder's Write: the edge stays, flagged invalid."""
     graph = graph_with_library_system
@@ -124,9 +145,6 @@ def test_a_graph_saved_with_pooled_audio_settings_loads_without_them(
     player = nodes["FilePlayerNode"]
     assert not hasattr(player, "backlog")
     assert "backlog.size" not in player.ports
-    out = nodes["DeviceOutNode"]
-    assert "status" not in out.ports, "the status port of before is gone"
-    assert not out.output._is_promoted("status"), "the saved promotions win: promoted by hand once"
     assert all(e.state.is_valid() for e in graph.list_edge_wrappers())
 
     path = tmp_path / "resaved.haywire"
