@@ -6238,6 +6238,9 @@ haybale-core to the library it writes into:</p>
 template.</p>
 <h2 id="rules">Rules<a class="headerlink" href="#rules" title="Permanent link">&para;</a></h2>
 <ul>
+<li><strong>Every port has a description of its own.</strong> One short sentence on what the value means
+  on this node, never empty and never its type's default; <code>haywire docs</code> lists the ports
+  that have none (<a href="../../../guides/ports/#describing-a-port">describing a port</a>).</li>
 <li><strong><code>init()</code> declares ports, and only that.</strong> It gives the same ports each time it runs
   and reads no value the user sets: on a load it runs first, and the saved node is laid
   over it (<a href="../../../adr/0076-a-graph-file-stores-what-differs-from-the-code/">ADR 0076</a>).
