@@ -565,6 +565,46 @@
     "haybale-testing:node:BenchBareNode": {
       "ports": []
     },
+    "haybale-testing:node:BenchControlSinkNode": {
+      "ports": [
+        {
+          "data_type": [
+            "haywire-core:type:EXEC"
+          ],
+          "direction": "inlet",
+          "hidden": false,
+          "id": "exec_in",
+          "type": [
+            "haywire-core:type:EXEC"
+          ],
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:FLOAT"
+          ],
+          "direction": "inlet",
+          "hidden": false,
+          "id": "x",
+          "type": [
+            "haywire-core:type:FLOAT"
+          ],
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:EXEC"
+          ],
+          "direction": "outlet",
+          "hidden": false,
+          "id": "exec_out",
+          "type": [
+            "haywire-core:type:EXEC"
+          ],
+          "wire": "haywire-core:wire:ControlWire"
+        }
+      ]
+    },
     "haybale-testing:node:BenchDataPassNode": {
       "ports": [
         {
@@ -618,6 +658,34 @@
             "haywire-core:type:FLOAT"
           ],
           "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:BenchDispatchNode": {
+      "ports": [
+        {
+          "data_type": [
+            "haywire-core:type:EXEC"
+          ],
+          "direction": "inlet",
+          "hidden": false,
+          "id": "exec_in",
+          "type": [
+            "haywire-core:type:EXEC"
+          ],
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:EXEC"
+          ],
+          "direction": "outlet",
+          "hidden": false,
+          "id": "exec_out",
+          "type": [
+            "haywire-core:type:EXEC"
+          ],
+          "wire": "haywire-core:wire:ControlWire"
         }
       ]
     },

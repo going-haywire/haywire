@@ -7,8 +7,10 @@
 - `haybale-testing:node:ArrayExecProbeNode` — Array Exec Probe — Test-only: an array-of-EXEC outlet and inlet on a control node.  _tags: test, array, exec, container_
 - `haybale-testing:node:BeginPlayProbeNode` — Begin Play Probe — Test version of BeginPlay — triggered once when execution starts  _tags: test, start, init, begin, event_
 - `haybale-testing:node:BenchBareNode` — Bench Bare — FROZEN: minimal no-port control node for measuring _execute dispatch overhead.  _tags: benchmark, frozen, bare, dispatch_
+- `haybale-testing:node:BenchControlSinkNode` — Bench Control Sink — FROZEN: control node with one data inlet, ending the branch.  _tags: benchmark, frozen, control, sink_
 - `haybale-testing:node:BenchDataPassNode` — Bench Data Pass — FROZEN: data node passing x + 1 on, for measuring data-flow evaluation.  _tags: benchmark, frozen, data, chain_
 - `haybale-testing:node:BenchDataRaiseNode` — Bench Data Raise — FROZEN: data node whose worker always raises, for measuring the failure path.  _tags: benchmark, frozen, data, raise, failure_
+- `haybale-testing:node:BenchDispatchNode` — Bench Dispatch — FROZEN: control node with no data ports, for measuring _execute dispatch overhead.  _tags: benchmark, frozen, bare, dispatch_
 - `haybale-testing:node:BenchExecNode` — Bench Exec — FROZEN: minimal EXEC in→out conduit for measuring control-edge payload forwarding.  _tags: benchmark, frozen, exec, conduit, control-edge_
 - `haybale-testing:node:BenchFanInNode` — Bench Fan In — FROZEN: data node adding two inputs, for measuring a fan-in in data-flow evaluation.  _tags: benchmark, frozen, data, fan-in_
 - `haybale-testing:node:BenchLoopRaiseNode` — Bench Loop Raise — FROZEN: data node raising on odd input, for measuring a loop with failures.  _tags: benchmark, frozen, data, raise, loop_

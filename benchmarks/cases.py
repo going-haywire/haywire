@@ -133,15 +133,15 @@ def _prepare_graph_loop() -> Prepared:
 
 
 # ---------------------------------------------------------------------------
-# micro case: bare node dispatch (_execute with no ports/edges)
+# micro case: bare node dispatch (_execute with no data ports, no edges)
 # ---------------------------------------------------------------------------
 def _prepare_node_execute_bare() -> Prepared:
-    from haybale_testing.nodes.benchmark.bench_bare_node import BenchBareNode
+    from haybale_testing.nodes.benchmark.bench_dispatch_node import BenchDispatchNode
     from haywire.core.execution.execution_context import ExecutionContext
     from haywire.core.graph.base import BaseGraph
 
     graph = BaseGraph(filestem="bench bare")
-    nw = graph.create_node_wrapper(BenchBareNode.class_identity.registry_key, position=(0, 0))
+    nw = graph.create_node_wrapper(BenchDispatchNode.class_identity.registry_key, position=(0, 0))
     graph.force_validation()
 
     node = nw.node
@@ -158,7 +158,7 @@ def _prepare_node_execute_bare() -> Prepared:
 # ---------------------------------------------------------------------------
 # failure-path cases (S2, failure poisoning)
 #
-# One control node (BenchSinkNode) whose localized data flow is a 32-node chain of
+# One control node (BenchControlSinkNode) whose localized data flow is a 32-node chain of
 # BenchDataPassNode plus a fan-in joining node 16 and node 32. The root's own inlet
 # is set every run so the whole chain is dirty and evaluates each frame.
 # ---------------------------------------------------------------------------
@@ -186,10 +186,10 @@ def _fire_only_flow(graph):
 
 def _build_chain_graph(root_raises: bool):
     from haybale_core.nodes.events.begin_play_event import BeginPlayEventNode
+    from haybale_testing.nodes.benchmark.bench_control_sink_node import BenchControlSinkNode
     from haybale_testing.nodes.benchmark.bench_data_pass_node import BenchDataPassNode
     from haybale_testing.nodes.benchmark.bench_data_raise_node import BenchDataRaiseNode
     from haybale_testing.nodes.benchmark.bench_fan_in_node import BenchFanInNode
-    from haybale_testing.nodes.benchmark.bench_sink_node import BenchSinkNode
     from haywire.core.graph.base import BaseGraph
 
     graph = BaseGraph(filestem="bench chain")
@@ -199,7 +199,7 @@ def _build_chain_graph(root_raises: bool):
         assert nw is not None, f"failed to create benchmark node {cls.__name__}"
         return nw.node_id
 
-    begin, sink, fan_in = make(BeginPlayEventNode), make(BenchSinkNode), make(BenchFanInNode)
+    begin, sink, fan_in = make(BeginPlayEventNode), make(BenchControlSinkNode), make(BenchFanInNode)
     chain = [
         make(BenchDataRaiseNode if (root_raises and i == 0) else BenchDataPassNode)
         for i in range(_CHAIN_LENGTH)
@@ -237,8 +237,8 @@ def _prepare_graph_data_chain_root_fails() -> Prepared:
 def _prepare_graph_loop_half_failing() -> Prepared:
     from haybale_core.nodes.events.begin_play_event import BeginPlayEventNode
     from haybale_core.nodes.for_loop import ForLoopNode
+    from haybale_testing.nodes.benchmark.bench_control_sink_node import BenchControlSinkNode
     from haybale_testing.nodes.benchmark.bench_loop_raise_node import BenchLoopRaiseNode
-    from haybale_testing.nodes.benchmark.bench_sink_node import BenchSinkNode
     from haywire.core.graph.base import BaseGraph
 
     graph = BaseGraph(filestem="bench loop half failing")
@@ -247,7 +247,7 @@ def _prepare_graph_loop_half_failing() -> Prepared:
         "begin": BeginPlayEventNode,
         "loop": ForLoopNode,
         "raise": BenchLoopRaiseNode,
-        "sink": BenchSinkNode,
+        "sink": BenchControlSinkNode,
     }.items():
         nw = graph.create_node_wrapper(cls.class_identity.registry_key, position=(0, 0))
         assert nw is not None, f"failed to create benchmark node {cls.__name__}"

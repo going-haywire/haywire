@@ -30,6 +30,11 @@ def _executing(ports: list) -> list:
     return [p for p in ports if not p.has_role(WireRole.VISUAL)]
 
 
+def _control_or_callback(ports: list) -> list:
+    """*ports* on a control (``SEQUENCE``) or callback (``IMMEDIATE``) wire."""
+    return [p for p in ports if p.has_role(WireRole.SEQUENCE) or p.has_role(WireRole.IMMEDIATE)]
+
+
 class StructuralValidator(IStructuralValidator):
     """Validates structural constraints for Haywire graphs.
 
@@ -40,6 +45,7 @@ class StructuralValidator(IStructuralValidator):
 
     Responsibilities:
     - Event node constraint validation
+    - Control node port validation
     - Control flow topology validation
     - Data flow cycle detection
     - Callback edge constraint validation
@@ -102,8 +108,13 @@ class StructuralValidator(IStructuralValidator):
         if NodeType.LOOPBACK in node.behavior.node_type:
             return self._validate_loopback_node(wrapper)
 
-        # Regular nodes pass by default
-        # (future: add other node-level structural checks here)
+        # OUTPUT carries the CONTROL bit but ends a flow, so it needs no control outlet.
+        if NodeType.OUTPUT in node.behavior.node_type:
+            return (True, None, [])
+
+        if NodeType.CONTROL in node.behavior.node_type:
+            return self._validate_control_node(wrapper)
+
         return (True, None, [])
 
     def _validate_event_node(self, wrapper: NodeWrapper) -> tuple[bool, str | None, list[str]]:
@@ -194,6 +205,45 @@ class StructuralValidator(IStructuralValidator):
             )
 
         # All checks passed
+        return (True, None, [])
+
+    def _validate_control_node(self, wrapper: NodeWrapper) -> tuple[bool, str | None, list[str]]:
+        """Validate control node structural constraints.
+
+        Rules:
+        - At least one control or callback inlet
+        - At least one control or callback outlet
+
+        Args:
+            wrapper: Control node wrapper to validate
+
+        Returns:
+            Tuple of (is_valid, error_message, suggestions).
+            Error message is None if valid.
+            Suggestions is a list of actionable fixes.
+        """
+        node = wrapper.node
+
+        if not _control_or_callback(node.get_ports(is_port_type=PortType.INLET)):
+            return (
+                False,
+                "Control node must have at least one control or callback inlet",
+                [
+                    "Add at least one EXEC.as_inlet(...) or CALLBACK.as_inlet(...) to the node",
+                    "A node that starts a flow is an EVENT node; one that only computes values, a DATA node",
+                ],
+            )
+
+        if not _control_or_callback(node.get_ports(is_port_type=PortType.OUTLET)):
+            return (
+                False,
+                "Control node must have at least one control or callback outlet",
+                [
+                    "Add at least one EXEC.as_outlet(...) or CALLBACK.as_outlet(...) to the node",
+                    "A node that ends a flow is an OUTPUT node",
+                ],
+            )
+
         return (True, None, [])
 
     def _validate_reroute_node(self, wrapper: NodeWrapper) -> tuple[bool, str | None, list[str]]:

@@ -108,6 +108,15 @@ commits and is close to the run-to-run noise (back-to-back runs of one commit
 differ by up to ±2% at the minimum, ±4% across sessions). Compare commits
 interleaved and side by side, never against an old row.
 
+## Baseline resets
+
+`node_execute_bare`, `graph_data_chain_ok`, `graph_data_chain_root_fails` and
+`graph_loop_half_failing` run on `BenchDispatchNode` and `BenchControlSinkNode` since
+#767, because a control node needs a control or callback inlet and outlet, which
+`BenchBareNode` and `BenchSinkNode` lack. Rows of these cases in
+`results/results.jsonl` recorded before that change measure the old nodes: the first
+run after it reports drift against them that is not a framework change.
+
 ## Image cases (`img_*`)
 
 The `img_*` cases time `ImageValue` storage conversions from `haybale-image` on a
@@ -130,7 +139,7 @@ use frozen nodes from `nodes/benchmark/`:
 
 | case | what it runs |
 |---|---|
-| `graph_data_chain_ok` | one control node (`BenchSinkNode`) whose data flow is a 32-node chain of `BenchDataPassNode` plus a fan-in; every node succeeds. The root's inlet is set before each frame, so the whole chain evaluates. Measures the per-node check in the happy path |
+| `graph_data_chain_ok` | one control node (`BenchControlSinkNode`) whose data flow is a 32-node chain of `BenchDataPassNode` plus a fan-in; every node succeeds. The root's inlet is set before each frame, so the whole chain evaluates. Measures the per-node check in the happy path |
 | `graph_data_chain_root_fails` | the same topology with `BenchDataRaiseNode` as the root: the exception path, the inlets marked dirty again, and the bail |
 | `graph_loop_half_failing` | a ForLoop (500 iterations) whose body's data node (`BenchLoopRaiseNode`) raises on every odd index |
 | `node_execute_raises` | micro: `_execute` on a `BenchDataRaiseNode` with a dirty inlet, 2000 calls |
