@@ -333,12 +333,13 @@ class BaseGraph:
         found by id alone. Attaching a definition is the one moment an id space
         from another tree arrives, so it is checked here.
 
-        The definition also adopts this graph's validation scheduler. Most
-        callers build a ``SubgraphDefinition`` with no scheduler of its own, so
-        without this a Subgraph of a ``SyncScheduler`` graph would validate on
-        a background timer — see ``ValidationManager.adopt_scheduler`` for what
-        that deadlocks. It also validates under this graph's lock from now on,
-        so the whole tree runs one batch at a time; see
+        The definition, and every Subgraph already nested in it, also adopts
+        this graph's validation scheduler. Most callers build a
+        ``SubgraphDefinition`` with no scheduler of its own, so without this a
+        Subgraph of a ``SyncScheduler`` graph would validate on a background
+        timer — see ``ValidationManager.adopt_scheduler`` for what that
+        deadlocks. They also validate under this graph's lock from now on, so
+        the whole tree runs one batch at a time; see
         ``ValidationManager.share_lock``.
 
         Raises:
@@ -357,16 +358,16 @@ class BaseGraph:
 
         self.subgraphs[definition.key] = definition
         definition._host_graph = self
-        definition.validation_scheduler = self.validation_scheduler
-        definition._validation.adopt_scheduler(self.validation_scheduler)
-        definition._share_validation_lock(self._validation.lock)
+        definition._join_host_validation(self.validation_scheduler, self._validation.lock)
         return definition
 
-    def _share_validation_lock(self, lock: threading.RLock) -> None:
-        """Validate this graph and every Subgraph nested in it under ``lock``."""
+    def _join_host_validation(self, scheduler: ValidationScheduler | None, lock: threading.RLock) -> None:
+        """Validate this graph and every Subgraph nested in it on ``scheduler`` and under ``lock``."""
+        self.validation_scheduler = scheduler
+        self._validation.adopt_scheduler(scheduler)
         self._validation.share_lock(lock)
         for definition in self.subgraphs.values():
-            definition._share_validation_lock(lock)
+            definition._join_host_validation(scheduler, lock)
 
     def get_subgraph(self, key: str) -> SubgraphDefinition | None:
         """Return the Subgraph definition under ``key``, or ``None`` if this graph has none."""
