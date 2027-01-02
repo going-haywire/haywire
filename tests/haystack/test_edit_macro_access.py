@@ -3,10 +3,13 @@
 The document's Save writes into a library, so below ``admin`` the row is hidden and the click
 refuses as well (``docs/guides/security.md``). The verb is clicked in the selection menu of a real
 graph editor over a placement of ``Blur``, a real macro file (``test_update_macro.py``'s ``blur``).
+The selection toolbar's ⋯ draws the same menu with the toolbar as its host; the opening is clicked
+there too.
 """
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import pytest
@@ -17,21 +20,25 @@ from haywire.core.signals import Reveal
 from tests.graph_editor.real_editor import OpenGraph, open_graph_editor
 from tests.graph_editor.test_group_verbs import _macro_submenu
 from tests.graph_editor.test_layout_submenu import _click, _menu
-from tests.graph_editor.test_selection_toolbar_provider import _rows
+from tests.graph_editor.test_selection_toolbar_provider import _rows, _toolbar
 from tests.haystack.test_update_macro import _NOT_INSTALLED, _document, _registered, blur  # noqa: F401
 from tests.ui.user_wait import eventually
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
-async def _on_a_placement(user: Any, studio: Any, macro: Any) -> tuple[OpenGraph, list[Any]]:
-    """An editor over a placement of ``macro``; the rows of its right-click menu's Macro submenu.
+async def _on_a_placement(
+    user: Any, studio: Any, macro: Any, host: Callable[..., Awaitable[Any]] = _menu
+) -> tuple[OpenGraph, list[Any]]:
+    """An editor over a placement of ``macro``; the rows of the Macro submenu ``host`` opens.
 
-    Edit Macro… (10) comes first; Edit Instance, offered from ``edit``, after it.
+    ``host`` selects the placement and returns what draws the menu: the right-click menu
+    (``_menu``) or the selection toolbar (``_toolbar``). Edit Macro… (10) comes first; Edit
+    Instance, offered from ``edit``, after it.
     """
     opened = await open_graph_editor(user, studio, nodes=[macro.key])
     opened.entry.graph.force_validation()
-    submenu = _macro_submenu(await _menu(user, *opened.nodes))
+    submenu = _macro_submenu(await host(user, *opened.nodes))
     assert submenu is not None
     return opened, _rows(submenu, hui.icon.macro)
 
@@ -42,11 +49,18 @@ def _reveals(opened: OpenGraph) -> list[Reveal]:
     return revealed
 
 
-async def test_an_admin_opens_the_macros_document_in_a_tab_of_its_own(studio_user, studio, haystack, blur):  # noqa: F811
+@pytest.mark.parametrize("host", [_menu, _toolbar], ids=["menu", "toolbar"])
+async def test_an_admin_opens_the_macros_document_in_a_tab_of_its_own(
+    studio_user,
+    studio,
+    haystack,
+    blur,  # noqa: F811
+    host,
+):
     from haybale_graph_editor.editors.graph_editor import GraphEditor
     from haybale_haystack.graph_entry import EntryKind
 
-    opened, (edit_macro, _edit_instance) = await _on_a_placement(studio_user, studio, blur)
+    opened, (edit_macro, _edit_instance) = await _on_a_placement(studio_user, studio, blur, host)
     revealed = _reveals(opened)
 
     _click(studio_user, edit_macro)
