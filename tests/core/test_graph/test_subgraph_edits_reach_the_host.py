@@ -8,13 +8,16 @@ its interior is edited, and a running graph is never reassembled.
 A move is the case that pins the contract: it persists (``props.posX/posY``)
 but reassembles nothing, so a cascade gated on ``requires_graph_reassembly``
 drops it silently.
+
+The expected values come from the docstrings of ``GraphNode._on_definition_validated``,
+``ValidationResult.requires_save`` and ``BaseGraph.force_validation``.
 """
 
 from __future__ import annotations
 
 import time
+from collections.abc import Iterator
 from typing import TYPE_CHECKING, cast
-from unittest.mock import patch
 
 import pytest
 
@@ -47,16 +50,23 @@ def _slot(node) -> str:
 
 
 @pytest.fixture
-def card_over_a_subgraph(graph_with_library_system: BaseGraph):
+def debounced(own_ambient_di) -> Iterator[BaseGraph]:
+    """A graph debounced on a background timer, as the studio's graphs are, and marks only coalesce then.
+
+    Drained after the test, so no timer of its own or of its Subgraphs outlives it.
+    """
+    graph = BaseGraph(filestem="Debounced", validation_scheduler=ThreadingTimerScheduler())
+    yield graph
+    graph.force_validation()
+    graph.cleanup()
+
+
+@pytest.fixture
+def card_over_a_subgraph(debounced: BaseGraph):
     """A host graph carrying a Graph-node, both debounced as the studio runs them."""
     from haywire.barn.builtin.nodes.graph_node import SUBGRAPH_KEY
 
-    graph = graph_with_library_system
-    # The fixture's graph is synchronous; the studio's is debounced, and marks
-    # only coalesce when they are.
-    graph._validation._scheduler = ThreadingTimerScheduler()
-    graph._validation._debounce_ms = 50.0
-
+    graph = debounced
     definition = graph.add_subgraph(SubgraphDefinition(key="sg", label="Group", validation_delay_ms=50.0))
     output_node = make_node(definition, _OUTPUT)
     interior = make_node(definition, _ADD_FLOAT)
@@ -153,23 +163,22 @@ class TestLoadingIsNotAnEdit:
         source.save_to_file(str(path))
         return str(path)
 
-    def test_the_subgraph_queue_is_empty_after_the_flush(self, loaded, graph_with_library_system):
+    def test_the_subgraph_queue_is_empty_after_the_flush(self, loaded, debounced: BaseGraph):
         """``force_validation`` reaches the Subgraphs, or marks land after it."""
-        graph = graph_with_library_system
-        graph._validation._scheduler = ThreadingTimerScheduler()
+        graph = debounced
 
         graph.load_from_file(loaded)
         graph.force_validation()
 
+        assert graph.subgraphs, "the file loaded no Subgraph"
         for definition in graph.subgraphs.values():
-            pending = definition._validation
-            assert not pending._dirty_nodes
-            assert not pending._dirty_edges
+            stats = definition.get_validation_stats()
+            assert stats["dirty_nodes"] == 0
+            assert stats["dirty_edges"] == 0
 
-    def test_loading_leaves_the_host_clean(self, loaded, graph_with_library_system):
+    def test_loading_leaves_the_host_clean(self, loaded, debounced: BaseGraph):
         """Nothing a save would record, so the app must not mark the file unsaved."""
-        graph = graph_with_library_system
-        graph._validation._scheduler = ThreadingTimerScheduler()
+        graph = debounced
 
         graph.load_from_file(loaded)
         graph.force_validation()
@@ -203,24 +212,24 @@ class TestAValueEditInsideIsSavedNotReassembled:
         return graph, definition, card, interior
 
     def test_interior_value_edit_forwards_content_changed(self, inline_card):
+        """A value edit inside cannot show on the card, so the card is not redrawn."""
         graph, _definition, card, interior = inline_card
         seen = _record(graph)
 
-        with patch.object(card, "redraw") as redraw:
-            interior.mark_value_edited()
+        interior.mark_value_edited()
 
         # A synchronous scheduler validates the interior's node mark and graph mark in
         # two batches, so the host hears twice; a timer coalesces them.
         assert {r.graph for r in seen} == {ChangeReason.GRAPH_CONTENT_CHANGED}
         assert all(r.requires_save() and not r.requires_reassembly() for r in seen)
-        redraw.assert_not_called()
+        assert all(card.node_id not in r.nodes for r in seen)
 
     def test_interior_structure_edit_still_reassembles(self, inline_card):
+        """A batch that reassembles the interior redraws the card, whose pins may have changed."""
         graph, definition, card, _interior = inline_card
         seen = _record(graph)
 
-        with patch.object(card, "redraw") as redraw:
-            make_node(definition, _ADD_FLOAT)
+        make_node(definition, _ADD_FLOAT)
 
         assert ChangeReason.GRAPH_REQUIRE_REASSEMBLY in [r.graph for r in seen]
-        redraw.assert_called()
+        assert ChangeReason.NODE_REDRAW_REQUESTED in [r.nodes.get(card.node_id) for r in seen]

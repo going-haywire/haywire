@@ -302,14 +302,6 @@
  "tests/core/test_farmhand/test_registry.py": {
   "private": 7
  },
- "tests/core/test_graph/test_canvas_expansion.py": {
-  "mocks": 1,
-  "private": 29
- },
- "tests/core/test_graph/test_clipboard_payload.py": {
-  "call_asserts": 1,
-  "mocks": 8
- },
  "tests/core/test_graph/test_compatibility_on_load.py": {
   "private": 4
  },
@@ -324,13 +316,6 @@
  },
  "tests/core/test_graph/test_edges.py": {
   "private": 12
- },
- "tests/core/test_graph/test_edit_route.py": {
-  "private": 16
- },
- "tests/core/test_graph/test_edited_nodes.py": {
-  "mocks": 2,
-  "private": 7
  },
  "tests/core/test_graph/test_editor_boundary.py": {
   "private": 4
@@ -362,9 +347,6 @@
  "tests/core/test_graph/test_previous_setup_copies.py": {
   "private": 1
  },
- "tests/core/test_graph/test_show_widget_strategy.py": {
-  "private": 10
- },
  "tests/core/test_graph/test_stacking.py": {
   "private": 1
  },
@@ -374,24 +356,8 @@
  "tests/core/test_graph/test_store_strategy.py": {
   "private": 4
  },
- "tests/core/test_graph/test_subgraph_edits_reach_the_host.py": {
-  "call_asserts": 2,
-  "private": 11
- },
- "tests/core/test_graph/test_tree_validation_lock.py": {
-  "private": 6
- },
- "tests/core/test_graph/test_validation_boundary.py": {
-  "private": 6
- },
  "tests/core/test_graph/test_validation_readd.py": {
   "private": 4
- },
- "tests/core/test_graph/test_validation_scheduler.py": {
-  "private": 10
- },
- "tests/core/test_graph/test_value_change_reason.py": {
-  "private": 18
  },
  "tests/core/test_libraries/test_disable_library_folder_guard.py": {
   "call_asserts": 4,
