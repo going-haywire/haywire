@@ -326,9 +326,20 @@ and never assert how long something took:
   `requestAnimationFrame` (an edge repaint, a cull pass).
 - A retrying `expect(locator)` assertion needs no wait in front of it at all.
 - `nav.wait_until(page, check)` polls any condition in the browser;
-  `tests.ui.user_wait.eventually(check)` does the same on the NiceGUI event loop;
   `tests.wait.wait_until(check)` in a plain test waiting on another thread, a
   timer or a server.
+- On the NiceGUI event loop (`user` and `studio_user` tests), `tests/ui/user_wait.py` has one
+  wait for each kind of assertion, and each stands under an `assert`:
+  - `assert await eventually(check), "…"` for something that must happen: it polls until
+    `check` is true and returns `False` at its timeout, so the assertion fails with its message;
+  - `assert await quiet(happened, for_s=0.5), "…"` for something that must not happen (a
+    refused edit, a menu that must not open): it watches `happened` for the time it names and
+    returns `False` as soon as it comes true.
+
+  Neither raises. `tests/test_user_wait.py` fails any call of either whose result is dropped: a
+  wait nobody reads is a sleep that can't fail (CS-V9, #753). A test with both outcomes, a
+  parameter that allows or refuses, branches: `eventually` where it acts, `quiet` where it
+  must not.
 
 The condition you wait on must be false *before* the action, or the wait returns
 at once and the assertion races the app. Check it against the state you start
@@ -385,4 +396,5 @@ intermediate state in the page (a capture-phase listener logging values with
 A sleep survives only before a negative assertion ("nothing happens"), where there
 is nothing to wait *for*, or where the sleep is itself the work under test. Each
 carries a comment saying why. If a sleep genuinely cannot be replaced, keep it and
-say why in a comment.
+say why in a comment. On the NiceGUI event loop the negative wait is `quiet`, the one
+sanctioned there: it names its time in the call and fails as soon as the thing happens.

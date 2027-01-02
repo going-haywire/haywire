@@ -26,13 +26,16 @@ _COPY_BUTTON_PATH = "/copy-button"
 pytestmark = pytest.mark.ui
 
 
-def test_copy_button_click_shows_copied_notification(page: Page, harness):
+def test_copy_button_click_shows_copied_notification(page: Page, harness, browser_name: str):
     """Clicking the code_snippet copy button shows the success notification.
 
     localhost is a secure context, so the click drives the real
     navigator.clipboard.writeText() branch of clipboard_script() (not the
     execCommand fallback) through perform_copy()'s async handler.
     """
+    if browser_name == "chromium":
+        # Headless Chromium refuses a write without the permission a user's browser has.
+        page.context.grant_permissions(["clipboard-write"])
     goto_ready(page, f"{harness}{_COPY_BUTTON_PATH}")
 
     page.get_by_role("button").click()

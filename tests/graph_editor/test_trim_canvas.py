@@ -25,7 +25,7 @@ from tests.graph_editor.real_editor import (
 from tests.graph_editor.test_canvas_event_gating import _open_popups
 from tests.graph_editor.test_graph_editor_views import _on_stage
 from tests.graph_editor.test_selection_toolbar_provider import _buttons, _click, _icon_of
-from tests.ui.user_wait import eventually
+from tests.ui.user_wait import eventually, quiet
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
@@ -161,7 +161,6 @@ async def test_the_stage_declines_to_trim(studio_user, studio):
     await _trim(studio_user)
 
     assert await eventually(lambda: bool(studio_user.notify.messages)), "the user is told why"
-    await eventually(lambda: _fits(log) > 0, timeout_s=0.5)
-    assert _fits(log) == 0
+    assert await quiet(lambda: _fits(log) > 0, for_s=0.5)
     assert _everywhere(opened) == before
     assert not opened.entry.editor.can_undo()

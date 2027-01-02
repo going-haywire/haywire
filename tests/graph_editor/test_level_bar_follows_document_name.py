@@ -123,8 +123,7 @@ async def test_a_save_as_inside_a_group_renames_the_document_tab(
         document.save(save_as=tmp_path / "Renamed.haywire")
         session.publish(GraphDataMutated())
 
-        await eventually(lambda: "Renamed" in _document_tab_text(panel))
-        assert "Renamed" in _document_tab_text(panel)
+        assert await eventually(lambda: "Renamed" in _document_tab_text(panel))
     finally:
         wrapper.cleanup()
         graphs.unregister(document.binding_id)

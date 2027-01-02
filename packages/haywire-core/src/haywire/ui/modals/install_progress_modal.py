@@ -222,7 +222,7 @@ def library_operation_progress_modal(
             # Done/Close/Reload button row — hidden until finish() is called.
             # No on_click wired here: finish() picks the right handler per terminal
             # state (closes popup or reloads page).
-            done_row = ui.row().classes("w-full justify-end")
+            done_row = hui.action_row()
             with done_row:
                 done_btn = ui.button("Done").props("flat dense")
             done_row.set_visibility(False)

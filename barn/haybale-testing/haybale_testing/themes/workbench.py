@@ -33,6 +33,7 @@ class TestDarkTheme(BaseTheme):
     accent_active = "#99aabb"
     danger = "#ff0000"
     warning = "#ff8800"
+    warning_dim = "rgba(255,136,0,0.55)"
     success = "#00ff00"
     info = "#0000ff"
     positive = "#00ff00"
@@ -65,17 +66,22 @@ class TestDarkTheme(BaseTheme):
     sidebar_icon_active = "#aabbcc"
     panel_bg = "#222222"
     panel_text = "#cccccc"
+    panel_header_0_bg = "#222222"
+    panel_header_1_bg = "transparent"
     statusbar_bg = "#0000aa"
     statusbar_text = "rgba(255,255,255,0.7)"
     console_bg = "#000000"
     console_text = "#00ff00"
+    compact_gap = "0.25rem"
+    compact_field_h = "26px"
+    compact_row_min_h = "28px"
 
 
 # --8<-- [end:dark_theme]
 
 
 # --8<-- [start:light_theme]
-@theme(theme_type="workbench", label="Test Light")
+@theme(theme_type="workbench", label="Test Light", hidden=True)
 class TestLightTheme(BaseTheme):
     """Minimal light-style theme for tests."""
 
@@ -98,6 +104,7 @@ class TestLightTheme(BaseTheme):
     accent_active = "#0044bb"
     danger = "#cc0000"
     warning = "#cc8800"
+    warning_dim = "rgba(204,136,0,0.55)"
     success = "#008800"
     info = "#0055cc"
     positive = "#008800"
@@ -130,10 +137,15 @@ class TestLightTheme(BaseTheme):
     sidebar_icon_active = "#0055cc"
     panel_bg = "#ffffff"
     panel_text = "rgba(0,0,0,0.87)"
+    panel_header_0_bg = "#eeeeee"
+    panel_header_1_bg = "transparent"
     statusbar_bg = "#0055cc"
     statusbar_text = "rgba(255,255,255,0.87)"
     console_bg = "#f8f8f8"
     console_text = "rgba(0,0,0,0.87)"
+    compact_gap = "0.25rem"
+    compact_field_h = "26px"
+    compact_row_min_h = "28px"
 
 
 # --8<-- [end:light_theme]
