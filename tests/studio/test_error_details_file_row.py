@@ -2,7 +2,7 @@
 
 The Errors editor's right-click menu opens the details popup. Its File row carries the buttons
 that open the file: in an external editor, and in the studio's code editor. The code editor needs
-edit, so below edit the row offers no way into the studio (``docs/guides/security.md``).
+admin, so below admin the row offers no way into the studio (``docs/guides/security.md`` §9, #657).
 
 The errors are recorded in the process's real error ledger and deleted after the test; the
 Errors editor is the one in the info slot of the studio's real shell (``real_shell.py``).
@@ -83,13 +83,13 @@ def _popup_buttons(user: Any, icon: str) -> list[Any]:
 
 
 @pytest.mark.parametrize("line_number", [1, None], ids=["with-line", "without-line"])
-async def test_from_edit_the_file_row_opens_the_file_in_the_studio_without_its_source(
+async def test_from_admin_the_file_row_opens_the_file_in_the_studio_without_its_source(
     studio_user, studio, open_shell, logged, tier, tmp_path, line_number
 ):
     path = tmp_path / "thing.py"
     path.write_text("x = 1\n", encoding="utf-8")
     error = logged(path, line_number)
-    tier(AccessTier.EDIT)
+    tier(AccessTier.ADMIN)
     await _show_details(studio_user, studio, open_shell, error)
 
     # The File row's "Open in Studio" is the popup's one button with the source icon.
@@ -99,13 +99,13 @@ async def test_from_edit_the_file_row_opens_the_file_in_the_studio_without_its_s
     assert await eventually(lambda: tabs_in(studio_user, SlotName.EDIT) == [binding(CodeEditor, str(path))])
 
 
-async def test_below_edit_the_file_row_offers_no_way_into_the_studio(
+async def test_below_admin_the_file_row_offers_no_way_into_the_studio(
     studio_user, studio, open_shell, logged, tier, tmp_path
 ):
     path = tmp_path / "thing.py"
     path.write_text("x = 1\n", encoding="utf-8")
     error = logged(path, 1)
-    tier(AccessTier.OPERATE)
+    tier(AccessTier.EDIT)
 
     await _show_details(studio_user, studio, open_shell, error)
 

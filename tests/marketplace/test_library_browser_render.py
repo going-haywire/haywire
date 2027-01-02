@@ -125,6 +125,7 @@ def _harness(tmp_path: Path) -> tuple[LibraryBrowserEditor, Any]:
         session=session,
         active_library=None,
         active_component=None,
+        can_admin=lambda: True,  # authentication off: every principal is admin
     )
     wrapper = MagicMock()
     wrapper.label = None

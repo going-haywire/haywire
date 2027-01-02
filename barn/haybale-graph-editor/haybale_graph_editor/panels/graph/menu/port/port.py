@@ -21,7 +21,7 @@ from haybale_graph_editor.panels.graph.menu.component_rows import component_row,
 from haybale_graph_editor.states.edit_state import EditState
 from haybale_graph_editor.surfaces import PinEditMenu, PinMenu, PinWidgetMenu, PortActions
 from haywire.api import PortOrigin, ShowWidgetStrategy, get_widget_class
-from haywire.api.workbench import BasePanel, PanelLayout, hui, panel
+from haywire.api.workbench import AccessTier, BasePanel, PanelLayout, hui, panel
 
 if TYPE_CHECKING:
     from haywire.api.workbench import SessionContext
@@ -56,6 +56,7 @@ def _widget_identity(ctx: SessionContext) -> Any | None:
     description='The "Edit Source" row — a submenu over the components behind this pin.',
     icon=hui.icon.node_source,
     order=200,
+    requires=AccessTier.ADMIN,  # it opens the Component Source editor, admin's (security.md §9)
 )
 class PinEditMenuPanel(BasePanel):
     """The "Edit Source" row — a submenu over the components behind this pin.
@@ -83,6 +84,7 @@ class PinEditMenuPanel(BasePanel):
     description="The pin's data type, as a row that opens the type's source.",
     icon=hui.icon.type,
     order=10,
+    requires=AccessTier.ADMIN,  # it opens the Component Source editor, admin's (security.md §9)
 )
 class PortTypeMenuPanel(BasePanel):
     """The pin's data type, as a row that opens the type's source."""
@@ -110,6 +112,7 @@ class PortTypeMenuPanel(BasePanel):
     description="The widget editing this pin, as a row that opens the widget's source.",
     icon=hui.icon.widget,
     order=20,
+    requires=AccessTier.ADMIN,  # it opens the Component Source editor, admin's (security.md §9)
 )
 class PortWidgetMenuPanel(BasePanel):
     """The widget editing this pin, as a row that opens the widget's source.

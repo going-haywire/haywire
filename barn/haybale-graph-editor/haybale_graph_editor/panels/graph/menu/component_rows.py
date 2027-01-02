@@ -13,6 +13,9 @@ The ``developer_mode`` gate in core's settings rows covers a different thing:
 which *panel class* or *settings class* drew a row — the studio's own
 internals. A node's skin is the user's own vocabulary; "what does this skin
 do" is a normal question.
+
+Each panel drawing these rows, and each "Edit Source" row hosting them, needs
+``admin``, as the Component Source editor they open does (security.md §9).
 """
 
 from __future__ import annotations

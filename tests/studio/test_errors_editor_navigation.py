@@ -2,8 +2,8 @@
 
 Each row of the Errors editor has a right-click menu; an error that names a component, a source
 file or a node in a graph offers to show it, and its details popup offers to open its file. The
-component source viewer and the code editor both need edit, so below edit neither is offered
-(``docs/guides/security.md``). Showing a node needs no more than viewing.
+component source viewer and the code editor both need admin, so below admin neither is offered
+(``docs/guides/security.md`` §9, #657). Showing a node needs no more than viewing.
 
 The errors are recorded in the process's real error ledger and deleted after the test; the
 Errors editor is the one in the info slot of the studio's real shell (``real_shell.py``).
@@ -144,12 +144,12 @@ async def test_reveal_in_graph_selects_the_errors_node(
 
 
 @pytest.mark.parametrize(
-    ("given", "offered"), [(AccessTier.OPERATE, False), (AccessTier.EDIT, True)], ids=["operate", "edit"]
+    ("given", "offered"), [(AccessTier.EDIT, False), (AccessTier.ADMIN, True)], ids=["edit", "admin"]
 )
-async def test_open_file_and_component_are_offered_from_edit(
+async def test_open_file_and_component_are_offered_from_admin(
     studio_user, studio, open_shell, logged, tier, tmp_path, given, offered
 ):
-    """Both open an editor that needs edit: below it, the items would open nothing."""
+    """Both open an editor that needs admin (#657): below it, the items would open nothing."""
     path = tmp_path / "thing.py"
     path.write_text("x = 1\n", encoding="utf-8")
     error = logged(registry_key=ADD, filename=str(path), line_number=1)
@@ -196,12 +196,13 @@ async def test_the_details_open_the_errors_file_in_the_studio(
     assert await eventually(lambda: tabs_in(studio_user, SlotName.EDIT) == [_shown_file(path)])
 
 
-async def test_below_edit_the_details_do_not_offer_the_studio(
+async def test_below_admin_the_details_do_not_offer_the_studio(
     studio_user, studio, open_shell, logged, tier, tmp_path
 ):
+    """The Code Editor needs admin (#657); its other buttons still show the file's row."""
     path = tmp_path / "thing.py"
     error = _with_source(logged, path)
-    tier(AccessTier.OPERATE)
+    tier(AccessTier.EDIT)
     panel = await _errors_editor(studio_user, studio, open_shell)
     show_details, *_rest = _menu(panel, error)
 

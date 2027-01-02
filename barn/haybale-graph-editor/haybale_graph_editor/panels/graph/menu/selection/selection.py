@@ -331,6 +331,7 @@ def _single_node(ctx: SessionContext):
     description='The "Edit Source" row — a submenu over the components behind this node.',
     icon=hui.icon.node_source,
     order=10,
+    requires=AccessTier.ADMIN,  # it opens the Component Source editor, admin's (security.md §9)
 )
 class EditSelectionMenuPanel(BasePanel):
     """The "Edit Source" row — a submenu over the components behind this node.
@@ -375,6 +376,7 @@ class EditSelectionMenuPanel(BasePanel):
     description="The node class itself, as a row that opens its source.",
     icon=hui.icon.node,
     order=10,
+    requires=AccessTier.ADMIN,  # it opens the Component Source editor, admin's (security.md §9)
 )
 class NodeSourceMenuPanel(BasePanel):
     """The node class itself, as a row that opens its source."""
@@ -403,6 +405,7 @@ class NodeSourceMenuPanel(BasePanel):
     description="The skin that drew this node's card, as a row opening its source.",
     icon=hui.icon.skin,
     order=20,
+    requires=AccessTier.ADMIN,  # it opens the Component Source editor, admin's (security.md §9)
 )
 class NodeSkinMenuPanel(BasePanel):
     """The skin that drew this node's card, as a row opening its source.
@@ -457,6 +460,7 @@ class NodeSkinMenuPanel(BasePanel):
     description="The node theme colouring this card, as a row opening its source.",
     icon=hui.icon.theme,
     order=30,
+    requires=AccessTier.ADMIN,  # it opens the Component Source editor, admin's (security.md §9)
 )
 class NodeThemeMenuPanel(BasePanel):
     """The node theme colouring this card, as a row opening its source.

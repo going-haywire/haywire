@@ -24,6 +24,7 @@ from nicegui.testing import User
 
 from haybale_testing.nodes.testbed.settings_probe import SettingsProbeNode
 from haywire.barn.builtin.types import FLOAT
+from haywire.core.access import AccessTier
 from haywire.core.debug.debug_settings import DebugSettings
 from haywire.core.settings import Settings, setting
 from haywire.core.signals import RevealComponentSource, RevealSource
@@ -108,6 +109,15 @@ async def test_developer_mode_adds_develop_last_and_changes_nothing_else(user, c
     developing = row_menu((await _form(user, ctx, probe.example)).row("persistent_value"))
 
     assert developing.entries() == [*plain.entries(), "develop"]
+
+
+@pytest.mark.parametrize(("held", "offered"), [(AccessTier.EDIT, False), (AccessTier.ADMIN, True)])
+async def test_develop_is_offered_from_admin_on(user, ctx, probe, tier, held, offered):
+    """Each entry opens the Component Source editor or the Code Editor, which need admin (#657)."""
+    tier(held)
+    form = await _form(user, ctx, probe.example)
+
+    assert (row_menu(form.row("persistent_value")).develop is not None) is offered
 
 
 async def test_a_bag_whose_code_resolves_nowhere_offers_no_develop_entry(user, ctx):

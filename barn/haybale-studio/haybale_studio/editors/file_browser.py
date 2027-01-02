@@ -47,10 +47,13 @@ if TYPE_CHECKING:
         " folders so the user can pull in three more levels on demand."
     ),
     order=10,
-    requires=AccessTier.VIEW,
+    requires=AccessTier.ADMIN,
 )
 class LazyFileBrowserEditor(BaseEditor):
-    """File tree that loads three levels at a time on demand."""
+    """File tree that loads three levels at a time on demand.
+
+    Needs ``admin``, as the File Viewer and the Code Editor it opens do (docs/guides/security.md §9).
+    """
 
     _EXCLUDE_DIRS: frozenset = DEFAULT_EXCLUDE_DIRS
 
@@ -194,9 +197,14 @@ class LazyFileBrowserEditor(BaseEditor):
         screen_y: float,
         context: SessionContext,
     ) -> None:
-        """User right-clicked a tree node — open the file context menu."""
-        if not node_id or (self._model is not None and self._model.is_sentinel(node_id)):
-            return
+        """User right-clicked a tree node — open the file context menu.
+
+        Only on a file of the tree this editor drew, which lists the project root alone: the
+        key comes from the browser, and a path it names that the tree does not hold opens
+        nothing. This guards against accidents, not malice (docs/guides/security.md §9, §11).
+        """
+        if not node_id or self._model is None or self._model.node(node_id) is None:
+            return  # a sentinel, a path the tree does not hold, or no tree drawn yet
         path = Path(node_id)
         if not path.is_file():
             return  # Folders don't get a context menu yet

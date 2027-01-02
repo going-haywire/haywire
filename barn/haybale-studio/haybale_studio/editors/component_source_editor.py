@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Literal
 from nicegui import core, ui
 
 from haywire.api.workbench import (
+    AccessTier,
     BaseEditor,
     RevealComponentSource,
     RevealSource,
@@ -75,9 +76,14 @@ def _component_path(component: object) -> Path | None:
     icon=hui.icon.node_source,
     default_slot=SlotName.CONTEXT,
     description="Source code of the currently selected component.",
+    requires=AccessTier.ADMIN,
 )
 class ComponentSourceEditor(BaseEditor):
-    """Source viewer/editor that follows ``context.active_component``."""
+    """Source viewer/editor that follows ``context.active_component``.
+
+    Needs ``admin``, as the file editors do: ``edit`` changes graphs, not the project's code
+    (docs/guides/security.md §9).
+    """
 
     def __init__(self, wrapper) -> None:
         super().__init__(wrapper)

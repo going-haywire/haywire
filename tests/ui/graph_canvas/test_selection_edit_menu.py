@@ -21,6 +21,7 @@ from nicegui.testing.user_interaction import UserInteraction
 
 from haybale_graph_editor.skins.split_skin import SplitNodeSkin
 from haywire.api.workbench import hui
+from haywire.core.access import AccessTier
 from haywire.core.signals import RevealComponentSource
 from haywire.ui.components.graph.event_definitions import ContextMenuSelectedEvent, SelectionChangedEvent
 from haywire.ui.components.popup.popup import Popup
@@ -93,6 +94,27 @@ async def test_one_node_offers_its_node_and_skin_rows_in_that_order(studio_user,
 
     assert _sources(menu) == [hui.icon.node, hui.icon.skin]
     assert not _edit_source_greyed(menu)
+
+
+def _edit_source_rows(menu: Popup) -> list[Any]:
+    """The Edit Source rows of the menu, greyed or not: the source-icon rows inside its Develop submenu.
+
+    Develop's own anchor shows the same icon; it is the one row that holds the others.
+    """
+    rows = [el for el in menu.descendants() if _is_row(el) and _icon_of(el) == hui.icon.node_source]
+    return [row for row in rows if any(row in other.descendants() for other in rows if other is not row)]
+
+
+@pytest.mark.parametrize(("held", "offered"), [(AccessTier.EDIT, False), (AccessTier.ADMIN, True)])
+async def test_edit_source_is_offered_from_admin_on(studio_user, studio, tier, held, offered):
+    """Its rows open the Component Source editor, which needs admin (#657): below it, no row at all."""
+    tier(held)
+    opened = await _opened(studio_user, studio)
+
+    menu = await _menu(studio_user, opened.nodes[:1])
+
+    assert bool(_edit_source_rows(menu)) is offered
+    assert bool(_sources(menu)) is offered
 
 
 async def test_a_node_with_a_theme_of_its_own_offers_it_last(studio_user, studio):

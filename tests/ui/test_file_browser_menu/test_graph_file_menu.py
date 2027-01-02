@@ -65,11 +65,16 @@ async def _open_elsewhere(user: User, studio: Studio, graph: Path) -> Menu | Non
 
 @pytest.mark.parametrize("name", ["demo.haywire", "DEMO.HAYWIRE"])
 async def test_a_graph_in_the_file_browser_offers_its_actions_above_the_files(
-    user: User, studio: Studio, tmp_path: Path, name: str
+    user: User, studio: Studio, tmp_path: Path, name: str, tier
 ) -> None:
-    """The top row loads the graph into the haystack; the file's own rows (the File Viewer) follow."""
-    from haybale_studio.editors.file_viewer import FileViewerEditor
+    """The top row loads the graph into the haystack; the file's own rows (the File Viewer) follow.
 
+    At admin, which the Files menu's rows need (#657).
+    """
+    from haybale_studio.editors.file_viewer import FileViewerEditor
+    from haywire.core.access import AccessTier
+
+    tier(AccessTier.ADMIN)
     graph = graph_file(tmp_path / name)
     tree = await open_files(user, studio)
     heard = _reveals(studio)
