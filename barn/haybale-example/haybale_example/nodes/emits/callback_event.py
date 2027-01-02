@@ -9,7 +9,6 @@ from haywire.api import (
     CallbackEvent,
     DeliverySettings,
     ExecutionContext,
-    MenuWidget,
     NodeType,
     TextWidget,
     bag,
@@ -60,17 +59,6 @@ class CallbackEventNode(BaseNode):
                 )
             )
 
-            # Config for callback name
-        self.add(
-            STRING.as_config(
-                "thread_mode",
-                default="single",
-                label="Thread Mode",
-                description="Has no effect: the node does not read it",
-                widget=MenuWidget.config(properties={"options": ["single", "multi"]}),
-            )
-        )
-
         # Declare callback interest
         self.add(
             CALLBACK.as_outlet(
@@ -90,7 +78,7 @@ class CallbackEventNode(BaseNode):
             FLOAT.as_outlet(
                 "payload",
                 label="Payload",
-                description="The callback's payload as sent; Callback Emit sends {value: Payload}",
+                description="The value a Callback Emit sends; an emit without one leaves it as it was",
             )
         )
 
@@ -126,10 +114,11 @@ class CallbackEventNode(BaseNode):
             )
 
     def worker(self, context: ExecutionContext) -> str | None:
-        # Extract payload from trigger
+        # Callback Emit sends {"value": <its payload>}; an emit without a value leaves the outlet as it was.
         payload = context.trigger.payload if context.trigger else None
-
-        self.out("payload", payload)
+        value = (payload or {}).get("value")
+        if value is not None:
+            self.out("payload", value)
         return "triggered"
 
 

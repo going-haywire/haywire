@@ -2,7 +2,7 @@
   "format_version": 6,
   "filestem": "audio",
   "created_at": "2026-11-09T17:57:32.852059",
-  "modified_at": "2026-12-24T14:26:31.152620",
+  "modified_at": "2027-01-02T16:06:17.687846",
   "requires": {
     "haybale-audio": "0.6.11",
     "haybale-core": "0.6.11"
@@ -12,6 +12,7 @@
       "start": {
         "kwargs": {
           "label": "Start",
+          "description": "Starts the beat; with no subscriber it only sets the status",
           "id": "start",
           "port_type": "inlet"
         },
@@ -22,6 +23,7 @@
       "stop": {
         "kwargs": {
           "label": "Stop",
+          "description": "Stops the beat",
           "id": "stop",
           "port_type": "inlet",
           "order": 1
@@ -33,7 +35,7 @@
       "callbacks": {
         "kwargs": {
           "label": "Subscribers",
-          "description": "Connect to an Audio Event node.",
+          "description": "Connect the Listen outlet of each Audio Event to pace",
           "store_strategy": 2,
           "color": "#4ab0d9",
           "id": "callbacks",
@@ -47,29 +49,13 @@
           }
         }
       },
-      "status": {
-        "kwargs": {
-          "label": "Status",
-          "default": {
-            "value": "Idle"
-          },
-          "store_strategy": 4,
-          "widget_key": "haywire-core:widget:LabelWidget",
-          "id": "status",
-          "port_type": "config",
-          "order": 3,
-          "show_widget": "always"
-        },
-        "recipe": {
-          "registry_key": "haywire-core:type:STRING"
-        }
-      },
       "started": {
         "kwargs": {
           "label": "Started",
+          "description": "Fires when the beat starts, also when already running",
           "id": "started",
           "port_type": "outlet",
-          "order": 4,
+          "order": 3,
           "show_widget": "never"
         },
         "recipe": {
@@ -79,9 +65,10 @@
       "stopped": {
         "kwargs": {
           "label": "Stopped",
+          "description": "Fires after Stop",
           "id": "stopped",
           "port_type": "outlet",
-          "order": 5,
+          "order": 4,
           "show_widget": "never"
         },
         "recipe": {
@@ -93,6 +80,7 @@
       "listen_callback": {
         "kwargs": {
           "label": "Listen",
+          "description": "Connect to the audio-callback inlet of an emitter, such as Device In",
           "store_strategy": 4,
           "id": "listen_callback",
           "port_type": "outlet",
@@ -105,6 +93,7 @@
       "block_ready": {
         "kwargs": {
           "label": "Block Ready",
+          "description": "Fires for each block; starts the audio flow",
           "id": "block_ready",
           "port_type": "outlet",
           "order": 1,
@@ -116,6 +105,7 @@
       },
       "audio": {
         "kwargs": {
+          "description": "The block the emitter sent",
           "id": "audio",
           "port_type": "outlet",
           "order": 2,
@@ -128,6 +118,7 @@
       "timestamp": {
         "kwargs": {
           "label": "Timestamp (s)",
+          "description": "Seconds since the emitter started; 0 when it sends none",
           "store_strategy": 4,
           "id": "timestamp",
           "port_type": "outlet",
@@ -141,6 +132,7 @@
       "block_number": {
         "kwargs": {
           "label": "Block Number",
+          "description": "The block's count from the emitter; 0 when it sends none",
           "store_strategy": 4,
           "id": "block_number",
           "port_type": "outlet",
@@ -156,6 +148,7 @@
       "tick": {
         "kwargs": {
           "label": "Tick",
+          "description": "Mixes one block; the triggering block sets the output's rate and size",
           "id": "tick",
           "port_type": "inlet"
         },
@@ -166,6 +159,7 @@
       "in_0": {
         "kwargs": {
           "label": "In 0",
+          "description": "Connect a source's audio to add an input with its own Gain and Mute",
           "id": "in_0",
           "port_type": "inlet",
           "order": 1,
@@ -178,29 +172,13 @@
           }
         }
       },
-      "status": {
-        "kwargs": {
-          "label": "Status",
-          "default": {
-            "value": "Idle"
-          },
-          "store_strategy": 4,
-          "widget_key": "haywire-core:widget:LabelWidget",
-          "id": "status",
-          "port_type": "config",
-          "order": 2,
-          "show_widget": "always"
-        },
-        "recipe": {
-          "registry_key": "haywire-core:type:STRING"
-        }
-      },
       "next": {
         "kwargs": {
           "label": "Next",
+          "description": "Fires after each mixed block",
           "id": "next",
           "port_type": "outlet",
-          "order": 3,
+          "order": 2,
           "show_widget": "never"
         },
         "recipe": {
@@ -210,9 +188,10 @@
       "mixed": {
         "kwargs": {
           "label": "Mixed",
+          "description": "The sum of the unmuted inputs, not limited to ±1",
           "id": "mixed",
           "port_type": "outlet",
-          "order": 4,
+          "order": 3,
           "show_widget": "never"
         },
         "recipe": {
@@ -224,6 +203,7 @@
       "write": {
         "kwargs": {
           "label": "Write",
+          "description": "Queues the block on Audio for the device, opening it if closed",
           "id": "write",
           "port_type": "inlet"
         },
@@ -234,6 +214,7 @@
       "stop": {
         "kwargs": {
           "label": "Stop",
+          "description": "Closes the device; the next Write opens it again",
           "id": "stop",
           "port_type": "inlet",
           "order": 1
@@ -256,6 +237,7 @@
       "next": {
         "kwargs": {
           "label": "Next",
+          "description": "Fires after each queued block",
           "id": "next",
           "port_type": "outlet",
           "order": 3,
@@ -268,6 +250,7 @@
       "depth": {
         "kwargs": {
           "label": "Depth",
+          "description": "Frames queued for the device, written every 0.5 s",
           "store_strategy": 4,
           "id": "depth",
           "port_type": "outlet",
@@ -283,6 +266,7 @@
       "start": {
         "kwargs": {
           "label": "Start",
+          "description": "Plays the file on Path; with no subscriber it only sets the status",
           "id": "start",
           "port_type": "inlet"
         },
@@ -293,6 +277,7 @@
       "stop": {
         "kwargs": {
           "label": "Stop",
+          "description": "Stops playback",
           "id": "stop",
           "port_type": "inlet",
           "order": 1
@@ -329,7 +314,7 @@
       "callbacks": {
         "kwargs": {
           "label": "Subscribers",
-          "description": "Connect to an Audio Event node.",
+          "description": "Connect the Listen outlet of each Audio Event to feed",
           "store_strategy": 2,
           "color": "#4ab0d9",
           "id": "callbacks",
@@ -343,29 +328,13 @@
           }
         }
       },
-      "status": {
-        "kwargs": {
-          "label": "Status",
-          "default": {
-            "value": "Idle"
-          },
-          "store_strategy": 4,
-          "widget_key": "haywire-core:widget:LabelWidget",
-          "id": "status",
-          "port_type": "config",
-          "order": 4,
-          "show_widget": "always"
-        },
-        "recipe": {
-          "registry_key": "haywire-core:type:STRING"
-        }
-      },
       "started": {
         "kwargs": {
           "label": "Started",
+          "description": "Fires when playback starts, also when already playing",
           "id": "started",
           "port_type": "outlet",
-          "order": 5,
+          "order": 4,
           "show_widget": "never"
         },
         "recipe": {
@@ -375,9 +344,10 @@
       "stopped": {
         "kwargs": {
           "label": "Stopped",
+          "description": "Fires after Stop",
           "id": "stopped",
           "port_type": "outlet",
-          "order": 6,
+          "order": 5,
           "show_widget": "never"
         },
         "recipe": {
@@ -389,6 +359,7 @@
       "exec": {
         "kwargs": {
           "label": "Execute",
+          "description": "Fires once when execution starts",
           "id": "exec",
           "port_type": "outlet",
           "show_widget": "never"
@@ -400,6 +371,7 @@
       "timestamp": {
         "kwargs": {
           "label": "Start Time",
+          "description": "When execution started, in seconds since the epoch",
           "store_strategy": 4,
           "id": "timestamp",
           "port_type": "outlet",
@@ -505,18 +477,6 @@
               "element_type": {
                 "registry_key": "haybale-audio:type:AUDIO_CALLBACK"
               }
-            }
-          },
-          "status": {
-            "kwargs": {
-              "id": "status",
-              "port_type": "config"
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:STRING"
-            },
-            "field_data": {
-              "value": "Playing 2 ch at 44100 Hz"
             }
           },
           "started": {
@@ -781,18 +741,6 @@
               }
             }
           },
-          "status": {
-            "kwargs": {
-              "id": "status",
-              "port_type": "config"
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:STRING"
-            },
-            "field_data": {
-              "value": "Playing 2 ch at 48000 Hz"
-            }
-          },
           "started": {
             "kwargs": {
               "id": "started",
@@ -945,18 +893,6 @@
               }
             }
           },
-          "status": {
-            "kwargs": {
-              "id": "status",
-              "port_type": "config"
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:STRING"
-            },
-            "field_data": {
-              "value": "Running 5.3 ms blocks"
-            }
-          },
           "started": {
             "kwargs": {
               "id": "started",
@@ -1101,19 +1037,6 @@
               "element_type": {
                 "registry_key": "haybale-audio:type:AUDIO"
               }
-            }
-          },
-          "status": {
-            "kwargs": {
-              "id": "status",
-              "port_type": "config",
-              "order": 3
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:STRING"
-            },
-            "field_data": {
-              "value": "2 of 2 inputs playing, stalls 0"
             }
           },
           "next": {

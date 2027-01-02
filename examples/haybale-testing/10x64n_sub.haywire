@@ -2,7 +2,7 @@
   "format_version": 6,
   "filestem": "10x64n_sub",
   "created_at": "2026-09-05T10:14:12.108013",
-  "modified_at": "2026-12-24T13:08:57.806515",
+  "modified_at": "2027-01-02T16:06:24.328824",
   "requires": {
     "haybale-testing": "0.6.11",
     "haywire-core": "0.6.11"
@@ -24832,193 +24832,6 @@
       "registry_key": "haywire-core:node:GraphNode",
       "node_data": {
         "ports": {
-          "in_float_inlet_5": {
-            "kwargs": {
-              "label": "Input 5",
-              "description": "Decimal numberer",
-              "store_strategy": 2,
-              "id": "in_float_inlet_5",
-              "port_type": "inlet",
-              "order": 1
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:FLOAT"
-            },
-            "field_data": {
-              "value": 0.0
-            }
-          },
-          "in_float_inlet_6": {
-            "kwargs": {
-              "label": "Input 6",
-              "description": "Decimal numberer",
-              "store_strategy": 2,
-              "id": "in_float_inlet_6",
-              "port_type": "inlet",
-              "order": 2
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:FLOAT"
-            },
-            "field_data": {
-              "value": 0.0
-            }
-          },
-          "in_float_inlet_7": {
-            "kwargs": {
-              "label": "Input 7",
-              "description": "Decimal numberer",
-              "store_strategy": 2,
-              "id": "in_float_inlet_7",
-              "port_type": "inlet",
-              "order": 3
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:FLOAT"
-            },
-            "field_data": {
-              "value": 0.0
-            }
-          },
-          "in_float_inlet_8": {
-            "kwargs": {
-              "label": "Input 8",
-              "description": "Decimal numberer",
-              "store_strategy": 2,
-              "id": "in_float_inlet_8",
-              "port_type": "inlet",
-              "order": 4
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:FLOAT"
-            },
-            "field_data": {
-              "value": 0.0
-            }
-          },
-          "in_float_inlet_9": {
-            "kwargs": {
-              "label": "Input 9",
-              "description": "Decimal numberer",
-              "store_strategy": 2,
-              "id": "in_float_inlet_9",
-              "port_type": "inlet",
-              "order": 5
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:FLOAT"
-            },
-            "field_data": {
-              "value": 0.0
-            }
-          },
-          "in_exec": {
-            "kwargs": {
-              "label": "Execute",
-              "id": "in_exec",
-              "port_type": "inlet"
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:EXEC"
-            }
-          },
-          "out_float_outlet_0": {
-            "kwargs": {
-              "label": "Output 0",
-              "description": "Decimal numberer",
-              "store_strategy": 4,
-              "id": "out_float_outlet_0",
-              "port_type": "outlet",
-              "order": 8,
-              "show_widget": "never"
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:FLOAT"
-            },
-            "field_data": {
-              "value": 0.0
-            }
-          },
-          "out_float_outlet_1": {
-            "kwargs": {
-              "label": "Output 1",
-              "description": "Decimal numberer",
-              "store_strategy": 4,
-              "id": "out_float_outlet_1",
-              "port_type": "outlet",
-              "order": 9,
-              "show_widget": "never"
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:FLOAT"
-            },
-            "field_data": {
-              "value": 0.0
-            }
-          },
-          "out_float_outlet_2": {
-            "kwargs": {
-              "label": "Output 2",
-              "description": "Decimal numberer",
-              "store_strategy": 4,
-              "id": "out_float_outlet_2",
-              "port_type": "outlet",
-              "order": 10,
-              "show_widget": "never"
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:FLOAT"
-            },
-            "field_data": {
-              "value": 0.0
-            }
-          },
-          "out_float_outlet_3": {
-            "kwargs": {
-              "label": "Output 3",
-              "description": "Decimal numberer",
-              "store_strategy": 4,
-              "id": "out_float_outlet_3",
-              "port_type": "outlet",
-              "order": 11,
-              "show_widget": "never"
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:FLOAT"
-            },
-            "field_data": {
-              "value": 0.0
-            }
-          },
-          "out_float_outlet_4": {
-            "kwargs": {
-              "label": "Output 4",
-              "description": "Decimal numberer",
-              "store_strategy": 4,
-              "id": "out_float_outlet_4",
-              "port_type": "outlet",
-              "order": 56,
-              "show_widget": "never"
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:FLOAT"
-            },
-            "field_data": {
-              "value": 0.0
-            }
-          },
-          "out_trigger": {
-            "kwargs": {
-              "label": "Trigger",
-              "id": "out_trigger",
-              "port_type": "outlet",
-              "order": 6,
-              "show_widget": "never"
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:EXEC"
-            }
-          },
           "in_slot_0": {
             "kwargs": {
               "label": "Input 0",
@@ -25043,6 +24856,194 @@
               "id": "out_slot_0",
               "port_type": "outlet",
               "order": 7,
+              "show_widget": "never"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 0.0
+            }
+          },
+          "in_exec": {
+            "kwargs": {
+              "label": "Execute",
+              "id": "in_exec",
+              "port_type": "inlet",
+              "order": 59
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          },
+          "in_float_inlet_5": {
+            "kwargs": {
+              "label": "Input 5",
+              "description": "Decimal numberer",
+              "store_strategy": 2,
+              "id": "in_float_inlet_5",
+              "port_type": "inlet",
+              "order": 60
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 0.0
+            }
+          },
+          "in_float_inlet_6": {
+            "kwargs": {
+              "label": "Input 6",
+              "description": "Decimal numberer",
+              "store_strategy": 2,
+              "id": "in_float_inlet_6",
+              "port_type": "inlet",
+              "order": 61
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 0.0
+            }
+          },
+          "in_float_inlet_7": {
+            "kwargs": {
+              "label": "Input 7",
+              "description": "Decimal numberer",
+              "store_strategy": 2,
+              "id": "in_float_inlet_7",
+              "port_type": "inlet",
+              "order": 62
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 0.0
+            }
+          },
+          "in_float_inlet_8": {
+            "kwargs": {
+              "label": "Input 8",
+              "description": "Decimal numberer",
+              "store_strategy": 2,
+              "id": "in_float_inlet_8",
+              "port_type": "inlet",
+              "order": 63
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 0.0
+            }
+          },
+          "in_float_inlet_9": {
+            "kwargs": {
+              "label": "Input 9",
+              "description": "Decimal numberer",
+              "store_strategy": 2,
+              "id": "in_float_inlet_9",
+              "port_type": "inlet",
+              "order": 64
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 0.0
+            }
+          },
+          "out_trigger": {
+            "kwargs": {
+              "label": "Trigger",
+              "id": "out_trigger",
+              "port_type": "outlet",
+              "order": 82,
+              "show_widget": "never"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          },
+          "out_float_outlet_0": {
+            "kwargs": {
+              "label": "Output 0",
+              "description": "Decimal numberer",
+              "store_strategy": 4,
+              "id": "out_float_outlet_0",
+              "port_type": "outlet",
+              "order": 83,
+              "show_widget": "never"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 0.0
+            }
+          },
+          "out_float_outlet_1": {
+            "kwargs": {
+              "label": "Output 1",
+              "description": "Decimal numberer",
+              "store_strategy": 4,
+              "id": "out_float_outlet_1",
+              "port_type": "outlet",
+              "order": 84,
+              "show_widget": "never"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 0.0
+            }
+          },
+          "out_float_outlet_2": {
+            "kwargs": {
+              "label": "Output 2",
+              "description": "Decimal numberer",
+              "store_strategy": 4,
+              "id": "out_float_outlet_2",
+              "port_type": "outlet",
+              "order": 85,
+              "show_widget": "never"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 0.0
+            }
+          },
+          "out_float_outlet_3": {
+            "kwargs": {
+              "label": "Output 3",
+              "description": "Decimal numberer",
+              "store_strategy": 4,
+              "id": "out_float_outlet_3",
+              "port_type": "outlet",
+              "order": 86,
+              "show_widget": "never"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 0.0
+            }
+          },
+          "out_float_outlet_4": {
+            "kwargs": {
+              "label": "Output 4",
+              "description": "Decimal numberer",
+              "store_strategy": 4,
+              "id": "out_float_outlet_4",
+              "port_type": "outlet",
+              "order": 87,
               "show_widget": "never"
             },
             "recipe": {
@@ -27787,6 +27788,7 @@
           "slot_0": {
             "kwargs": {
               "label": "add",
+              "description": "Link an interior inlet here to give the Graph-node an inlet of its type",
               "id": "slot_0",
               "port_type": "outlet",
               "on_connect": "hb_grow",
@@ -27801,6 +27803,7 @@
           "slot_0": {
             "kwargs": {
               "label": "add",
+              "description": "Link an interior outlet here to give the Graph-node an outlet of its type",
               "id": "slot_0",
               "port_type": "inlet",
               "on_connect": "hb_grow"
@@ -29022,6 +29025,7 @@
               "slot_0": {
                 "kwargs": {
                   "label": "add",
+                  "description": "Link an interior inlet here to give the Graph-node an inlet of its type",
                   "id": "slot_0",
                   "port_type": "outlet",
                   "on_connect": "hb_grow",
@@ -29036,6 +29040,7 @@
               "slot_0": {
                 "kwargs": {
                   "label": "add",
+                  "description": "Link an interior outlet here to give the Graph-node an outlet of its type",
                   "id": "slot_0",
                   "port_type": "inlet",
                   "on_connect": "hb_grow"

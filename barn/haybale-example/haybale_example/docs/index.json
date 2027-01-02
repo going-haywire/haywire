@@ -78,11 +78,11 @@
     },
     {
       "path": "loop.haywire",
-      "size": 31122
+      "size": 32841
     },
     {
       "path": "path_demo.haywire",
-      "size": 13444
+      "size": 13810
     }
   ],
   "library": "haybale-example",
@@ -388,18 +388,6 @@
         },
         {
           "data_type": [
-            "haywire-core:type:STRING"
-          ],
-          "direction": "config",
-          "hidden": false,
-          "id": "thread_mode",
-          "type": [
-            "haywire-core:type:STRING"
-          ],
-          "wire": null
-        },
-        {
-          "data_type": [
             "haywire-core:type:CALLBACK"
           ],
           "direction": "outlet",
@@ -512,58 +500,6 @@
           "direction": "outlet",
           "hidden": false,
           "id": "result",
-          "type": [
-            "haywire-core:type:FLOAT"
-          ],
-          "wire": "haywire-core:wire:DataWire"
-        }
-      ]
-    },
-    "haybale-example:node:MergedCallbackEventNode": {
-      "ports": [
-        {
-          "data_type": [
-            "haywire-core:type:INT"
-          ],
-          "direction": "config",
-          "hidden": false,
-          "id": "custom_callback_count",
-          "type": [
-            "haywire-core:type:INT"
-          ],
-          "wire": null
-        },
-        {
-          "data_type": [
-            "haywire-core:type:CALLBACK"
-          ],
-          "direction": "outlet",
-          "hidden": false,
-          "id": "listen_callback_1",
-          "type": [
-            "haywire-core:type:CALLBACK"
-          ],
-          "wire": "haywire-core:wire:CallbackWire"
-        },
-        {
-          "data_type": [
-            "haywire-core:type:EXEC"
-          ],
-          "direction": "outlet",
-          "hidden": false,
-          "id": "triggered",
-          "type": [
-            "haywire-core:type:EXEC"
-          ],
-          "wire": "haywire-core:wire:ControlWire"
-        },
-        {
-          "data_type": [
-            "haywire-core:type:FLOAT"
-          ],
-          "direction": "outlet",
-          "hidden": false,
-          "id": "payload_1",
           "type": [
             "haywire-core:type:FLOAT"
           ],

@@ -356,15 +356,15 @@
     },
     {
       "path": "10x64n_sub.haywire",
-      "size": 914507
+      "size": 914970
     },
     {
       "path": "any_and_nonde.haywire",
-      "size": 123497
+      "size": 127333
     },
     {
       "path": "on_stage.haywire",
-      "size": 45685
+      "size": 46440
     },
     {
       "path": "settings.haywire",
@@ -855,18 +855,6 @@
           "direction": "config",
           "hidden": false,
           "id": "custom_callback_name",
-          "type": [
-            "haywire-core:type:STRING"
-          ],
-          "wire": null
-        },
-        {
-          "data_type": [
-            "haywire-core:type:STRING"
-          ],
-          "direction": "config",
-          "hidden": false,
-          "id": "thread_mode",
           "type": [
             "haywire-core:type:STRING"
           ],

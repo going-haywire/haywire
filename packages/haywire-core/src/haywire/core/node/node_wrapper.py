@@ -201,6 +201,11 @@ class NodeWrapper:
 
         self._is_dirty_structural: bool = False
 
+        self._building: bool = False
+        """Whether ``build()`` is running; a structural mark waits for its end."""
+        self._marked_while_building: bool = False
+        """Whether the node's code asked for a structural mark while it was being built."""
+
         self._pending_position: tuple[float, float] | None = None
         """Where the node goes once it has an instance; held only while ``_node_instance`` is
         ``None``, because props are the position's only home. See ADR 0053."""
@@ -428,20 +433,31 @@ class NodeWrapper:
             self._reset_from = None
             self.reset_differs = []
             self.merged_changes = []
-            if (
-                self._instantiate(node_info)
-                and self._initialize(node_info, declared)
-                and self._structural_validation()
-                and self._test()
-            ):
-                logger.debug(f"Node building succeeded: {self._node_id}")
-            else:
-                logger.debug(".. building failed with errors.")
+            # A node registered already (a rebuild) marks itself dirty as init() adds each
+            # port. An inline scheduler would validate at once and link the node's edges
+            # into ports init() is still declaring: their on_connect would reshape them,
+            # and the declaration taken after init() would be the linked shape (#795).
+            self._building = True
+            try:
+                if (
+                    self._instantiate(node_info)
+                    and self._initialize(node_info, declared)
+                    and self._structural_validation()
+                    and self._test()
+                ):
+                    logger.debug(f"Node building succeeded: {self._node_id}")
+                else:
+                    logger.debug(".. building failed with errors.")
 
-            self._settle_reset(declared)
-            self._subscribe_props_redraw()
-            self._subscribe_stage_membership()
-            self.set_previous_setup(self._previous_setup)
+                self._settle_reset(declared)
+                self._subscribe_props_redraw()
+                self._subscribe_stage_membership()
+                self.set_previous_setup(self._previous_setup)
+            finally:
+                self._building = False
+            if self._marked_while_building:
+                self._marked_while_building = False
+                self.mark_as_structuraly_dirty()
 
     def _settle_reset(self, declared: dict[str, Any] | None) -> None:
         """After a build that reset the node for a changed declaration, decide its previous setup.
@@ -900,9 +916,13 @@ class NodeWrapper:
         """Mark the node as needing structural re-validation.
 
         Call it whenever the node changes its inlets or outlets. It does nothing
-        until the node is registered with the graph.
+        until the node is registered with the graph. Called while the node is being
+        built, it marks the node once the build is done.
         """
         with self._locked():
+            if self._building:
+                self._marked_while_building = True
+                return
             # Notify graph of redraw request
             if self._graph and not self._is_dirty_structural and self.state.is_registered:
                 # Set before the call: an inline scheduler validates inside it and clears the flag.

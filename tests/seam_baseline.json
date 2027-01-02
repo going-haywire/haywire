@@ -479,10 +479,9 @@
   "private": 3
  },
  "tests/core/test_node/test_structural_dirty_inline.py": {
-  "call_asserts": 1,
   "mocks": 1,
   "new": 1,
-  "private": 13
+  "private": 10
  },
  "tests/core/test_reactive.py": {
   "private": 10

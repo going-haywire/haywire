@@ -1,8 +1,8 @@
 """Fixtures for the shell tests: the studio's real shell for a real session, and editors of the test's own.
 
 ``studio``, ``studio_user``, ``open_shell`` and ``open_page`` are the studio folder's own
-(``tests/studio/conftest.py``), and ``editor_library`` the slot folder's (``tests/ui/slots/conftest.py``),
-imported here as ``tests/ui/editors/conftest.py`` imports them. ``open_shell`` cleans up every shell
+(``tests/studio/conftest.py``), imported here as ``tests/ui/editors/conftest.py`` imports them;
+``editor_library`` is the UI folders' (``tests/ui/conftest.py``). ``open_shell`` cleans up every shell
 its page draws, a reload's too.
 ``principal`` signs a principal in at a tier, and ``other_peer`` is a peer of the studio's
 dispatcher that is no browser session, as the Farmhand host is.
@@ -19,7 +19,6 @@ from haywire.core.access import access_provider, set_access_provider
 from haywire.core.access.tier import AccessTier
 from tests.access_stubs import TierStub
 from tests.studio.conftest import open_page, open_shell, studio, studio_user  # noqa: F401
-from tests.ui.slots.conftest import anyio_backend, editor_library  # noqa: F401
 
 
 @pytest.fixture
