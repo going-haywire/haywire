@@ -67,9 +67,6 @@
  "tests/audio/test_rt_streams.py": {
   "private": 11
  },
- "tests/audio/test_saved_graphs.py": {
-  "private": 1
- },
  "tests/audio/test_source_nodes.py": {
   "call_asserts": 8,
   "mocks": 1,

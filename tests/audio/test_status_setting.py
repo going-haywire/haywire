@@ -61,6 +61,10 @@ def _write(node: Any) -> None:
     node.worker(_context("write"), audio=_block())
 
 
+def _stop(node: Any) -> None:
+    node.worker(_context("stop"))
+
+
 #: Each node whose status is a setting: its module, class, settings bag, and a run that writes the
 #: status with nothing connected.
 NODES: list[tuple[str, str, str, Callable[[Any], None]]] = [
@@ -69,8 +73,10 @@ NODES: list[tuple[str, str, str, Callable[[Any], None]]] = [
     ("clip_player", "ClipPlayerNode", "playback", _start_clip),
     ("clip_queue", "ClipQueueNode", "queue", _push),
     ("clip_segmenter", "ClipSegmenterNode", "segmenting", _add),
+    ("collect_clip", "CollectClipNode", "collect", _stop),
     ("file_player", "FilePlayerNode", "playback", _start_file),
     ("reblock", "ReblockNode", "reblock", _write),
+    ("recorder", "RecorderNode", "recording", _stop),
     ("resample", "ResampleNode", "resample", _write),
 ]
 IDS = [module for module, *_ in NODES]

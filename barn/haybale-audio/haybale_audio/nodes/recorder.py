@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from haybale_audio.emitter import set_status
+from haybale_audio.emitter import post_setting
 from haybale_audio.io.files import BlockWriter
 from haybale_audio.value import AudioBlock
 from haywire.api import (
@@ -13,14 +13,38 @@ from haywire.api import (
     BaseNode,
     ExecutionContext,
     LabelWidget,
+    NodeSettings,
     NodeType,
     PathWidget,
+    PortType,
+    Promotable,
+    StoreStrategy,
     VolumePath,
+    bag,
     node,
     resolve_volume_path,
+    setting,
 )
 
 _EXTENSIONS = [".wav", ".flac", ".ogg", ".mp3"]
+
+
+class RecorderSettings(NodeSettings):
+    """What the recording does now."""
+
+    status = setting[STRING](
+        "Idle",
+        label="Status",
+        category="Recording",
+        description=(
+            "What the recording does now: Idle, Recording with the seconds written, or Stopped. On "
+            "the card by default; promote it to an outlet to read it in the graph."
+        ),
+        widget=LabelWidget.config(),
+        promotable=Promotable.OUTLET | Promotable.CONFIG,
+        promote_default=PortType.CONFIG,
+        store=StoreStrategy.NEVER,
+    )
 
 
 @node(
@@ -47,6 +71,8 @@ class RecorderNode(BaseNode):
         frames: Frames written to the current file
     """
 
+    recording = bag(RecorderSettings)
+
     def init(self) -> None:
         from haybale_audio.types.audio import AUDIO
         from haybale_audio.types.audio_exec import AUDIO_EXEC
@@ -62,7 +88,6 @@ class RecorderNode(BaseNode):
                 description="File to write; its extension picks the format",
             )
         )
-        self.add(STRING.as_config("status", default="Idle", label="Status", widget=LabelWidget.config()))
         self.add(AUDIO_EXEC.as_outlet("next", label="Next"))
         self.add(INT.as_outlet("frames", label="Frames"))
 
@@ -80,7 +105,7 @@ class RecorderNode(BaseNode):
     ) -> str | None:
         if context.control_pin == "stop":
             self.hb_close()
-            set_status(self, "Stopped")
+            post_setting(self, self.recording, "status", "Stopped")
             return None
         if audio is None or path is None:
             raise ValueError("write needs both an audio block and a path")
@@ -88,7 +113,12 @@ class RecorderNode(BaseNode):
             self.hb_writer = BlockWriter(resolve_volume_path(path))
         self.hb_writer.write(audio)
         self.out("frames", self.hb_writer.frames_written)
-        set_status(self, f"Recording {self.hb_writer.frames_written / audio.sample_rate:.1f} s")
+        post_setting(
+            self,
+            self.recording,
+            "status",
+            f"Recording {self.hb_writer.frames_written / audio.sample_rate:.1f} s",
+        )
         return "next"
 
     def hb_close(self) -> None:

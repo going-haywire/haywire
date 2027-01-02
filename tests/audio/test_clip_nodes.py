@@ -138,7 +138,7 @@ def test_collect_clip_sends_the_gathered_blocks_on_stop(graph_with_library_syste
 
     sent = node.ports["clip"].get_value()
     assert (sent.channels, sent.frames, sent.sample_rate) == (1, 3200, 16000)
-    assert node.ports["status"].get_value() == "Sent 0.2 s"
+    assert node.collect.status == "Sent 0.2 s"
     assert node.worker(_context("stop")) is None  # the next clip starts empty
 
 
@@ -153,7 +153,7 @@ def test_collect_clip_drops_blocks_past_max_seconds(graph_with_library_system):
     block = _block(frames=1600, rate=16000)
     for _ in range(3):
         assert node.worker(_context("add"), audio=block, max_seconds=0.25) == "next"
-    assert node.ports["status"].get_value() == "Full at 0.2 s — 1 blocks dropped"
+    assert node.collect.status == "Full at 0.2 s — 1 blocks dropped"
     node.worker(_context("stop"))
     assert node.ports["clip"].get_value().frames == 3200
 
