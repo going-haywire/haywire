@@ -11,8 +11,8 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from haybale_graph_editor.panels.properties.introspect.node_ports import _own_description
 from haywire.core.graph.base import BaseGraph
+from haywire.core.node.inspector import own_description
 from haywire.core.types.enums import PortOrigin
 from haywire.ui.panel.port_default_widget_model import PortDefaultWidgetModel
 from tests.conftest import make_node
@@ -56,7 +56,7 @@ class TestWhichPortsAreEditable:
 
 class TestTheRowTooltipDescription:
     def test_it_carries_an_authored_description(self, ports):
-        assert _own_description(ports["documented"]) == "How strict the filter is"
+        assert own_description(ports["documented"]) == "How strict the filter is"
 
     def test_it_leaves_out_the_types_own_blurb(self, ports):
         """An undocumented port inherits its type's description; every port of
@@ -65,7 +65,7 @@ class TestTheRowTooltipDescription:
         port = ports["resolved"]
 
         assert port.description == port.type_cls.class_identity.description
-        assert _own_description(port) == ""
+        assert own_description(port) == ""
 
 
 class TestTheDefaultValueModel:

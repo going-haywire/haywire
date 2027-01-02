@@ -18,8 +18,8 @@ the run ends and `processed` gives the number of steps run.
 
 ## Config
 
-- **Progress** · `PROGRESS`
-- **Job** · `PROGRESS`
+- **Progress** · `PROGRESS` — Progress bar: empty while the node is idle, else how far it is and what it is doing
+- **Job** · `PROGRESS` — Job bar: empty while the node is idle, else how far it is and what it is doing
 
 ## Outlets
 
@@ -28,8 +28,8 @@ the run ends and `processed` gives the number of steps run.
 
 ## Settings
 
-- **Progress** (progress) · default `PROGRESS(active=False, fraction=None, label='')`
-- **Job** (progress) · default `PROGRESS(active=False, fraction=None, label='')`
+- **Progress** (progress) · default `PROGRESS(active=False, fraction=None, label='')` — Progress bar: empty while the node is idle, else how far it is and what it is doing
+- **Job** (progress) · default `PROGRESS(active=False, fraction=None, label='')` — Job bar: empty while the node is idle, else how far it is and what it is doing
 
 ## Reference
 

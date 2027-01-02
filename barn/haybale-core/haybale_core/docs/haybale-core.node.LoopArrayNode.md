@@ -30,7 +30,7 @@ List Files → Loop Array (Array = Files) → Load Image → Save Image
 
 ## Config
 
-- **Progress** · `PROGRESS`
+- **Progress** · `PROGRESS` — Progress bar: empty while the node is idle, else how far it is and what it is doing
 
 ## Outlets
 
@@ -45,7 +45,7 @@ List Files → Loop Array (Array = Files) → Load Image → Save Image
 ## Settings
 
 - **On Error** (errors) · default `'continue'` — After a failed iteration: continue with the next one, or stop
-- **Progress** (progress) · default `PROGRESS(active=False, fraction=None, label='')`
+- **Progress** (progress) · default `PROGRESS(active=False, fraction=None, label='')` — Progress bar: empty while the node is idle, else how far it is and what it is doing
 
 ## Reference
 
