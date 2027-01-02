@@ -60,13 +60,11 @@ class ControlSwitchNode(BaseNode):
         self.add(EXEC.as_outlet("true", label="True"))
         self.add(EXEC.as_outlet("false", label="False"))
 
-        self.add(INT.as_outlet("test", label="Test"))
-
     def post_init(self):
         self.hb_change()
 
     def hb_change(self, *args, **kwargs) -> None:
-        with self.rejig(exclude=["exec", "true", "false", "DataType", "test"]):
+        with self.rejig(exclude=["exec", "true", "false", "DataType"]):
             if self.value("DataType") == "int":
                 self.add(
                     STRING.as_config(
@@ -111,7 +109,5 @@ class ControlSwitchNode(BaseNode):
         # Get the operator function and apply it
         op_func = OPERATORS.get(condition_str, operator.eq)
         result = op_func(data, target)
-
-        # self.out('test', data)
 
         return "true" if result else "false"

@@ -17,7 +17,6 @@ Outputs:
 
 - **Custom Name** · `FOLD` — Hides or shows the ports inside it
 - **Callback Name** · `STRING` — Text data
-- **Thread Mode** · `STRING` — Text data
 
 ## Outlets
 
@@ -31,5 +30,5 @@ Outputs:
 
 ## Reference
 
-- Ports: `custom_name` (`haywire-core:type:FOLD`), `custom_callback_name` (`haywire-core:type:STRING`), `thread_mode` (`haywire-core:type:STRING`), `listen_callback` (`haywire-core:type:CALLBACK`), `triggered` (`haywire-core:type:EXEC`), `payload` (`haywire-core:type:FLOAT`)
+- Ports: `custom_name` (`haywire-core:type:FOLD`), `custom_callback_name` (`haywire-core:type:STRING`), `listen_callback` (`haywire-core:type:CALLBACK`), `triggered` (`haywire-core:type:EXEC`), `payload` (`haywire-core:type:FLOAT`)
 - Settings: `delivery.mode`

@@ -239,18 +239,6 @@
         },
         {
           "data_type": [
-            "haywire-core:type:INT"
-          ],
-          "direction": "outlet",
-          "hidden": false,
-          "id": "test",
-          "type": [
-            "haywire-core:type:INT"
-          ],
-          "wire": "haywire-core:wire:DataWire"
-        },
-        {
-          "data_type": [
             "haywire-core:type:STRING"
           ],
           "direction": "config",

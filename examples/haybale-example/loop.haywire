@@ -96,19 +96,6 @@
         "recipe": {
           "registry_key": "haywire-core:type:EXEC"
         }
-      },
-      "test": {
-        "kwargs": {
-          "label": "Test",
-          "store_strategy": 4,
-          "id": "test",
-          "port_type": "outlet",
-          "order": 4,
-          "show_widget": "never"
-        },
-        "recipe": {
-          "registry_key": "haywire-core:type:INT"
-        }
       }
     },
     "haybale-core:node:ForLoopNode": {
@@ -849,18 +836,6 @@
             },
             "recipe": {
               "registry_key": "haywire-core:type:EXEC"
-            }
-          },
-          "test": {
-            "kwargs": {
-              "id": "test",
-              "port_type": "outlet"
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:INT"
-            },
-            "field_data": {
-              "value": 0
             }
           },
           "condition": {

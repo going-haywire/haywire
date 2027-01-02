@@ -9,7 +9,6 @@ from haywire.api import (
     CallbackEvent,
     DeliverySettings,
     ExecutionContext,
-    MenuWidget,
     NodeType,
     TextWidget,
     bag,
@@ -53,16 +52,6 @@ class CallbackEventNode(BaseNode):
                     widget=TextWidget.config(),
                 )
             )
-
-            # Config for callback name
-        self.add(
-            STRING.as_config(
-                "thread_mode",
-                default="single",
-                label="Thread Mode",
-                widget=MenuWidget.config(properties={"options": ["single", "multi"]}),
-            )
-        )
 
         # Declare callback interest
         self.add(CALLBACK.as_outlet("listen_callback", label="Listen"))
