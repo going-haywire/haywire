@@ -1,19 +1,27 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
+import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
+from haywire.core.di import context as di_context
+from haywire.core.di.context import get_workspace_root
 from haywire_studio.packaging.docs.generate import (
     _coverage_exempt,
     _package_root,
     _pyproject_version,
+    generate_all_docs,
+    generate_docs,
 )
+from tests.conftest import _restore_ambient_di, _snapshot_ambient_di
 
 _REPO = Path(__file__).resolve().parents[3]
 
@@ -61,6 +69,56 @@ def _haywire_docs(
     if check:
         assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
     return result
+
+
+def _ambient_workspace_root() -> Path | None:
+    try:
+        return get_workspace_root()
+    except RuntimeError:  # not set
+        return None
+
+
+@pytest.fixture
+def ambient_di_kept() -> Iterator[None]:
+    """Put back the library system and injector a generation in this process makes ambient."""
+    snap = _snapshot_ambient_di()
+    yield
+    _restore_ambient_di(snap)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("root_before", ["unset", "set"])
+def test_a_generation_boots_without_errors_and_puts_the_workspace_root_back(
+    tmp_path, monkeypatch, caplog, ambient_di_kept, root_before
+):
+    """The docs boot enables every state, and those reading the workspace root raised without one (#758).
+
+    A folder holding no library loads the whole library system and writes nothing. The root
+    before the run, set or not, is the one after it: a root left set makes later code see an
+    open project (#410).
+    """
+    before = tmp_path / "studio" if root_before == "set" else None
+    monkeypatch.setattr(di_context, "_workspace_root", before)
+    empty = tmp_path / "empty"
+    empty.mkdir()
+
+    with caplog.at_level(logging.ERROR):
+        assert generate_all_docs(str(empty)) == {}
+
+    assert [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR] == []
+    assert _ambient_workspace_root() == before
+
+
+@pytest.mark.integration
+def test_a_refused_folder_puts_the_workspace_root_back(tmp_path, monkeypatch, ambient_di_kept):
+    """A generation that raises leaves the root it found, not the folder it was refused (#758)."""
+    before = tmp_path / "studio"
+    monkeypatch.setattr(di_context, "_workspace_root", before)
+
+    with pytest.raises(ValueError, match=re.escape(str(tmp_path.resolve()))):
+        generate_docs(str(tmp_path))
+
+    assert _ambient_workspace_root() == before
 
 
 @pytest.mark.integration

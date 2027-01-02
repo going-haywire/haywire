@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import toml
 
+from haywire.core.di import context as di_context
 from haywire.core.di.config import create_library_system_service
 from haywire.core.library.haybale_toml import read_raw
 from haywire.core.library.index import INDEX_FILE
@@ -28,6 +31,18 @@ from haywire_studio.packaging.docs.render import (
     render_quickref,
     render_readme,
 )
+
+
+@contextmanager
+def _workspace_root(folder: Path) -> Iterator[None]:
+    """Make ``folder`` the ambient workspace root inside the block, then put back the one before, or none."""
+    # The states that read the root in on_enable (HaystackState, MarketplaceState) raise without one.
+    previous = di_context._workspace_root  # the context has no setter that clears the root
+    di_context.set_workspace_root(folder)
+    try:
+        yield
+    finally:
+        di_context._workspace_root = previous
 
 
 def _module_dir(library_path: Path) -> Path:
@@ -201,6 +216,8 @@ def generate_docs(library_path: str | None, version: str | None = None) -> list[
     ``version``, when given, is rendered into the docs instead of the
     library's own declared version — see :func:`_generate_one`.
     Returns the coverage-report lines followed by the naming-report lines.
+    While it runs, the library's folder is the ambient workspace root; the root before it
+    is put back afterwards, also when it raises.
 
     Raises:
         ValueError: No loaded library is at ``library_path``, or it is a folder holding
@@ -208,15 +225,16 @@ def generate_docs(library_path: str | None, version: str | None = None) -> list[
     """
     lib_root = Path(library_path).resolve() if library_path else Path.cwd()
 
-    service = create_library_system_service(
-        workspace_root=str(lib_root),
-        enable_file_watching=False,
-        watch_settings=False,
-    )
-    library_id = _library_id_for_path(service, lib_root)
-    registry = service.injector.get(LibraryRegistry)
-    module_dir = _module_dir(Path(registry.get_library_identity(library_id).folder_path).resolve())
-    coverage, naming = _generate_one(service, library_id, module_dir, version)
+    with _workspace_root(lib_root):
+        service = create_library_system_service(
+            workspace_root=str(lib_root),
+            enable_file_watching=False,
+            watch_settings=False,
+        )
+        library_id = _library_id_for_path(service, lib_root)
+        registry = service.injector.get(LibraryRegistry)
+        module_dir = _module_dir(Path(registry.get_library_identity(library_id).folder_path).resolve())
+        coverage, naming = _generate_one(service, library_id, module_dir, version)
     return coverage + naming
 
 
@@ -235,21 +253,25 @@ def generate_all_docs(repo_root: str | None, version: str | None = None) -> dict
     ``version`` applies to EVERY library generated, which is correct precisely
     because the barn is versioned in lockstep — the share pipeline bumps all
     libraries to one version and passes that same value here.
+
+    While it runs, ``repo_root`` is the ambient workspace root; the root before it is put
+    back afterwards, also when it raises.
     """
     root = Path(repo_root).resolve() if repo_root else Path.cwd()
 
-    service = create_library_system_service(
-        workspace_root=str(root),
-        enable_file_watching=False,
-        watch_settings=False,
-    )
-    registry = service.injector.get(LibraryRegistry)
     exempt = _coverage_exempt(root)
 
     results: dict[str, list[str]] = {}
-    for lib_id in sorted(registry.list_names()):
-        module_dir = Path(registry.get_library_identity(lib_id).folder_path).resolve()
-        if root == module_dir or root in module_dir.parents:
-            coverage, naming = _generate_one(service, lib_id, module_dir, version)
-            results[lib_id] = ([] if lib_id in exempt else coverage) + naming
+    with _workspace_root(root):
+        service = create_library_system_service(
+            workspace_root=str(root),
+            enable_file_watching=False,
+            watch_settings=False,
+        )
+        registry = service.injector.get(LibraryRegistry)
+        for lib_id in sorted(registry.list_names()):
+            module_dir = Path(registry.get_library_identity(lib_id).folder_path).resolve()
+            if root == module_dir or root in module_dir.parents:
+                coverage, naming = _generate_one(service, lib_id, module_dir, version)
+                results[lib_id] = ([] if lib_id in exempt else coverage) + naming
     return results
