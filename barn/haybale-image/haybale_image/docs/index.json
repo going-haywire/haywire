@@ -157,11 +157,11 @@
     },
     {
       "path": "images.haywire",
-      "size": 37188
+      "size": 38254
     },
     {
       "path": "test_metadata_save.haywire",
-      "size": 28336
+      "size": 28939
     }
   ],
   "library": "haybale-image",

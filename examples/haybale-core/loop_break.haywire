@@ -2,7 +2,7 @@
   "format_version": 6,
   "filestem": "loop_break",
   "created_at": "2026-10-31T11:55:12.848474",
-  "modified_at": "2026-12-24T13:08:52.016292",
+  "modified_at": "2027-01-02T15:05:30.531817",
   "requires": {
     "haybale-core": "0.6.11"
   },
@@ -11,6 +11,7 @@
       "exec": {
         "kwargs": {
           "label": "Execute",
+          "description": "Fires once when execution starts",
           "id": "exec",
           "port_type": "outlet",
           "show_widget": "never"
@@ -22,6 +23,7 @@
       "timestamp": {
         "kwargs": {
           "label": "Start Time",
+          "description": "When execution started, in seconds since the epoch",
           "store_strategy": 4,
           "id": "timestamp",
           "port_type": "outlet",
@@ -37,6 +39,7 @@
       "execute": {
         "kwargs": {
           "label": "Execute",
+          "description": "Starts the loop at Start",
           "id": "execute",
           "port_type": "inlet"
         },
@@ -47,6 +50,7 @@
       "start": {
         "kwargs": {
           "label": "Start",
+          "description": "First index, inclusive",
           "store_strategy": 2,
           "id": "start",
           "port_type": "inlet",
@@ -59,6 +63,7 @@
       "end": {
         "kwargs": {
           "label": "End",
+          "description": "Index the loop stops at, exclusive",
           "default": {
             "value": 10
           },
@@ -74,6 +79,7 @@
       "step": {
         "kwargs": {
           "label": "Step",
+          "description": "Added to the index each pass; negative counts down, 0 ends the loop at once",
           "default": {
             "value": 1
           },
@@ -89,6 +95,7 @@
       "break_loop": {
         "kwargs": {
           "label": "Break",
+          "description": "Ends the loop and fires Stopped",
           "id": "break_loop",
           "port_type": "inlet",
           "order": 4
@@ -100,6 +107,7 @@
       "loop_body": {
         "kwargs": {
           "label": "Loop Body",
+          "description": "Fires once per index; the next pass starts when the body's flow returns",
           "id": "loop_body",
           "port_type": "outlet",
           "order": 5,
@@ -113,6 +121,7 @@
       "index": {
         "kwargs": {
           "label": "Index",
+          "description": "The current index, written before each Loop Body",
           "store_strategy": 4,
           "id": "index",
           "port_type": "outlet",
@@ -126,7 +135,7 @@
       "completed": {
         "kwargs": {
           "label": "Completed",
-          "description": "Signal the loop completed",
+          "description": "Fires when the index reaches End",
           "id": "completed",
           "port_type": "outlet",
           "order": 7,
@@ -139,7 +148,7 @@
       "stopped": {
         "kwargs": {
           "label": "Stopped",
-          "description": "Signal if the loop was interruted and was never completed",
+          "description": "Fires when Break ended the loop before it reached End",
           "id": "stopped",
           "port_type": "outlet",
           "order": 8,
@@ -153,6 +162,8 @@
     "haybale-core:node:PrintNode": {
       "exec": {
         "kwargs": {
+          "label": "Run",
+          "description": "Prints Message to the studio console",
           "id": "exec",
           "port_type": "inlet"
         },
@@ -162,6 +173,8 @@
       },
       "done": {
         "kwargs": {
+          "label": "Done",
+          "description": "Fires once the message is printed",
           "id": "done",
           "port_type": "outlet",
           "order": 1,
@@ -173,6 +186,7 @@
       },
       "message": {
         "kwargs": {
+          "description": "The text to print",
           "default": {
             "value": "Hello, World!"
           },
