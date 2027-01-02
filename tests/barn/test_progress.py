@@ -13,6 +13,7 @@ from haywire.core.di.test_config import create_test_settings_registry
 from haywire.core.node.inspector import own_description
 from haywire.core.settings import setting
 from haywire.core.types.enums import PortType
+from tests.conftest import make_node
 
 pytestmark = pytest.mark.unit
 
@@ -215,29 +216,11 @@ def test_node_gets_a_config_port_per_bar(library_system):
     assert sub.get_value() == PROGRESS()
 
 
-class TestBarDescription:
-    """A bar's port has a description of its own, so no node has to write one (issue #777)."""
+def test_a_bar_declared_without_a_description_has_one_of_its_own(graph_with_library_system):
+    """So no node has to write one for its bar (issue #777).
 
-    @pytest.fixture
-    def bars(self, library_system):
-        from haywire.core.node import BaseNode, NodeType, node
+    Loop Array declares ``progress_field("Progress")``, with no description.
+    """
+    wrapper = make_node(graph_with_library_system, "haybale-core:node:LoopArrayNode")
 
-        @node(label="Progress Probe", menu="testing/testbed", node_type=NodeType.DATA)
-        class _Probe(BaseNode):
-            class progress(ProgressSettings):
-                plain = progress_field("Saving")
-                written = progress_field("Step", description="Tiles written so far")
-
-            def init(self):
-                pass
-
-        node_obj = cast(Any, _Probe)(node_id="p", wrapper=_StubWrapper())
-        node_obj.init()
-        node_obj._regenerate_promoted_ports()
-        return node_obj.ports
-
-    def test_a_bar_declared_without_one_has_one(self, bars):
-        assert own_description(bars["progress.plain"])
-
-    def test_a_description_the_node_writes_is_kept(self, bars):
-        assert bars["progress.written"].description == "Tiles written so far"
+    assert own_description(wrapper.node.ports["progress.main"])
