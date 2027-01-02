@@ -100,20 +100,30 @@ def test_edge_end_follows_a_pin_that_content_growth_moved(page: Page, harness) -
 
 
 def test_hovering_the_cards_queues_no_edge_repaint(page: Page, harness) -> None:
+    """Each card and each of its pins is hovered once; none of it may queue an edge repaint.
+
+    ``[data-node-id]`` matches the cards and every pin on them, so the cursor stops on
+    each of both. A hover that changed a card's layout size (not its transform) would
+    reach ``_queueEdgesIfResized`` through the ResizeObserver and count.
+    """
     _open(page, harness)
-    boxes = page.evaluate(
+    targets = page.evaluate(
         """() => [...document.querySelectorAll('[data-node-id]')].map(n => {
             const r = n.getBoundingClientRect();
             return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
         })"""
     )
-    assert boxes, "the fixture has cards to hover"
+    assert targets, "the fixture has cards to hover"
 
-    for _ in range(5):
-        for box in boxes:
-            page.mouse.move(box["x"], box["y"], steps=4)
-            page.wait_for_timeout(120)  # hover churn is the load; a repaint it queued would count
-        page.mouse.move(5, 5, steps=4)
-        page.wait_for_timeout(120)
+    for target in targets:
+        page.mouse.move(target["x"], target["y"], steps=4)
+        # Hold the hover through a layout pass: the ResizeObserver runs after the
+        # frame's rAF callbacks, so by the second frame it has seen this hover's size.
+        next_frames(page, 2)
+    page.mouse.move(5, 5, steps=4)
+    # Nothing to wait for: the assertion is that no repaint comes. 500 ms outlasts the
+    # hover effects that end later than a frame: the card's and the pins' 200 ms
+    # transitions and the magnifier's 350 ms dwell (canvas.vue, pan.vue).
+    page.wait_for_timeout(500)
 
     assert page.evaluate("() => window.__hwMeasureStats.edgeRelayouts") == 0
