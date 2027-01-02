@@ -2,7 +2,7 @@
   "format_version": 6,
   "filestem": "any_and_nonde",
   "created_at": "2026-09-12T10:04:10.101874",
-  "modified_at": "2026-12-24T14:00:00.774684",
+  "modified_at": "2027-01-02T16:06:30.344166",
   "requires": {
     "haybale-core": "0.6.11",
     "haybale-testing": "0.6.11",
@@ -13,6 +13,7 @@
       "exec": {
         "kwargs": {
           "label": "Execute",
+          "description": "Fires once when execution starts",
           "id": "exec",
           "port_type": "outlet",
           "show_widget": "never"
@@ -24,6 +25,7 @@
       "timestamp": {
         "kwargs": {
           "label": "Start Time",
+          "description": "When execution started, in seconds since the epoch",
           "store_strategy": 4,
           "id": "timestamp",
           "port_type": "outlet",
@@ -39,6 +41,7 @@
       "in": {
         "kwargs": {
           "label": "In",
+          "description": "A value to show on the control and send on from Value",
           "store_strategy": 2,
           "id": "in",
           "port_type": "inlet",
@@ -52,6 +55,7 @@
       "value": {
         "kwargs": {
           "label": "Value",
+          "description": "The value set on the control, or the last one In brought",
           "store_strategy": 4,
           "widget_key": "haywire-core:widget:SliderWidget",
           "widget_config": {
@@ -74,6 +78,8 @@
     "haybale-core:node:PrintNode": {
       "exec": {
         "kwargs": {
+          "label": "Run",
+          "description": "Prints Message to the studio console",
           "id": "exec",
           "port_type": "inlet"
         },
@@ -83,6 +89,8 @@
       },
       "done": {
         "kwargs": {
+          "label": "Done",
+          "description": "Fires once the message is printed",
           "id": "done",
           "port_type": "outlet",
           "order": 1,
@@ -94,6 +102,7 @@
       },
       "message": {
         "kwargs": {
+          "description": "The text to print",
           "default": {
             "value": "Hello, World!"
           },
@@ -111,6 +120,7 @@
       "start": {
         "kwargs": {
           "label": "Start",
+          "description": "Starts emitting ticks at Target FPS",
           "id": "start",
           "port_type": "inlet"
         },
@@ -121,6 +131,7 @@
       "stop": {
         "kwargs": {
           "label": "Stop",
+          "description": "Stops the ticks",
           "id": "stop",
           "port_type": "inlet",
           "order": 1
@@ -132,7 +143,7 @@
       "target_fps": {
         "kwargs": {
           "label": "Target FPS",
-          "description": "Targeted Frames per second - needs a start signal to be applied",
+          "description": "Ticks per second; a change applies at the next Start",
           "default": {
             "value": 60.0
           },
@@ -155,6 +166,7 @@
       "callback_names": {
         "kwargs": {
           "label": "Trigger",
+          "description": "Connect the Listen outlet of each Tick Event to run",
           "store_strategy": 2,
           "color": "#ff3c00",
           "id": "callback_names",
@@ -171,6 +183,7 @@
       "started": {
         "kwargs": {
           "label": "Started",
+          "description": "Fires after Start, also when already ticking",
           "id": "started",
           "port_type": "outlet",
           "order": 4,
@@ -183,6 +196,7 @@
       "stopped": {
         "kwargs": {
           "label": "Stopped",
+          "description": "Fires when Stop ended the ticks",
           "id": "stopped",
           "port_type": "outlet",
           "order": 5,
@@ -197,6 +211,7 @@
       "listen_callback": {
         "kwargs": {
           "label": "Listen",
+          "description": "Connect to the Trigger inlet of a Tick Emit or a Run Button",
           "id": "listen_callback",
           "port_type": "outlet",
           "show_widget": "never"
@@ -208,6 +223,7 @@
       "exec": {
         "kwargs": {
           "label": "Execute",
+          "description": "Fires on each trigger from the emitter",
           "id": "exec",
           "port_type": "outlet",
           "order": 1,
@@ -220,6 +236,7 @@
       "delta_time": {
         "kwargs": {
           "label": "Delta Time",
+          "description": "Seconds since the emitter's previous trigger; 0.016 when it sends none",
           "store_strategy": 4,
           "id": "delta_time",
           "port_type": "outlet",
@@ -235,6 +252,7 @@
       "in": {
         "kwargs": {
           "label": "In",
+          "description": "A value to show on the control and send on from Value",
           "store_strategy": 2,
           "id": "in",
           "port_type": "inlet",
@@ -248,6 +266,7 @@
       "value": {
         "kwargs": {
           "label": "Value",
+          "description": "The value set on the control, or the last one In brought",
           "store_strategy": 4,
           "widget_config": {
             "properties": {}
@@ -942,6 +961,8 @@
     "haywire-core:node:AnnotationNode": {
       "exec": {
         "kwargs": {
+          "label": "Run",
+          "description": "Passes control straight on to Done",
           "id": "exec",
           "port_type": "inlet"
         },
@@ -951,6 +972,8 @@
       },
       "done": {
         "kwargs": {
+          "label": "Done",
+          "description": "Fires each time Run is triggered",
           "id": "done",
           "port_type": "outlet",
           "order": 1,
@@ -963,6 +986,7 @@
       "top_0": {
         "kwargs": {
           "label": "Top 0",
+          "description": "Link another annotation here to draw an arrow; a new slot opens",
           "id": "top_0",
           "port_type": "swinglet",
           "order": 2,
@@ -978,6 +1002,7 @@
       "right_0": {
         "kwargs": {
           "label": "Right 0",
+          "description": "Link another annotation here to draw an arrow; a new slot opens",
           "id": "right_0",
           "port_type": "swinglet",
           "order": 3,
@@ -993,6 +1018,7 @@
       "bottom_0": {
         "kwargs": {
           "label": "Bottom 0",
+          "description": "Link another annotation here to draw an arrow; a new slot opens",
           "id": "bottom_0",
           "port_type": "swinglet",
           "order": 4,
@@ -1008,6 +1034,7 @@
       "left_0": {
         "kwargs": {
           "label": "Left 0",
+          "description": "Link another annotation here to draw an arrow; a new slot opens",
           "id": "left_0",
           "port_type": "swinglet",
           "order": 5,
@@ -2279,46 +2306,6 @@
       "registry_key": "haywire-core:node:GraphNode",
       "node_data": {
         "ports": {
-          "out_value": {
-            "kwargs": {
-              "label": "Value",
-              "description": "Decimal numberer",
-              "store_strategy": 4,
-              "widget_key": "haywire-core:widget:SliderWidget",
-              "widget_config": {
-                "properties": {
-                  "min": 0.0,
-                  "max": 10.0,
-                  "step": 1.0
-                }
-              },
-              "id": "out_value",
-              "port_type": "outlet",
-              "show_widget": "never"
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:FLOAT"
-            },
-            "field_data": {
-              "value": 0.34
-            }
-          },
-          "in_slot_0": {
-            "kwargs": {
-              "label": "In",
-              "description": "Decimal numberer",
-              "store_strategy": 2,
-              "id": "in_slot_0",
-              "port_type": "inlet",
-              "order": 2
-            },
-            "recipe": {
-              "registry_key": "haywire-core:type:FLOAT"
-            },
-            "field_data": {
-              "value": 0.0
-            }
-          },
           "out_slot_0": {
             "kwargs": {
               "label": "Value",
@@ -2367,6 +2354,47 @@
             },
             "field_data": {
               "value": "Two"
+            }
+          },
+          "in_slot_0": {
+            "kwargs": {
+              "label": "In",
+              "description": "Decimal numberer",
+              "store_strategy": 2,
+              "id": "in_slot_0",
+              "port_type": "inlet",
+              "order": 46
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 0.0
+            }
+          },
+          "out_value": {
+            "kwargs": {
+              "label": "Value",
+              "description": "Decimal numberer",
+              "store_strategy": 4,
+              "widget_key": "haywire-core:widget:SliderWidget",
+              "widget_config": {
+                "properties": {
+                  "min": 0.0,
+                  "max": 10.0,
+                  "step": 1.0
+                }
+              },
+              "id": "out_value",
+              "port_type": "outlet",
+              "order": 55,
+              "show_widget": "never"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 0.0
             }
           }
         },
@@ -3219,6 +3247,7 @@
           "in": {
             "kwargs": {
               "label": "In",
+              "description": "A value to show on the control and send on from Value",
               "store_strategy": 2,
               "id": "in",
               "port_type": "inlet",
@@ -3232,6 +3261,7 @@
           "value": {
             "kwargs": {
               "label": "Value",
+              "description": "The value set on the control, or the last one In brought",
               "store_strategy": 4,
               "widget_key": "haywire-core:widget:SliderWidget",
               "widget_config": {
@@ -3255,6 +3285,7 @@
           "in": {
             "kwargs": {
               "label": "In",
+              "description": "A value to show on the control and send on from Value",
               "store_strategy": 2,
               "id": "in",
               "port_type": "inlet",
@@ -3268,6 +3299,7 @@
           "value": {
             "kwargs": {
               "label": "Value",
+              "description": "The value set on the control, or the last one In brought",
               "default": {
                 "value": "One"
               },
@@ -3278,7 +3310,8 @@
                     "One",
                     "Two",
                     "Three"
-                  ]
+                  ],
+                  "list_value": true
                 }
               },
               "id": "value",
@@ -3295,6 +3328,7 @@
           "in": {
             "kwargs": {
               "label": "In",
+              "description": "A value to show on the control and send on from Value",
               "store_strategy": 2,
               "id": "in",
               "port_type": "inlet",
@@ -3308,6 +3342,7 @@
           "value": {
             "kwargs": {
               "label": "Value",
+              "description": "The value set on the control, or the last one In brought",
               "store_strategy": 4,
               "widget_config": {
                 "properties": {
@@ -3328,6 +3363,7 @@
           "in": {
             "kwargs": {
               "label": "In",
+              "description": "A value to show on the control and send on from Value",
               "store_strategy": 2,
               "id": "in",
               "port_type": "inlet",
@@ -3341,6 +3377,7 @@
           "value": {
             "kwargs": {
               "label": "Value",
+              "description": "The value set on the control, or the last one In brought",
               "store_strategy": 4,
               "widget_config": {
                 "properties": {}
@@ -3360,6 +3397,7 @@
           "slot_0": {
             "kwargs": {
               "label": "add",
+              "description": "Link an interior inlet here to give the Graph-node an inlet of its type",
               "id": "slot_0",
               "port_type": "outlet",
               "on_connect": "hb_grow",
@@ -3374,6 +3412,7 @@
           "slot_0": {
             "kwargs": {
               "label": "add",
+              "description": "Link an interior outlet here to give the Graph-node an outlet of its type",
               "id": "slot_0",
               "port_type": "inlet",
               "on_connect": "hb_grow"
@@ -3706,7 +3745,8 @@
                         "Two",
                         "Three",
                         "Four"
-                      ]
+                      ],
+                      "list_value": true
                     }
                   },
                   "id": "value",
@@ -3822,22 +3862,6 @@
           "registry_key": "haywire-core:node:GraphNode",
           "node_data": {
             "ports": {
-              "in_slot_1": {
-                "kwargs": {
-                  "label": "In",
-                  "description": "Decimal numberer",
-                  "store_strategy": 2,
-                  "id": "in_slot_1",
-                  "port_type": "inlet",
-                  "order": 2
-                },
-                "recipe": {
-                  "registry_key": "haywire-core:type:FLOAT"
-                },
-                "field_data": {
-                  "value": 0.0
-                }
-              },
               "out_slot_0": {
                 "kwargs": {
                   "label": "Value",
@@ -3861,6 +3885,22 @@
                 },
                 "field_data": {
                   "value": 0.34
+                }
+              },
+              "in_slot_1": {
+                "kwargs": {
+                  "label": "In",
+                  "description": "Decimal numberer",
+                  "store_strategy": 2,
+                  "id": "in_slot_1",
+                  "port_type": "inlet",
+                  "order": 6
+                },
+                "recipe": {
+                  "registry_key": "haywire-core:type:FLOAT"
+                },
+                "field_data": {
+                  "value": 0.0
                 }
               }
             },
@@ -3950,6 +3990,7 @@
               "in": {
                 "kwargs": {
                   "label": "In",
+                  "description": "A value to show on the control and send on from Value",
                   "store_strategy": 2,
                   "id": "in",
                   "port_type": "inlet",
@@ -3963,6 +4004,7 @@
               "value": {
                 "kwargs": {
                   "label": "Value",
+                  "description": "The value set on the control, or the last one In brought",
                   "store_strategy": 4,
                   "widget_key": "haywire-core:widget:SliderWidget",
                   "widget_config": {
@@ -3985,6 +4027,8 @@
             "haywire-core:node:AnnotationNode": {
               "exec": {
                 "kwargs": {
+                  "label": "Run",
+                  "description": "Passes control straight on to Done",
                   "id": "exec",
                   "port_type": "inlet"
                 },
@@ -3994,6 +4038,8 @@
               },
               "done": {
                 "kwargs": {
+                  "label": "Done",
+                  "description": "Fires each time Run is triggered",
                   "id": "done",
                   "port_type": "outlet",
                   "order": 1,
@@ -4006,6 +4052,7 @@
               "top_0": {
                 "kwargs": {
                   "label": "Top 0",
+                  "description": "Link another annotation here to draw an arrow; a new slot opens",
                   "id": "top_0",
                   "port_type": "swinglet",
                   "order": 2,
@@ -4021,6 +4068,7 @@
               "right_0": {
                 "kwargs": {
                   "label": "Right 0",
+                  "description": "Link another annotation here to draw an arrow; a new slot opens",
                   "id": "right_0",
                   "port_type": "swinglet",
                   "order": 3,
@@ -4036,6 +4084,7 @@
               "bottom_0": {
                 "kwargs": {
                   "label": "Bottom 0",
+                  "description": "Link another annotation here to draw an arrow; a new slot opens",
                   "id": "bottom_0",
                   "port_type": "swinglet",
                   "order": 4,
@@ -4051,6 +4100,7 @@
               "left_0": {
                 "kwargs": {
                   "label": "Left 0",
+                  "description": "Link another annotation here to draw an arrow; a new slot opens",
                   "id": "left_0",
                   "port_type": "swinglet",
                   "order": 5,
@@ -4068,6 +4118,7 @@
               "slot_0": {
                 "kwargs": {
                   "label": "add",
+                  "description": "Link an interior inlet here to give the Graph-node an inlet of its type",
                   "id": "slot_0",
                   "port_type": "outlet",
                   "on_connect": "hb_grow",
@@ -4082,6 +4133,7 @@
               "slot_0": {
                 "kwargs": {
                   "label": "add",
+                  "description": "Link an interior outlet here to give the Graph-node an outlet of its type",
                   "id": "slot_0",
                   "port_type": "inlet",
                   "on_connect": "hb_grow"

@@ -2,7 +2,7 @@
   "format_version": 6,
   "filestem": "on_stage",
   "created_at": "2026-10-15T12:25:44.940904",
-  "modified_at": "2026-12-24T13:47:03.553457",
+  "modified_at": "2027-01-02T16:06:04.512163",
   "requires": {
     "haybale-testing": "0.6.11",
     "haywire-core": "0.6.11"
@@ -283,6 +283,8 @@
     "haywire-core:node:AnnotationNode": {
       "exec": {
         "kwargs": {
+          "label": "Run",
+          "description": "Passes control straight on to Done",
           "id": "exec",
           "port_type": "inlet"
         },
@@ -292,6 +294,8 @@
       },
       "done": {
         "kwargs": {
+          "label": "Done",
+          "description": "Fires each time Run is triggered",
           "id": "done",
           "port_type": "outlet",
           "order": 1,
@@ -304,6 +308,7 @@
       "top_0": {
         "kwargs": {
           "label": "Top 0",
+          "description": "Link another annotation here to draw an arrow; a new slot opens",
           "id": "top_0",
           "port_type": "swinglet",
           "order": 2,
@@ -319,6 +324,7 @@
       "right_0": {
         "kwargs": {
           "label": "Right 0",
+          "description": "Link another annotation here to draw an arrow; a new slot opens",
           "id": "right_0",
           "port_type": "swinglet",
           "order": 3,
@@ -334,6 +340,7 @@
       "bottom_0": {
         "kwargs": {
           "label": "Bottom 0",
+          "description": "Link another annotation here to draw an arrow; a new slot opens",
           "id": "bottom_0",
           "port_type": "swinglet",
           "order": 4,
@@ -349,6 +356,7 @@
       "left_0": {
         "kwargs": {
           "label": "Left 0",
+          "description": "Link another annotation here to draw an arrow; a new slot opens",
           "id": "left_0",
           "port_type": "swinglet",
           "order": 5,
@@ -1471,6 +1479,7 @@
           "slot_0": {
             "kwargs": {
               "label": "add",
+              "description": "Link an interior inlet here to give the Graph-node an inlet of its type",
               "id": "slot_0",
               "port_type": "outlet",
               "on_connect": "hb_grow",
@@ -1485,6 +1494,7 @@
           "slot_0": {
             "kwargs": {
               "label": "add",
+              "description": "Link an interior outlet here to give the Graph-node an outlet of its type",
               "id": "slot_0",
               "port_type": "inlet",
               "on_connect": "hb_grow"
