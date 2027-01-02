@@ -88,11 +88,33 @@ class AudioEventNode(BaseNode):
         from haybale_audio.types.audio_exec import AUDIO_EXEC
         from haybale_audio.types.callback import AUDIO_CALLBACK
 
-        self.add(AUDIO_CALLBACK.as_outlet("listen_callback", label="Listen"))
-        self.add(AUDIO_EXEC.as_outlet("block_ready", label="Block Ready"))
-        self.add(AUDIO.as_outlet("audio", label="Audio"))
-        self.add(FLOAT.as_outlet("timestamp", label="Timestamp (s)"))
-        self.add(INT.as_outlet("block_number", label="Block Number"))
+        self.add(
+            AUDIO_CALLBACK.as_outlet(
+                "listen_callback",
+                label="Listen",
+                description="Connect to the audio-callback inlet of an emitter, such as Device In",
+            )
+        )
+        self.add(
+            AUDIO_EXEC.as_outlet(
+                "block_ready", label="Block Ready", description="Fires for each block; starts the audio flow"
+            )
+        )
+        self.add(AUDIO.as_outlet("audio", label="Audio", description="The block the emitter sent"))
+        self.add(
+            FLOAT.as_outlet(
+                "timestamp",
+                label="Timestamp (s)",
+                description="Seconds since the emitter started; 0 when it sends none",
+            )
+        )
+        self.add(
+            INT.as_outlet(
+                "block_number",
+                label="Block Number",
+                description="The block's count from the emitter; 0 when it sends none",
+            )
+        )
 
     def post_init(self) -> None:
         from haybale_audio.types.callback import AUDIO_CALLBACK

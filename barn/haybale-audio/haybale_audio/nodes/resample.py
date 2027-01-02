@@ -112,14 +112,22 @@ class ResampleNode(BaseNode):
         from haybale_audio.types.callback import AUDIO_CALLBACK
         from haybale_core.types import POOLED
 
-        self.add(AUDIO_EXEC.as_inlet("write", label="Write"))
+        self.add(
+            AUDIO_EXEC.as_inlet(
+                "write",
+                label="Write",
+                description="Converts the block on Audio to Sample Rate and sends it on",
+            )
+        )
         self.add(AUDIO.as_inlet("audio", label="Audio", description="Block to convert"))
         self.add(
             POOLED[AUDIO_CALLBACK].as_inlet(
-                "callbacks", label="Subscribers", description="Connect to an Audio Event node."
+                "callbacks",
+                label="Subscribers",
+                description="Connect the Listen outlet of each Audio Event that gets the new blocks",
             )
         )
-        self.add(AUDIO_EXEC.as_outlet("next", label="Next"))
+        self.add(AUDIO_EXEC.as_outlet("next", label="Next", description="Fires after each block Write took"))
 
     def post_init(self) -> None:
         self.hb_resampler: StreamResampler | None = None

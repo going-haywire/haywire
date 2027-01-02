@@ -37,9 +37,9 @@ Outputs:
 
 ## Inlets
 
-- **Write** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **Write** · `AUDIO_EXEC` — Adds the block on Audio and sends every whole block it completes
 - **Audio** · `AUDIO` — Block to add
-- **Subscribers** · `POOLED` — Connect to an Audio Event node.
+- **Subscribers** · `POOLED` — Connect the Listen outlet of each Audio Event that gets the new blocks
 
 ## Config
 
@@ -47,7 +47,7 @@ Outputs:
 
 ## Outlets
 
-- **Next** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **Next** · `AUDIO_EXEC` — Fires after each block Write took
 
 ## Settings
 

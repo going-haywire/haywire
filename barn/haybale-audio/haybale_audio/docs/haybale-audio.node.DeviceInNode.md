@@ -66,9 +66,9 @@ Outputs:
 
 ## Inlets
 
-- **Start** · `EXEC` — Signal for controlling execution flow between nodes
-- **Stop** · `EXEC` — Signal for controlling execution flow between nodes
-- **Subscribers** · `POOLED` — Connect to an Audio Event node.
+- **Start** · `EXEC` — Opens the device and starts recording
+- **Stop** · `EXEC` — Stops recording and releases the device
+- **Subscribers** · `POOLED` — Connect the Listen outlet of each Audio Event to feed
 
 ## Config
 
@@ -76,8 +76,8 @@ Outputs:
 
 ## Outlets
 
-- **Started** · `EXEC` — Signal for controlling execution flow between nodes
-- **Stopped** · `EXEC` — Signal for controlling execution flow between nodes
+- **Started** · `EXEC` — Fires when recording starts, also when already recording
+- **Stopped** · `EXEC` — Fires after Stop
 
 ## Settings
 

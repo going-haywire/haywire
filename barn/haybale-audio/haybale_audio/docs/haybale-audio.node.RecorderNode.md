@@ -19,8 +19,8 @@ Outputs:
 
 ## Inlets
 
-- **Write** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
-- **Stop** · `EXEC` — Signal for controlling execution flow between nodes
+- **Write** · `AUDIO_EXEC` — Appends the block on Audio to the file, opening it if closed
+- **Stop** · `EXEC` — Closes the file; the next Write starts a new recording
 - **Audio** · `AUDIO` — Block to append
 - **Path** · `FILE_PATH` — File to write; its extension picks the format
 
@@ -30,8 +30,8 @@ Outputs:
 
 ## Outlets
 
-- **Next** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
-- **Frames** · `INT` — Whole number
+- **Next** · `AUDIO_EXEC` — Fires after each written block
+- **Frames** · `INT` — Frames written to the current file
 
 ## Settings
 

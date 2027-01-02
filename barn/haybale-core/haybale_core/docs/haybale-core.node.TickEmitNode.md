@@ -22,15 +22,15 @@ Backlog Size ticks wait while all are busy (When Full decides the rest).
 
 ## Inlets
 
-- **Start** · `EXEC` — Signal for controlling execution flow between nodes
-- **Stop** · `EXEC` — Signal for controlling execution flow between nodes
-- **Target FPS** · `FLOAT` — Targeted Frames per second - needs a start signal to be applied
-- **Trigger** · `POOLED` — Multi-source aggregation
+- **Start** · `EXEC` — Starts emitting ticks at Target FPS
+- **Stop** · `EXEC` — Stops the ticks
+- **Target FPS** · `FLOAT` — Ticks per second; a change applies at the next Start
+- **Trigger** · `POOLED` — Connect the Listen outlet of each Tick Event to run
 
 ## Outlets
 
-- **Started** · `EXEC` — Signal for controlling execution flow between nodes
-- **Stopped** · `EXEC` — Signal for controlling execution flow between nodes
+- **Started** · `EXEC` — Fires after Start, also when already ticking
+- **Stopped** · `EXEC` — Fires when Stop ended the ticks
 
 ## Settings
 

@@ -20,10 +20,10 @@ Outputs:
 
 ## Inlets
 
-- **Start** · `EXEC` — Signal for controlling execution flow between nodes
-- **Stop** · `EXEC` — Signal for controlling execution flow between nodes
+- **Start** · `EXEC` — Plays the file on Path; with no subscriber it only sets the status
+- **Stop** · `EXEC` — Stops playback
 - **Path** · `FILE_PATH` — Audio file to play
-- **Subscribers** · `POOLED` — Connect to an Audio Event node.
+- **Subscribers** · `POOLED` — Connect the Listen outlet of each Audio Event to feed
 
 ## Config
 
@@ -31,8 +31,8 @@ Outputs:
 
 ## Outlets
 
-- **Started** · `EXEC` — Signal for controlling execution flow between nodes
-- **Stopped** · `EXEC` — Signal for controlling execution flow between nodes
+- **Started** · `EXEC` — Fires when playback starts, also when already playing
+- **Stopped** · `EXEC` — Fires after Stop
 
 ## Settings
 

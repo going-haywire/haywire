@@ -10,7 +10,7 @@ An error names a channel the block does not have.
 
 ## Inlets
 
-- **Audio** · `AUDIO` — A block of audio samples. Never saved with the graph.
+- **Audio** · `AUDIO` — The block to take channels from
 
 ## Config
 
@@ -18,7 +18,7 @@ An error names a channel the block does not have.
 
 ## Outlets
 
-- **Selected** · `AUDIO` — A block of audio samples. Never saved with the graph.
+- **Selected** · `AUDIO` — The channels named in Channels, in that order
 
 ## Reference
 

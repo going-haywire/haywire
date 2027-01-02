@@ -29,10 +29,10 @@ Outputs:
 
 ## Inlets
 
-- **Start** · `EXEC` — Signal for controlling execution flow between nodes
-- **Stop** · `EXEC` — Signal for controlling execution flow between nodes
-- **Clip** · `AUDIO_CLIP` — Audio clip to play
-- **Subscribers** · `POOLED` — Connect to an Audio Event node.
+- **Start** · `EXEC` — Plays the clip on Clip; while playing, switches to it at once
+- **Stop** · `EXEC` — Ends playback; On Finish does not run
+- **Clip** · `AUDIO_CLIP` — The clip the next Start plays
+- **Subscribers** · `POOLED` — Connect the Listen outlet of each Audio Event to feed
 - **On Finish** · `POOLED` — Tick Event Listen outlets whose flows run when a clip has played to its end
 
 ## Config
@@ -41,8 +41,8 @@ Outputs:
 
 ## Outlets
 
-- **Started** · `EXEC` — Signal for controlling execution flow between nodes
-- **Stopped** · `EXEC` — Signal for controlling execution flow between nodes
+- **Started** · `EXEC` — Fires when playback starts or switches clips
+- **Stopped** · `EXEC` — Fires after Stop
 
 ## Settings
 

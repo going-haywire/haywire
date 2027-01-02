@@ -15,15 +15,15 @@ Outputs:
 
 ## Config
 
-- **Custom Name** · `FOLD` — Hides or shows the ports inside it
-- **Callback Name** · `STRING` — Text data
-- **Thread Mode** · `STRING` — Text data
+- **Custom Name** · `FOLD` — Open to listen for a callback name instead of through Listen
+- **Callback Name** · `STRING` — Name of the callbacks to listen for while Custom Name is open
+- **Thread Mode** · `STRING` — Has no effect: the node does not read it
 
 ## Outlets
 
-- **Listen** · `CALLBACK` — Signal for callback execution between nodes
-- **Triggered** · `EXEC` — Signal for controlling execution flow between nodes
-- **Payload** · `FLOAT` — Decimal number
+- **Listen** · `CALLBACK` — Connect to the Trigger inlet of a Callback Emit
+- **Triggered** · `EXEC` — Fires for each callback received
+- **Payload** · `FLOAT` — The callback's payload as sent; Callback Emit sends {value: Payload}
 
 ## Settings
 

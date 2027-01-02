@@ -102,15 +102,29 @@ class AudioClockNode(BaseNode):
         from haybale_audio.types.callback import AUDIO_CALLBACK
         from haybale_core.types import POOLED
 
-        self.add(EXEC.as_inlet("start", label="Start"))
-        self.add(EXEC.as_inlet("stop", label="Stop"))
         self.add(
-            POOLED[AUDIO_CALLBACK].as_inlet(
-                "callbacks", label="Subscribers", description="Connect to an Audio Event node."
+            EXEC.as_inlet(
+                "start",
+                label="Start",
+                description="Starts the beat; with no subscriber it only sets the status",
             )
         )
-        self.add(EXEC.as_outlet("started", label="Started"))
-        self.add(EXEC.as_outlet("stopped", label="Stopped"))
+        self.add(EXEC.as_inlet("stop", label="Stop", description="Stops the beat"))
+        self.add(
+            POOLED[AUDIO_CALLBACK].as_inlet(
+                "callbacks",
+                label="Subscribers",
+                description="Connect the Listen outlet of each Audio Event to pace",
+            )
+        )
+        self.add(
+            EXEC.as_outlet(
+                "started",
+                label="Started",
+                description="Fires when the beat starts, also when already running",
+            )
+        )
+        self.add(EXEC.as_outlet("stopped", label="Stopped", description="Fires after Stop"))
 
     def post_init(self) -> None:
         self.hb_pump: BlockPump | None = None

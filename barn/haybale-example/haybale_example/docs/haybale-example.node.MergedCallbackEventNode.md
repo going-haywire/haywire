@@ -16,13 +16,13 @@ pooled listeners, the next free one taking each callback.
 
 ## Config
 
-- **Callback Count** · `INT` — Whole number
+- **Callback Count** · `INT` — How many Listener and Payload pairs the node has, at least 1
 
 ## Outlets
 
-- **Listener 1** · `CALLBACK` — Signal for callback execution between nodes
-- **Triggered** · `EXEC` — Signal for controlling execution flow between nodes
-- **Payload 1** · `FLOAT` — Decimal number
+- **Listener 1** · `CALLBACK` — Connect to the Trigger inlet of an emitter, as listener 1
+- **Triggered** · `EXEC` — Fires for each callback received
+- **Payload 1** · `FLOAT` — Not written by the node, which keeps each payload in its cache
 
 ## Settings
 

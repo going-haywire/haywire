@@ -86,11 +86,29 @@ class ClipEventNode(BaseNode):
         from haybale_audio.types.audio_clip import AUDIO_CLIP
         from haybale_audio.types.clip_callback import CLIP_CALLBACK
 
-        self.add(CLIP_CALLBACK.as_outlet("listen_callback", label="Listen"))
-        self.add(EXEC.as_outlet("clip_ready", label="Clip Ready"))
-        self.add(AUDIO_CLIP.as_outlet("clip", label="Clip"))
-        self.add(FLOAT.as_outlet("timestamp", label="Timestamp (s)"))
-        self.add(INT.as_outlet("clip_number", label="Clip Number"))
+        self.add(
+            CLIP_CALLBACK.as_outlet(
+                "listen_callback",
+                label="Listen",
+                description="Connect to the clip-callback inlet of an emitter, such as Clip Segmenter",
+            )
+        )
+        self.add(
+            EXEC.as_outlet("clip_ready", label="Clip Ready", description="Fires for each clip that arrives")
+        )
+        self.add(AUDIO_CLIP.as_outlet("clip", label="Clip", description="The clip the emitter sent"))
+        self.add(
+            FLOAT.as_outlet(
+                "timestamp",
+                label="Timestamp (s)",
+                description="Where the clip starts, in seconds since the emitter's first block",
+            )
+        )
+        self.add(
+            INT.as_outlet(
+                "clip_number", label="Clip Number", description="The count of clips the emitter has sent"
+            )
+        )
 
     def post_init(self) -> None:
         from haybale_audio.types.clip_callback import CLIP_CALLBACK

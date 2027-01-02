@@ -48,6 +48,7 @@ class MergedCallbackEventNode(BaseNode):
                 "custom_callback_count",
                 default=1,
                 label="Callback Count",
+                description="How many Listener and Payload pairs the node has, at least 1",
                 widget=NumberWidget.config(properties={"min": 1, "step": 1}),
                 on_change="hb_rebuild",
             )
@@ -86,17 +87,28 @@ class MergedCallbackEventNode(BaseNode):
                     CALLBACK.as_outlet(
                         f"listen_callback_{i + 1}",
                         label="Listener " + str(i + 1),
+                        description=f"Connect to the Trigger inlet of an emitter, as listener {i + 1}",
                         default=self.node_id + str(i + 1),
                     )
                 )
 
             if number_of_callbacks > 0:
                 # Control output
-                self.add(EXEC.as_outlet("triggered", label="Triggered"))
+                self.add(
+                    EXEC.as_outlet(
+                        "triggered", label="Triggered", description="Fires for each callback received"
+                    )
+                )
 
             for i in range(number_of_callbacks):
                 # Data output
-                self.add(FLOAT.as_outlet(f"payload_{i + 1}", label="Payload " + str(i + 1)))
+                self.add(
+                    FLOAT.as_outlet(
+                        f"payload_{i + 1}",
+                        label="Payload " + str(i + 1),
+                        description="Not written by the node, which keeps each payload in its cache",
+                    )
+                )
 
     def worker(self, context: ExecutionContext) -> str | None:
         # Extract payload from trigger

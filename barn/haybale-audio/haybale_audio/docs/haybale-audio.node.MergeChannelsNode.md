@@ -13,11 +13,11 @@ sample rate and number of samples; an error names the difference.
 
 ## Inlets
 
-- **In 0** · `ADD` — Grows a new port from whatever connects to it
+- **In 0** · `ADD` — Connect an audio output to add its channels as a new input
 
 ## Outlets
 
-- **Merged** · `AUDIO` — A block of audio samples. Never saved with the graph.
+- **Merged** · `AUDIO` — The inputs' channels joined in input order
 
 ## Reference
 

@@ -23,8 +23,12 @@ class MixToMonoNode(BaseNode):
     def init(self) -> None:
         from haybale_audio.types.audio import AUDIO
 
-        self.add(AUDIO.as_inlet("audio", label="Audio"))
-        self.add(AUDIO.as_outlet("mono", label="Mono"))
+        self.add(AUDIO.as_inlet("audio", label="Audio", description="The block to mix down"))
+        self.add(
+            AUDIO.as_outlet(
+                "mono", label="Mono", description="One channel, the average of the input's channels"
+            )
+        )
 
     def worker(self, context: ExecutionContext, audio: AudioBlock | None) -> None:
         if audio is None:

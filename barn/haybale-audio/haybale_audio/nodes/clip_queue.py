@@ -110,14 +110,18 @@ class ClipQueueNode(BaseNode):
         # reload: barn types are looked up fresh after a hot reload.
         from haybale_audio.types.audio_clip import AUDIO_CLIP
 
-        self.add(EXEC.as_inlet("push", label="Push"))
-        self.add(EXEC.as_inlet("pop", label="Pop"))
-        self.add(EXEC.as_inlet("clear", label="Clear"))
+        self.add(EXEC.as_inlet("push", label="Push", description="Adds the clip on Clip to the queue"))
+        self.add(
+            EXEC.as_inlet(
+                "pop", label="Pop", description="Takes the next clip, by Order, onto the Clip outlet"
+            )
+        )
+        self.add(EXEC.as_inlet("clear", label="Clear", description="Drops every clip in the queue"))
         self.add(AUDIO_CLIP.as_inlet("clip", label="Clip", description="The clip to push"))
-        self.add(EXEC.as_outlet("pushed", label="Pushed"))
-        self.add(EXEC.as_outlet("popped", label="Popped"))
-        self.add(EXEC.as_outlet("empty", label="Empty"))
-        self.add(EXEC.as_outlet("cleared", label="Cleared"))
+        self.add(EXEC.as_outlet("pushed", label="Pushed", description="Fires after a push"))
+        self.add(EXEC.as_outlet("popped", label="Popped", description="Fires after a pop that took a clip"))
+        self.add(EXEC.as_outlet("empty", label="Empty", description="Fires after a pop on an empty queue"))
+        self.add(EXEC.as_outlet("cleared", label="Cleared", description="Fires after a clear"))
         self.add(AUDIO_CLIP.as_outlet("clip_out", label="Clip", description="The clip the last pop took"))
         self.add(INT.as_outlet("count", label="Count", description="Clips waiting in the queue"))
 

@@ -13,11 +13,11 @@ outside the range is sent on unchanged.
 
 ## Inlets
 
-- **In** · `FLOAT` — Decimal number
+- **In** · `FLOAT` — A value to show on the control and send on from Value
 
 ## Outlets
 
-- **Value** · `FLOAT` — Decimal number
+- **Value** · `FLOAT` — The value set on the control, or the last one In brought
 
 ## Settings
 

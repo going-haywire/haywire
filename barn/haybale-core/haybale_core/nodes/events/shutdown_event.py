@@ -57,10 +57,16 @@ class ShutdownEventNode(BaseNode):
 
     def init(self):
         # Control output
-        self.add(EXEC.as_outlet("exec", label="Execute"))
+        self.add(EXEC.as_outlet("exec", label="Execute", description="Fires when execution shuts down"))
 
         # Data output - timestamp of shutdown
-        self.add(FLOAT.as_outlet("timestamp", label="Shutdown Time"))
+        self.add(
+            FLOAT.as_outlet(
+                "timestamp",
+                label="Shutdown Time",
+                description="When shutdown began, in seconds since the epoch",
+            )
+        )
 
     def post_init(self):
         """Register for SHUTDOWN system events."""

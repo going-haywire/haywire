@@ -43,13 +43,19 @@ class CallbackEventNode(BaseNode):
 
     def init(self):
         # Config for callback name
-        with self.fold("Custom Name", default=False, on_change="redraw"):
+        with self.fold(
+            "Custom Name",
+            default=False,
+            on_change="redraw",
+            description="Open to listen for a callback name instead of through Listen",
+        ):
             # Config for callback name
             self.add(
                 STRING.as_config(
                     "custom_callback_name",
                     default="my_callback",
                     label="Callback Name",
+                    description="Name of the callbacks to listen for while Custom Name is open",
                     widget=TextWidget.config(),
                 )
             )
@@ -60,18 +66,33 @@ class CallbackEventNode(BaseNode):
                 "thread_mode",
                 default="single",
                 label="Thread Mode",
+                description="Has no effect: the node does not read it",
                 widget=MenuWidget.config(properties={"options": ["single", "multi"]}),
             )
         )
 
         # Declare callback interest
-        self.add(CALLBACK.as_outlet("listen_callback", label="Listen"))
+        self.add(
+            CALLBACK.as_outlet(
+                "listen_callback",
+                label="Listen",
+                description="Connect to the Trigger inlet of a Callback Emit",
+            )
+        )
 
         # Control output
-        self.add(EXEC.as_outlet("triggered", label="Triggered"))
+        self.add(
+            EXEC.as_outlet("triggered", label="Triggered", description="Fires for each callback received")
+        )
 
         # Data output
-        self.add(FLOAT.as_outlet("payload", label="Payload"))
+        self.add(
+            FLOAT.as_outlet(
+                "payload",
+                label="Payload",
+                description="The callback's payload as sent; Callback Emit sends {value: Payload}",
+            )
+        )
 
     def post_init(self):
         # A copy or a loaded graph restores the saved id; the listener publishes the id it listens on.

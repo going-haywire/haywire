@@ -20,10 +20,16 @@ class BeginPlayEventNode(BaseNode):
 
     def init(self):
         # Control output
-        self.add(EXEC.as_outlet("exec", label="Execute"))
+        self.add(EXEC.as_outlet("exec", label="Execute", description="Fires once when execution starts"))
 
         # Data output
-        self.add(FLOAT.as_outlet("timestamp", label="Start Time"))
+        self.add(
+            FLOAT.as_outlet(
+                "timestamp",
+                label="Start Time",
+                description="When execution started, in seconds since the epoch",
+            )
+        )
 
     def post_init(self):
         self.event_subscription = SystemEvent(SystemEventType.BEGIN_PLAY)

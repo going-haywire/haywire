@@ -95,8 +95,14 @@ class FilePlayerNode(BaseNode):
         from haybale_audio.types.callback import AUDIO_CALLBACK
         from haybale_core.types import POOLED
 
-        self.add(EXEC.as_inlet("start", label="Start"))
-        self.add(EXEC.as_inlet("stop", label="Stop"))
+        self.add(
+            EXEC.as_inlet(
+                "start",
+                label="Start",
+                description="Plays the file on Path; with no subscriber it only sets the status",
+            )
+        )
+        self.add(EXEC.as_inlet("stop", label="Stop", description="Stops playback"))
         self.add(
             FILE_PATH.as_inlet(
                 "path",
@@ -107,11 +113,19 @@ class FilePlayerNode(BaseNode):
         )
         self.add(
             POOLED[AUDIO_CALLBACK].as_inlet(
-                "callbacks", label="Subscribers", description="Connect to an Audio Event node."
+                "callbacks",
+                label="Subscribers",
+                description="Connect the Listen outlet of each Audio Event to feed",
             )
         )
-        self.add(EXEC.as_outlet("started", label="Started"))
-        self.add(EXEC.as_outlet("stopped", label="Stopped"))
+        self.add(
+            EXEC.as_outlet(
+                "started",
+                label="Started",
+                description="Fires when playback starts, also when already playing",
+            )
+        )
+        self.add(EXEC.as_outlet("stopped", label="Stopped", description="Fires after Stop"))
 
     def post_init(self) -> None:
         self.hb_pump: BlockPump | None = None

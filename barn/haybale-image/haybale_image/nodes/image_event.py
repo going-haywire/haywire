@@ -79,11 +79,33 @@ class ImageEventNode(BaseNode):
         from haybale_image.types.callback import IMAGE_CALLBACK
         from haybale_image.types.image import IMAGE
 
-        self.add(IMAGE_CALLBACK.as_outlet("listen_callback", label="Listen"))
-        self.add(EXEC.as_outlet("frame_ready", label="Frame Ready"))
-        self.add(IMAGE.as_outlet("image", label="Image"))
-        self.add(FLOAT.as_outlet("timestamp", label="Timestamp (s)"))
-        self.add(INT.as_outlet("frame_number", label="Frame Number"))
+        self.add(
+            IMAGE_CALLBACK.as_outlet(
+                "listen_callback",
+                label="Listen",
+                description="Connect to the image-callback inlet of an emitter, such as a camera",
+            )
+        )
+        self.add(
+            EXEC.as_outlet(
+                "frame_ready", label="Frame Ready", description="Fires for each image that arrives"
+            )
+        )
+        self.add(IMAGE.as_outlet("image", label="Image", description="The image the emitter sent"))
+        self.add(
+            FLOAT.as_outlet(
+                "timestamp",
+                label="Timestamp (s)",
+                description="Seconds since the emitter started; 0 when it sends none",
+            )
+        )
+        self.add(
+            INT.as_outlet(
+                "frame_number",
+                label="Frame Number",
+                description="The image's count from the emitter; 0 when it sends none",
+            )
+        )
 
     def post_init(self) -> None:
         from haybale_image.types.callback import IMAGE_CALLBACK
