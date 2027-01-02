@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | planned 2027-01-02; decisions answered 2027-01-02 (1 b, 2 a, 3 a, 4 b, 5 a, 6 a) |
+| Status | planned 2027-01-02; decisions answered 2027-01-02 (1 b, 2 a, 3 a, 4 b, 5 a, 6 a); built 2027-01-02 in [PR-7 (docs-review)](https://github.com/going-haywire/haybale-docs-review/pull/7), live check passed in round 1 |
 | Issue | [#683](https://github.com/going-haywire/haywire/issues/683) (S5 of its slices; the last slice closes it) |
 | Design | [2026-12-16-docs-review-editor.md](2026-12-16-docs-review-editor.md), *Slices* S5; *The design, as decided*; round 1, 12 a and 13 a; round 1b, 9.3 a; round 2, 17.2 a, 18.1 a, 18.2 a, 20 a and 21 a |
 | Branch | going-haywire/haybale-docs-review `feat/s5-menu` (the code); core `docs/review-s5` (this plan, the design's table and its *Status*) |
@@ -67,8 +67,10 @@ back as the moved menu, every diff showed only the moved lines, and every move b
 the file byte for byte. On a file built to be awkward (a section comment between the tabs, a
 comment at a section's end, an end-of-line comment, `nav:` followed by other settings), the
 moves back restored 114 of 140. The others share one cause: a section comment never moves, so
-once the first entry of a list leaves, the comment heads the list, and a drop back at the
-first place lands below it.
+an entry dropped into the gap that holds one lands below it, and a move back across such a
+comment can leave the entry on its other side. (This plan first named only the case of a
+comment left heading a list; building S5 showed the rule is wider. A test in the library
+names it.)
 
 ### Writing the menu: `DocsSiteState`
 
@@ -107,8 +109,10 @@ first place lands below it.
   (*Use › How-to*), not by its place, so it survives a move. A refused drop redraws the menu
   as the file is (the row goes back), and a notice says why.
 - **Nothing drags** in a menu with no `nav:` (mkdocs then lists every page; writing a
-  `nav:` would create entries), in a list written in flow style, or while `mkdocs.yml` cannot
-  be read (the menu shows the error, as now).
+  `nav:` would create entries), or while `mkdocs.yml` cannot be read (the menu shows the
+  error, as now). As built, a list written in flow style still shows its grips; a drop into
+  it or out of it is refused with a notice. Hiding those grips would need the menu to know
+  each list's style, one more public attribute.
 - **The watch** (20 a). While the menu is shown (between `on_focus` and `on_blur`) a
   `ui.timer` compares `mkdocs.yml`'s stamp once a second, and `on_focus` compares it at once;
   a change redraws the menu, as above. The same timer takes over S4's look at `HEAD` (every
