@@ -50,8 +50,8 @@ Outputs:
 
 ## Inlets
 
-- **Tick** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
-- **In 0** · `ADD` — Grows a new port from whatever connects to it
+- **Tick** · `AUDIO_EXEC` — Mixes one block; the triggering block sets the output's rate and size
+- **In 0** · `ADD` — Connect a source's audio to add an input with its own Gain and Mute
 
 ## Config
 
@@ -59,8 +59,8 @@ Outputs:
 
 ## Outlets
 
-- **Next** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
-- **Mixed** · `AUDIO` — A block of audio samples. Never saved with the graph.
+- **Next** · `AUDIO_EXEC` — Fires after each mixed block
+- **Mixed** · `AUDIO` — The sum of the unmuted inputs, not limited to ±1
 
 ## Settings
 

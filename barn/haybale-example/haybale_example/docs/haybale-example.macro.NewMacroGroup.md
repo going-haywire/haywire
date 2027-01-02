@@ -4,24 +4,24 @@ TestMacroGroup to see how macros work
 
 ## Inlets
 
-- **Execute** · `EXEC` — Signal for controlling execution flow between nodes
-- **Input 5** · `FLOAT` — Decimal numberer
-- **Input 6** · `FLOAT` — Decimal numberer
-- **Input 7** · `FLOAT` — Decimal numberer
-- **Input 8** · `FLOAT` — Decimal numberer
-- **Input 9** · `FLOAT` — Decimal numberer
-- **Input 0** · `FLOAT` — Decimal numberer
-- **Str 0** · `TEST_STRING` — Text data
+- **Execute** · `EXEC` — Runs the inner group's two Performance Testers, then one more
+- **Input 5** · `FLOAT` — A number fed to the Performance Testers inside
+- **Input 6** · `FLOAT` — A number fed to the Performance Testers inside
+- **Input 7** · `FLOAT` — A number fed to the Performance Testers inside
+- **Input 8** · `FLOAT` — A number fed to the Performance Testers inside
+- **Input 9** · `FLOAT` — A number fed to the Performance Testers inside
+- **Input 0** · `FLOAT` — A number fed to the Performance Testers inside
+- **Str 0** · `TEST_STRING` — Text passed to the Add Port Test probe inside
 
 ## Outlets
 
-- **Trigger** · `EXEC` — Signal for controlling execution flow between nodes
-- **Output 0** · `FLOAT` — Decimal numberer
-- **Output 1** · `FLOAT` — Decimal numberer
-- **Output 2** · `FLOAT` — Decimal numberer
-- **Output 3** · `FLOAT` — Decimal numberer
-- **Output 4** · `FLOAT` — Decimal numberer
-- **Output 9** · `FLOAT` — Decimal numberer
+- **Trigger** · `EXEC` — Fires when the last Performance Tester triggers
+- **Output 0** · `FLOAT` — A number the last Performance Tester passes through
+- **Output 1** · `FLOAT` — A number the last Performance Tester passes through
+- **Output 2** · `FLOAT` — A number the last Performance Tester passes through
+- **Output 3** · `FLOAT` — A number the last Performance Tester passes through
+- **Output 4** · `FLOAT` — A number the last Performance Tester passes through
+- **Output 9** · `FLOAT` — A number the last Performance Tester passes through
 
 ## Reference
 

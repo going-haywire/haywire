@@ -50,8 +50,8 @@ class TickEmitNode(BaseNode):
         from haybale_core.types import POOLED
 
         # Control inputs
-        self.add(EXEC.as_inlet("start", label="Start"))
-        self.add(EXEC.as_inlet("stop", label="Stop"))
+        self.add(EXEC.as_inlet("start", label="Start", description="Starts emitting ticks at Target FPS"))
+        self.add(EXEC.as_inlet("stop", label="Stop", description="Stops the ticks"))
 
         # Configuration
         self.add(
@@ -59,17 +59,27 @@ class TickEmitNode(BaseNode):
                 "target_fps",
                 default=60.0,
                 label="Target FPS",
-                description="Targeted Frames per second - needs a start signal to be applied",
+                description="Ticks per second; a change applies at the next Start",
                 widget=NumberWidget.config(properties={"min": 0.1, "max": 240, "step": 1}),
             )
         )
 
         # Callback inlet — receives listener IDs from connected TickEventNodes
-        self.add(POOLED[CALLBACK].as_inlet("callback_names", label="Trigger"))
+        self.add(
+            POOLED[CALLBACK].as_inlet(
+                "callback_names",
+                label="Trigger",
+                description="Connect the Listen outlet of each Tick Event to run",
+            )
+        )
 
         # Control outputs
-        self.add(EXEC.as_outlet("started", label="Started"))
-        self.add(EXEC.as_outlet("stopped", label="Stopped"))
+        self.add(
+            EXEC.as_outlet(
+                "started", label="Started", description="Fires after Start, also when already ticking"
+            )
+        )
+        self.add(EXEC.as_outlet("stopped", label="Stopped", description="Fires when Stop ended the ticks"))
 
     def post_init(self):
         self._thread: threading.Thread | None = None

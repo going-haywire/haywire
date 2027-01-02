@@ -1,7 +1,7 @@
 """The Ports panel's eye hides and shows a port's row on the node card; its name carries the pin's hover tip.
 
 The expected behaviour is ``NodePortsPanel``'s docstrings (``_render_visibility``, ``_toggle_hidden``,
-``_render_port_header``, ``_own_description``) and ``Editor.set_port_hidden``'s:
+``_render_port_header``, ``_own_descriptions``) and ``Editor.set_port_hidden``'s:
 
 - the eye flips the port's ``hidden`` as one undo step, and shows the state it set: open while the
   row shows, closed while it is hidden (two flips in a row may share one step: the history groups

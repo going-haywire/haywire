@@ -11,25 +11,25 @@ the run ends and `processed` gives the number of steps run.
 
 ## Inlets
 
-- **Execution Signal** · `EXEC` — Signal for controlling execution flow between nodes
-- **Jobs** · `INT` — Whole number
-- **Steps per job** · `INT` — Whole number
-- **Step (ms)** · `FLOAT` — Decimal number
+- **Run** · `EXEC` — Runs the simulated jobs, then the finishing stage
+- **Jobs** · `INT` — Number of jobs to run; below 0 counts as 0
+- **Steps per job** · `INT` — Steps in each job; below 0 counts as 0
+- **Step (ms)** · `FLOAT` — How long each step sleeps, in milliseconds
 
 ## Config
 
-- **Progress** · `PROGRESS`
-- **Job** · `PROGRESS`
+- **Progress** · `PROGRESS` — Progress bar: empty while the node is idle, else how far it is and what it is doing
+- **Job** · `PROGRESS` — Job bar: empty while the node is idle, else how far it is and what it is doing
 
 ## Outlets
 
-- **Execution Signal** · `EXEC` — Signal for controlling execution flow between nodes
-- **Processed** · `INT` — Whole number
+- **Done** · `EXEC` — Fires when the run ends
+- **Processed** · `INT` — Number of steps the run took
 
 ## Settings
 
-- **Progress** (progress) · default `PROGRESS(active=False, fraction=None, label='')`
-- **Job** (progress) · default `PROGRESS(active=False, fraction=None, label='')`
+- **Progress** (progress) · default `PROGRESS(active=False, fraction=None, label='')` — Progress bar: empty while the node is idle, else how far it is and what it is doing
+- **Job** (progress) · default `PROGRESS(active=False, fraction=None, label='')` — Job bar: empty while the node is idle, else how far it is and what it is doing
 
 ## Reference
 

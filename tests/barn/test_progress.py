@@ -10,8 +10,10 @@ from haywire.barn.builtin import progress as progress_module
 from haywire.barn.builtin.progress import ProgressSettings, progress_field
 from haywire.barn.builtin.types import INT, PROGRESS
 from haywire.core.di.test_config import create_test_settings_registry
+from haywire.core.node.inspector import own_description
 from haywire.core.settings import setting
 from haywire.core.types.enums import PortType
+from tests.conftest import make_node
 
 pytestmark = pytest.mark.unit
 
@@ -212,3 +214,13 @@ def test_node_gets_a_config_port_per_bar(library_system):
             assert sub.get_value().label == "loading"
     assert main.get_value() == PROGRESS()
     assert sub.get_value() == PROGRESS()
+
+
+def test_a_bar_declared_without_a_description_has_one_of_its_own(graph_with_library_system):
+    """So no node has to write one for its bar (issue #777).
+
+    Loop Array declares ``progress_field("Progress")``, with no description.
+    """
+    wrapper = make_node(graph_with_library_system, "haybale-core:node:LoopArrayNode")
+
+    assert own_description(wrapper.node.ports["progress.main"])

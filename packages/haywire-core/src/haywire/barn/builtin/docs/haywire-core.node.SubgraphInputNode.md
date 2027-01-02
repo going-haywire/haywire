@@ -14,7 +14,7 @@ more — so a Subgraph can gain an input at any time.
 
 ## Outlets
 
-- **add** · `ADD` — Grows a new port from whatever connects to it
+- **add** · `ADD` — Link an interior inlet here to give the Graph-node an inlet of its type
 
 ## Reference
 

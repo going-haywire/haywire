@@ -72,6 +72,41 @@ inlet has no `on_change`. A write to a config port, and an own write to an inlet
 `on_change` (the handler runs instead), leave the node's last result as it is
 ([the rule](../components/nodes/node-canon.md#rules)).
 
+## Describing a port
+
+A port's description is what a user reads on its pin's hover tip, in the Ports panel and
+on the node's page, and what an agent reads before it wires the port. Without
+`description=` a port takes its type's ("Text data", "Whole number"), which every port of
+that type repeats and which says nothing about this node.
+
+- **Every port a node declares has a description of its own**, ports added at runtime
+  included: never empty, never its type's default.
+- **It says what the value means on this node:** the meaning and, where they apply, the
+  unit, the range and what empty, `None` or 0 means. An EXEC inlet says what running it
+  does, an EXEC outlet when it fires; a callback port what it connects to.
+- **One short sentence in sentence case, no final period**, about 80 characters at most for
+  an inlet or outlet; a config port may take more. A longer explanation goes in the node's
+  docstring.
+
+```python
+self.add(EXEC.as_inlet("exec", description="Writes the image to the path"))
+self.add(FLOAT.as_inlet("threshold", default=0.5, description="Smallest score kept, from 0 to 1"))
+self.add(EXEC.as_outlet("done", description="Fires once the file is written"))
+```
+
+A progress bar's port, which [`ProgressSettings`](../reference/api/ProgressSettings.md)
+adds, comes with a description that names the bar; give `progress_field()` a
+`description=` only to say more.
+
+**The check.** The coverage report at the end of every `haywire docs` run lists, one line
+per node or macro, the ports without a description of their own, hidden ones included. It
+is a report and never fails a run; a library in `[tool.haywire.docs].coverage_exempt`
+reports none, and neither does a node template:
+
+```text
+haybale-core:node:PrintNode: ports without a description of their own: `exec`, `done`, `message`
+```
+
 ## In the worker
 
 ```python

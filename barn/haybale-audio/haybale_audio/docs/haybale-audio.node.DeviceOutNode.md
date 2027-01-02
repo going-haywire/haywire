@@ -83,8 +83,8 @@ Outputs:
 
 ## Inlets
 
-- **Write** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
-- **Stop** · `EXEC` — Signal for controlling execution flow between nodes
+- **Write** · `AUDIO_EXEC` — Queues the block on Audio for the device, opening it if closed
+- **Stop** · `EXEC` — Closes the device; the next Write opens it again
 - **Audio** · `AUDIO` — Block to play
 
 ## Config
@@ -93,8 +93,8 @@ Outputs:
 
 ## Outlets
 
-- **Next** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
-- **Depth** · `INT` — Whole number
+- **Next** · `AUDIO_EXEC` — Fires after each queued block
+- **Depth** · `INT` — Frames queued for the device, written every 0.5 s
 
 ## Settings
 

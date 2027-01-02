@@ -27,7 +27,7 @@ For Each File → Load Image → Image Info
 
 ## Config
 
-- **Loading** · `PROGRESS`
+- **Loading** · `PROGRESS` — Loading bar: empty while the node is idle, else how far it is and what it is doing
 
 ## Outlets
 
@@ -35,7 +35,7 @@ For Each File → Load Image → Image Info
 
 ## Settings
 
-- **Loading** (progress) · default `PROGRESS(active=False, fraction=None, label='')`
+- **Loading** (progress) · default `PROGRESS(active=False, fraction=None, label='')` — Loading bar: empty while the node is idle, else how far it is and what it is doing
 
 ## Reference
 

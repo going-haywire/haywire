@@ -17,9 +17,9 @@ Outputs:
 
 ## Outlets
 
-- **Listen** · `CALLBACK` — Signal for callback execution between nodes
-- **Execute** · `EXEC` — Signal for controlling execution flow between nodes
-- **Delta Time** · `FLOAT` — Decimal number
+- **Listen** · `CALLBACK` — Connect to the Trigger inlet of a Tick Emit or a Run Button
+- **Execute** · `EXEC` — Fires on each trigger from the emitter
+- **Delta Time** · `FLOAT` — Seconds since the emitter's previous trigger; 0.016 when it sends none
 
 ## Settings
 

@@ -49,16 +49,26 @@ class CallbackEmitNode(BaseNode):
         from haybale_core.types import POOLED
 
         # Control input
-        self.add(EXEC.as_inlet("execute", label="Execute"))
+        self.add(
+            EXEC.as_inlet(
+                "execute", label="Execute", description="Emits the callback with Payload, then fires Then"
+            )
+        )
 
         # Config for callback name
-        with self.fold("Custom Name", default=False, on_change="redraw"):
+        with self.fold(
+            "Custom Name",
+            default=False,
+            on_change="redraw",
+            description="Open to emit to a callback name instead of the Trigger edges",
+        ):
             # Config for callback name
             self.add(
                 STRING.as_config(
                     "custom_callback_name",
                     default="my_callback",
                     label="Callback Name",
+                    description="Name to emit to while Custom Name is open",
                     widget=TextWidget.config(),
                 )
             )
@@ -67,18 +77,32 @@ class CallbackEmitNode(BaseNode):
             BOOL.as_inlet(
                 "sequential_mode",
                 label="Sequential",
-                description="Sequential Mode - if multiple callbacks, emit in sequence",
+                description="Emit to one Trigger edge per run, in turn, instead of to all",
                 default=False,
                 widget=ToggleWidget.config(),
             )
         )
 
-        self.add(FLOAT.as_inlet("payload", use_mode="optional", label="Payload"))
+        self.add(
+            FLOAT.as_inlet(
+                "payload",
+                use_mode="optional",
+                label="Payload",
+                description="Number sent with the callback, under the key value",
+            )
+        )
 
-        self.add(POOLED[CALLBACK].as_inlet("edge_callback", label="Trigger", on_change="printout"))
+        self.add(
+            POOLED[CALLBACK].as_inlet(
+                "edge_callback",
+                label="Trigger",
+                description="Connect the Listen outlet of each Callback Event to run",
+                on_change="printout",
+            )
+        )
 
         # Control output
-        self.add(EXEC.as_outlet("exec", label="Then"))
+        self.add(EXEC.as_outlet("exec", label="Then", description="Fires once the callback is emitted"))
 
     def post_init(self):
         self.callback_index = 0

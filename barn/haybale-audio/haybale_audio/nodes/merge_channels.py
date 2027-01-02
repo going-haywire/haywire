@@ -30,8 +30,19 @@ class MergeChannelsNode(BaseNode):
     def init(self) -> None:
         from haybale_audio.types.audio import AUDIO
 
-        self.add(ADD[AUDIO].as_inlet(id=f"{_PREFIX}0", label="In 0", on_connect="hb_resolve"))
-        self.add(AUDIO.as_outlet("merged", label="Merged"))
+        self.add(
+            ADD[AUDIO].as_inlet(
+                id=f"{_PREFIX}0",
+                label="In 0",
+                description="Connect an audio output to add its channels as a new input",
+                on_connect="hb_resolve",
+            )
+        )
+        self.add(
+            AUDIO.as_outlet(
+                "merged", label="Merged", description="The inputs' channels joined in input order"
+            )
+        )
 
     def hb_resolve(self, port, edge_wrapper) -> None:
         """Turn the open input into an audio input and add a new open one below it."""
@@ -42,12 +53,22 @@ class MergeChannelsNode(BaseNode):
 
         index = int(port.id[len(_PREFIX) :])
         with self.rejig(include=[port.id]):
-            self.add(AUDIO.as_inlet(id=port.id, label=f"In {index}", origin=PortOrigin.RESOLVED))
+            self.add(
+                AUDIO.as_inlet(
+                    id=port.id,
+                    label=f"In {index}",
+                    description="A block whose channels join the output; skipped when empty",
+                    origin=PortOrigin.RESOLVED,
+                )
+            )
         # Indices are never reused: a port id is part of the id of every edge attached to it.
         next_index = max(self._indices()) + 1
         self.add(
             ADD[AUDIO].as_inlet(
-                id=f"{_PREFIX}{next_index}", label=f"In {next_index}", on_connect="hb_resolve"
+                id=f"{_PREFIX}{next_index}",
+                label=f"In {next_index}",
+                description="Connect an audio output to add its channels as a new input",
+                on_connect="hb_resolve",
             )
         )
 

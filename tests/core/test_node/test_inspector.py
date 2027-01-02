@@ -140,3 +140,27 @@ def test_auto_wiring_takes_a_slot_that_takes_any_array_for_an_array_of_any_items
     files = ("haybale-core:type:ARRAY", "haywire-core:type:FILE_PATH")
 
     assert steps.port_taking("outlet", _DATA, files) == "array"
+
+
+@pytest.mark.integration
+@pytest.mark.core
+@pytest.mark.parametrize(
+    ("description", "own"),
+    [
+        pytest.param("How strict the filter is", True, id="written-for-the-port"),
+        pytest.param(None, False, id="taken-from-the-type"),
+        pytest.param("", False, id="empty"),
+    ],
+)
+def test_a_port_tells_whether_its_description_is_its_own(graph_with_library_system, description, own):
+    """What ``haywire docs`` reports a port by (issue #777): its type's description is not its own."""
+    from haywire.barn.builtin.types import FLOAT
+
+    wrapper = make_node(graph_with_library_system, "haybale-testing:node:AddFloatProbeNode")
+    kwargs = {} if description is None else {"description": description}
+    with wrapper.node.rejig():
+        wrapper.node.add(FLOAT.as_inlet("probe", **kwargs))
+
+    (port,) = [p for p in NodeInstanceInspector(wrapper.node).ports() if p.id == "probe"]
+
+    assert port.has_own_description is own

@@ -26,11 +26,11 @@ Outputs:
 
 ## Outlets
 
-- **Listen** · `AUDIO_CALLBACK` — Subscription for emitters that deliver audio blocks
-- **Block Ready** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
-- **Audio** · `AUDIO` — A block of audio samples. Never saved with the graph.
-- **Timestamp (s)** · `FLOAT` — Decimal number
-- **Block Number** · `INT` — Whole number
+- **Listen** · `AUDIO_CALLBACK` — Connect to the audio-callback inlet of an emitter, such as Device In
+- **Block Ready** · `AUDIO_EXEC` — Fires for each block; starts the audio flow
+- **Audio** · `AUDIO` — The block the emitter sent
+- **Timestamp (s)** · `FLOAT` — Seconds since the emitter started; 0 when it sends none
+- **Block Number** · `INT` — The block's count from the emitter; 0 when it sends none
 
 ## Settings
 

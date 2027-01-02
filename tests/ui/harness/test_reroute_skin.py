@@ -119,7 +119,9 @@ def test_pins_follow_the_borders_when_resized(page: Page, harness):
         _assert_pins_on_edges(now, "after resize")
         return True
 
-    wait_until(page, grown_with_its_pins)
+    assert wait_until(page, grown_with_its_pins), (
+        f"card did not grow: before={before['card']} after={_geometry(page, nid)['card']}"
+    )
     after = _geometry(page, nid)
 
     assert after["card"]["width"] > before["card"]["width"] + 40, (

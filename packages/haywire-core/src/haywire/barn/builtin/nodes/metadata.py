@@ -69,11 +69,23 @@ class BaseMetadataNode(BaseNode):
         for entry in self.stamp_fields().entries:
             type_cls = _resolve(entry)
             if type_cls is not None:
-                self.add(type_cls.as_inlet(f"{entry.key}_in", label=entry.key))
+                self.add(
+                    type_cls.as_inlet(
+                        f"{entry.key}_in",
+                        label=entry.key,
+                        description=f"The value to stamp as the field {entry.key}",
+                    )
+                )
         for entry in self.read_fields().entries:
             type_cls = _resolve(entry)
             if type_cls is not None:
-                self.add(type_cls.as_outlet(f"{entry.key}_out", label=entry.key))
+                self.add(
+                    type_cls.as_outlet(
+                        f"{entry.key}_out",
+                        label=entry.key,
+                        description=f"The carrier's field {entry.key}; the type's default if missing",
+                    )
+                )
 
     def hb_carrier_connected(self, port: Any, edge_wrapper: Any) -> None:
         """Make the carrier outlet the type of what just connected to the carrier inlet."""

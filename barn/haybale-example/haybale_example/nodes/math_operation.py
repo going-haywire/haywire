@@ -27,14 +27,35 @@ class MathOperationNode(BaseNode):
             MATH_OPERATION.as_inlet(
                 id="operator",
                 label="Operator",
+                description="The operation applied to Value A and Value B",
             )
         )
 
-        self.add(FLOAT.as_inlet(id="value_a", label="Value A", widget=NumberWidget.config(), default=0.0))
+        self.add(
+            FLOAT.as_inlet(
+                id="value_a",
+                label="Value A",
+                description="The first operand",
+                widget=NumberWidget.config(),
+                default=0.0,
+            )
+        )
 
-        self.add(FLOAT.as_inlet(id="value_b", label="Value B", widget=NumberWidget.config(), default=0.0))
+        self.add(
+            FLOAT.as_inlet(
+                id="value_b",
+                label="Value B",
+                description="The second operand; dividing by 0 gives 0",
+                widget=NumberWidget.config(),
+                default=0.0,
+            )
+        )
 
-        self.add(FLOAT.as_outlet(id="result", label="Result"))
+        self.add(
+            FLOAT.as_outlet(
+                id="result", label="Result", description="Value A and Value B combined by Operator"
+            )
+        )
 
     # --8<-- [start:math_op_worker]
     def worker(self, context: ExecutionContext, value_a: float, value_b: float, operator: str) -> str | None:

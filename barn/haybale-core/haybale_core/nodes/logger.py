@@ -25,14 +25,18 @@ class LoggerNode(BaseNode):
 
     def init(self):
         # Control flow
-        self.add(EXEC.as_inlet("exec"))
-        self.add(EXEC.as_outlet("done"))
+        self.add(
+            EXEC.as_inlet(
+                "exec", label="Run", description="Logs Prepend followed by Message at the chosen severity"
+            )
+        )
+        self.add(EXEC.as_outlet("done", label="Done", description="Fires once the message is logged"))
 
         self.add(
             STRING.as_config(
                 "severity",
                 label="Severity",
-                description="Log level this message is emitted at.",
+                description="Log level the message is logged at",
                 widget=MenuWidget.config(properties={"options": _SEVERITIES}),
                 default="INFO",
             )
@@ -41,12 +45,16 @@ class LoggerNode(BaseNode):
         # Data input
         self.add(
             STRING.as_inlet(
-                "prepend", label="Prepend", default="My Message to you:", widget=TextWidget.config()
+                "prepend",
+                label="Prepend",
+                description="Text put before Message, with no space between",
+                default="My Message to you:",
+                widget=TextWidget.config(),
             )
         )
 
         # Data input
-        self.add(STRING.as_inlet("message", default="Hello, World!"))
+        self.add(STRING.as_inlet("message", description="The text to log", default="Hello, World!"))
 
     def worker(self, context: ExecutionContext, prepend: str) -> str | None:
         message = self.value("message")

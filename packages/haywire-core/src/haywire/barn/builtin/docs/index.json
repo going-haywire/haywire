@@ -141,6 +141,58 @@
         }
       ]
     },
+    "haywire-core:node:ControlNodeTemplate": {
+      "ports": [
+        {
+          "data_type": [
+            "haywire-core:type:EXEC"
+          ],
+          "direction": "inlet",
+          "hidden": false,
+          "id": "execute",
+          "type": [
+            "haywire-core:type:EXEC"
+          ],
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:FLOAT"
+          ],
+          "direction": "inlet",
+          "hidden": false,
+          "id": "x",
+          "type": [
+            "haywire-core:type:FLOAT"
+          ],
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:EXEC"
+          ],
+          "direction": "outlet",
+          "hidden": false,
+          "id": "exec",
+          "type": [
+            "haywire-core:type:EXEC"
+          ],
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:FLOAT"
+          ],
+          "direction": "outlet",
+          "hidden": false,
+          "id": "result",
+          "type": [
+            "haywire-core:type:FLOAT"
+          ],
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
     "haywire-core:node:DataNodeTemplate": {
       "ports": [
         {

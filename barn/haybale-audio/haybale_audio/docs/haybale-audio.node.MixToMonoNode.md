@@ -8,11 +8,11 @@ Averaging keeps the level of a stereo pair that carries the same signal on both 
 
 ## Inlets
 
-- **Audio** · `AUDIO` — A block of audio samples. Never saved with the graph.
+- **Audio** · `AUDIO` — The block to mix down
 
 ## Outlets
 
-- **Mono** · `AUDIO` — A block of audio samples. Never saved with the graph.
+- **Mono** · `AUDIO` — One channel, the average of the input's channels
 
 ## Reference
 

@@ -76,11 +76,15 @@ def setup(dst_library):
 
 
 def _watcher(registry, identity, path: Path, event_type, until) -> threading.Thread:
-    """Dispatch ``event_type`` for ``path`` once ``until()`` holds, from another thread."""
+    """Dispatch ``event_type`` for ``path`` once ``until()`` holds, from another thread.
+
+    If it never holds, nothing is dispatched: the tool's own wait for the registration runs
+    out, and the test's assertions on what the tool reports fail.
+    """
 
     def _run():
-        wait_until(until, timeout_s=60)  # on timeout the dispatch still goes out; the tool reports it
-        registry.event_dispatcher(FileChangeEvent(str(path), event_type, identity, time.time()))
+        if wait_until(until, timeout_s=60):
+            registry.event_dispatcher(FileChangeEvent(str(path), event_type, identity, time.time()))
 
     thread = threading.Thread(target=_run)
     thread.start()

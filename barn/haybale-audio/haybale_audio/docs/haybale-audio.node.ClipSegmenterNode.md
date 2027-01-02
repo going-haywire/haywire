@@ -43,10 +43,10 @@ Outputs:
 
 ## Inlets
 
-- **Add** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **Add** · `AUDIO_EXEC` — Listens to the block on Audio; wire an Audio Event's Block Ready
 - **Cut** · `EXEC` — End the open segment now and send it
 - **Audio** · `AUDIO` — Block to listen to
-- **Subscribers** · `POOLED` — Connect to the Clip Event nodes that get the clips.
+- **Subscribers** · `POOLED` — Connect the Listen outlet of each Clip Event that gets the clips
 
 ## Config
 
@@ -54,7 +54,7 @@ Outputs:
 
 ## Outlets
 
-- **Next** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **Next** · `AUDIO_EXEC` — Fires after each block Add took
 
 ## Settings
 

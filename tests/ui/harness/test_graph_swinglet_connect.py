@@ -229,9 +229,10 @@ def _canvas_menu_pending_dir(page: Page, harness, held: str) -> str:
     )
     page.mouse.move(empty["x"], empty["y"])
     page.mouse.click(empty["x"], empty["y"], button="right")
-    wait_until(page, lambda: any("contextMenuCanvas" in f for f in sent))
+    assert wait_until(page, lambda: any("contextMenuCanvas" in f for f in sent)), (
+        "no contextMenuCanvas frame was sent"
+    )
     events = [json.loads(json.loads(f[2:])[1]["args"][0]) for f in sent if "contextMenuCanvas" in f]
-    assert events, "no contextMenuCanvas frame was sent"
     return events[-1]["data"]["pendingPinDir"]
 
 

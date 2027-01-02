@@ -138,10 +138,27 @@ class AudioMixerNode(BaseNode):
         from haybale_audio.types.audio import AUDIO
         from haybale_audio.types.audio_exec import AUDIO_EXEC
 
-        self.add(AUDIO_EXEC.as_inlet("tick", label="Tick"))
-        self.add(ADD[AUDIO].as_inlet(id=f"{_PREFIX}0", label="In 0", on_connect="hb_resolve"))
-        self.add(AUDIO_EXEC.as_outlet("next", label="Next"))
-        self.add(AUDIO.as_outlet("mixed", label="Mixed"))
+        self.add(
+            AUDIO_EXEC.as_inlet(
+                "tick",
+                label="Tick",
+                description="Mixes one block; the triggering block sets the output's rate and size",
+            )
+        )
+        self.add(
+            ADD[AUDIO].as_inlet(
+                id=f"{_PREFIX}0",
+                label="In 0",
+                description="Connect a source's audio to add an input with its own Gain and Mute",
+                on_connect="hb_resolve",
+            )
+        )
+        self.add(AUDIO_EXEC.as_outlet("next", label="Next", description="Fires after each mixed block"))
+        self.add(
+            AUDIO.as_outlet(
+                "mixed", label="Mixed", description="The sum of the unmuted inputs, not limited to ±1"
+            )
+        )
 
     def post_init(self) -> None:
         self.hb_lock = threading.Lock()
@@ -177,13 +194,32 @@ class AudioMixerNode(BaseNode):
         index = int(port.id[len(_PREFIX) :])
         self._collecting_input(index)
         owned = {"origin": PortOrigin.RESOLVED, "owner": port.id}
-        self.add(FLOAT.as_inlet(f"gain_{index}", label=f"Gain {index}", default=1.0, **owned))
-        self.add(BOOL.as_inlet(f"mute_{index}", label=f"Mute {index}", default=False, **owned))
+        self.add(
+            FLOAT.as_inlet(
+                f"gain_{index}",
+                label=f"Gain {index}",
+                description=f"Factor In {index} is scaled by; 1 leaves it unchanged",
+                default=1.0,
+                **owned,
+            )
+        )
+        self.add(
+            BOOL.as_inlet(
+                f"mute_{index}",
+                label=f"Mute {index}",
+                description=f"Leaves In {index} out of the mix while on",
+                default=False,
+                **owned,
+            )
+        )
         # Indices are never reused: a port id is part of the id of every edge attached to it.
         next_index = max(self._indices()) + 1
         self.add(
             ADD[AUDIO].as_inlet(
-                id=f"{_PREFIX}{next_index}", label=f"In {next_index}", on_connect="hb_resolve"
+                id=f"{_PREFIX}{next_index}",
+                label=f"In {next_index}",
+                description="Connect a source's audio to add an input with its own Gain and Mute",
+                on_connect="hb_resolve",
             )
         )
 
@@ -380,6 +416,7 @@ class AudioMixerNode(BaseNode):
                 DRAIN[AUDIO].as_inlet(
                     id=port_id,
                     label=f"In {index}",
+                    description="Audio from one source, collected until the next Tick",
                     origin=PortOrigin.RESOLVED,
                     default={"max_len": _INPUT_BLOCKS},
                 )

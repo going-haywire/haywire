@@ -54,7 +54,7 @@ or it is a file) is reported as an error.
   [abc] one of a, b or c  
   Upper and lower case match alike;   
   empty matches every file
-- **Progress** · `PROGRESS`
+- **Progress** · `PROGRESS` — Progress bar: empty while the node is idle, else how far it is and what it is doing
 
 ## Outlets
 
@@ -82,7 +82,7 @@ or it is a file) is reported as an error.
 - **Limit** (listing) · default `0` — Only the first files, in name order; 0 takes all
 - **Total** (listing) · default `0` — Number of files found
 - **On Error** (errors) · default `'continue'` — After a failed iteration: continue with the next one, or stop
-- **Progress** (progress) · default `PROGRESS(active=False, fraction=None, label='')`
+- **Progress** (progress) · default `PROGRESS(active=False, fraction=None, label='')` — Progress bar: empty while the node is idle, else how far it is and what it is doing
 
 ## Reference
 

@@ -8,13 +8,13 @@ Applies the chosen operation to Value A and Value B; division by zero gives 0.0.
 
 ## Inlets
 
-- **Operator** · `MATH_OPERATION` — Simple mathematical operations for one or two float values
-- **Value A** · `FLOAT` — Decimal number
-- **Value B** · `FLOAT` — Decimal number
+- **Operator** · `MATH_OPERATION` — The operation applied to Value A and Value B
+- **Value A** · `FLOAT` — The first operand
+- **Value B** · `FLOAT` — The second operand; dividing by 0 gives 0
 
 ## Outlets
 
-- **Result** · `FLOAT` — Decimal number
+- **Result** · `FLOAT` — Value A and Value B combined by Operator
 
 ## Reference
 

@@ -221,11 +221,11 @@ def test_gadget_follows_node_drag(page: Page, harness):
     page.mouse.down()
     page.mouse.move(box["sx"] + 30 + 80, box["sy"] + 14 + 50, steps=6)
     page.mouse.up()
-    wait_until(
+    assert wait_until(
         page,
         lambda: _slot_box(page, nid)["sx"] > n_before["sx"] + 40
         and abs((gadget_box()["x"] - g_before["x"]) - (_slot_box(page, nid)["sx"] - n_before["sx"])) < 3.0,
-    )
+    ), f"the node and its gadget did not move together: node {n_before} -> {_slot_box(page, nid)}"
 
     n_after = _slot_box(page, nid)
     assert n_after["sx"] > n_before["sx"] + 40, f"node did not move: {n_before} -> {n_after}"
@@ -257,11 +257,11 @@ def test_drag_right_grip_sets_width_minimum(page: Page, harness):
     page.mouse.move(gx + 60, gy, steps=5)
     page.mouse.up()
     # commit → set_property → subscriber restyles slot
-    wait_until(
+    assert wait_until(
         page,
         lambda: "min-width" in _slot_style(page, nid)
         and _slot_box(page, nid)["width"] > before["width"] + 20,
-    )
+    ), f"right-grip drag did not widen the slot: before={before} after={_slot_box(page, nid)}"
 
     after = _slot_box(page, nid)
     assert after["width"] > before["width"] + 20, (

@@ -82,8 +82,18 @@ class CollectClipNode(BaseNode):
         from haybale_audio.types.audio_clip import AUDIO_CLIP
         from haybale_audio.types.audio_exec import AUDIO_EXEC
 
-        self.add(AUDIO_EXEC.as_inlet("add", label="Add"))
-        self.add(EXEC.as_inlet("stop", label="Stop"))
+        self.add(
+            AUDIO_EXEC.as_inlet(
+                "add",
+                label="Add",
+                description="Appends the block on Audio; wire an Audio Event's Block Ready",
+            )
+        )
+        self.add(
+            EXEC.as_inlet(
+                "stop", label="Stop", description="Sends the gathered audio on Clip and starts a new clip"
+            )
+        )
         self.add(AUDIO.as_inlet("audio", label="Audio", description="Block to append"))
         self.add(
             FLOAT.as_config(
@@ -93,7 +103,7 @@ class CollectClipNode(BaseNode):
                 description="Longest clip kept; later blocks are dropped",
             )
         )
-        self.add(AUDIO_EXEC.as_outlet("next", label="Next"))
+        self.add(AUDIO_EXEC.as_outlet("next", label="Next", description="Fires after each block Add took"))
         self.add(EXEC.as_outlet("done", label="Done", description="Runs after Stop, once Clip is set"))
         self.add(AUDIO_CLIP.as_outlet("clip", label="Clip", description="The gathered audio"))
         self.add(FLOAT.as_outlet("seconds", label="Seconds", description="Length of the clip so far"))

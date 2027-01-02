@@ -188,7 +188,7 @@ def test_a_large_body_is_written_as_it_arrives(env, http_server, app):
     ]
     messages.append({"type": "http.request", "body": b"", "more_body": False})
     _call(app, route.url, messages)
-    wait_until(lambda: upload_job(env).state == "done")
+    assert wait_until(lambda: upload_job(env).state == "done"), upload_job(env).error
     assert upload_job(env).done_bytes == len(data)
 
 

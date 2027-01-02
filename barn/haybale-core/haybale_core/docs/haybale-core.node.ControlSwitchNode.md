@@ -6,19 +6,19 @@ Triggered when execution is switching control flow based on condition.
 
 ## Inlets
 
-- **Execute** · `EXEC` — Signal for controlling execution flow between nodes
-- **Compare** · `INT` — Whole number
-- **With** · `INT` — Whole number
+- **Execute** · `EXEC` — Compares Compare with With and fires True or False
+- **Compare** · `INT` — The value tested
+- **With** · `INT` — The value Compare is tested against
 
 ## Config
 
-- **Data Type** · `STRING`
-- **Condition** · `STRING` — set form of comparison
+- **Data Type** · `STRING` — Type of the two values compared; changing it rebuilds Compare and With
+- **Condition** · `STRING` — How Compare is tested against With
 
 ## Outlets
 
-- **True** · `EXEC` — Signal for controlling execution flow between nodes
-- **False** · `EXEC` — Signal for controlling execution flow between nodes
+- **True** · `EXEC` — Fires when the comparison holds
+- **False** · `EXEC` — Fires when the comparison fails
 
 ## Reference
 

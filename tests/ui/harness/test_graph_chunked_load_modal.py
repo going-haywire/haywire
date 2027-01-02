@@ -145,6 +145,6 @@ def test_parked_edges_are_drawn_once_their_nodes_are_on_screen(page: Page, harne
             ._zoomPanControls.fitToContent()""",
         _PARKED_CANVAS,
     )
-    wait_until(page, lambda: _edges_on_screen(page) == _PARKED_NODES - 1, timeout=10_000)
-
-    assert _edges_on_screen(page) == _PARKED_NODES - 1
+    assert wait_until(page, lambda: _edges_on_screen(page) == _PARKED_NODES - 1, timeout=10_000), (
+        f"{_edges_on_screen(page)} edges on screen, not {_PARKED_NODES - 1}"
+    )

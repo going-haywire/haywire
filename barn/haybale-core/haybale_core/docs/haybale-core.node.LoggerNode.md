@@ -9,17 +9,17 @@ by setting the `severity` config property. The message is prepended with a user-
 
 ## Inlets
 
-- **Execution Signal** · `EXEC` — Signal for controlling execution flow between nodes
-- **Prepend** · `STRING` — Text data
-- **String** · `STRING` — Text data
+- **Run** · `EXEC` — Logs Prepend followed by Message at the chosen severity
+- **Prepend** · `STRING` — Text put before Message, with no space between
+- **String** · `STRING` — The text to log
 
 ## Config
 
-- **Severity** · `STRING` — Log level this message is emitted at.
+- **Severity** · `STRING` — Log level the message is logged at
 
 ## Outlets
 
-- **Execution Signal** · `EXEC` — Signal for controlling execution flow between nodes
+- **Done** · `EXEC` — Fires once the message is logged
 
 ## Reference
 

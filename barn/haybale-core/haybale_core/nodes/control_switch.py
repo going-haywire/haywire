@@ -44,21 +44,25 @@ class ControlSwitchNode(BaseNode):
     def init(self):
         # Control output
 
-        self.add(EXEC.as_inlet("exec", label="Execute"))
+        self.add(
+            EXEC.as_inlet(
+                "exec", label="Execute", description="Compares Compare with With and fires True or False"
+            )
+        )
 
         self.add(
             STRING.as_config(
                 "DataType",
                 label="Data Type",
-                description="",
+                description="Type of the two values compared; changing it rebuilds Compare and With",
                 widget=MenuWidget.config(properties={"options": ["int", "float", "string"]}),
                 default="int",
                 on_change="hb_change",
             )
         )
 
-        self.add(EXEC.as_outlet("true", label="True"))
-        self.add(EXEC.as_outlet("false", label="False"))
+        self.add(EXEC.as_outlet("true", label="True", description="Fires when the comparison holds"))
+        self.add(EXEC.as_outlet("false", label="False", description="Fires when the comparison fails"))
 
     def post_init(self):
         self.hb_change()
@@ -70,36 +74,71 @@ class ControlSwitchNode(BaseNode):
                     STRING.as_config(
                         "condition",
                         label="Condition",
-                        description="set form of comparison",
+                        description="How Compare is tested against With",
                         widget=MenuWidget.config(properties={"options": [">", ">=", "==", "<", "<=", "!="]}),
                         default="==",
                     )
                 )
-                self.add(INT.as_inlet("compare", label="Compare", widget=NumberWidget.config()))
-                self.add(INT.as_inlet("with", label="With", widget=NumberWidget.config()))
+                self.add(
+                    INT.as_inlet(
+                        "compare",
+                        label="Compare",
+                        description="The value tested",
+                        widget=NumberWidget.config(),
+                    )
+                )
+                self.add(
+                    INT.as_inlet(
+                        "with",
+                        label="With",
+                        description="The value Compare is tested against",
+                        widget=NumberWidget.config(),
+                    )
+                )
             elif self.value("DataType") == "float":
                 self.add(
                     STRING.as_config(
                         "condition",
                         label="Condition",
-                        description="set form of comparison",
+                        description="How Compare is tested against With",
                         widget=MenuWidget.config(properties={"options": [">", ">=", "==", "<", "<=", "!="]}),
                         default="==",
                     )
                 )
-                self.add(FLOAT.as_inlet("compare", label="Compare", widget=NumberWidget.config()))
-                self.add(FLOAT.as_inlet("with", label="With", widget=NumberWidget.config()))
+                self.add(
+                    FLOAT.as_inlet(
+                        "compare",
+                        label="Compare",
+                        description="The value tested",
+                        widget=NumberWidget.config(),
+                    )
+                )
+                self.add(
+                    FLOAT.as_inlet(
+                        "with",
+                        label="With",
+                        description="The value Compare is tested against",
+                        widget=NumberWidget.config(),
+                    )
+                )
             else:  # string
                 self.add(
                     STRING.as_config(
                         "condition",
                         label="Condition",
+                        description="Whether Compare must equal With or differ from it",
                         widget=MenuWidget.config(properties={"options": ["==", "!="]}),
                         default="==",
                     )
                 )
-                self.add(STRING.as_inlet("compare", label="Compare", default=""))
-                self.add(STRING.as_inlet("with", label="With", default=""))
+                self.add(
+                    STRING.as_inlet("compare", label="Compare", description="The text tested", default="")
+                )
+                self.add(
+                    STRING.as_inlet(
+                        "with", label="With", description="The text Compare is tested against", default=""
+                    )
+                )
 
     def worker(self, context: ExecutionContext, condition: str) -> str | None:
         data = self.value("compare")

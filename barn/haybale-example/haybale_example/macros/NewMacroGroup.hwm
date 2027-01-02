@@ -21,7 +21,7 @@
               "registry_id": "FLOAT",
               "registry_key": "haywire-core:type:FLOAT",
               "label": "Input 0",
-              "description": "Decimal numberer",
+              "description": "A number fed to the Performance Testers inside",
               "class_name": "FLOAT",
               "module": "haywire.barn.builtin.types.specs",
               "default": {
@@ -48,7 +48,7 @@
               "registry_id": "FLOAT",
               "registry_key": "haywire-core:type:FLOAT",
               "label": "Input 5",
-              "description": "Decimal numberer",
+              "description": "A number fed to the Performance Testers inside",
               "class_name": "FLOAT",
               "module": "haywire.barn.builtin.types.specs",
               "default": {
@@ -75,7 +75,7 @@
               "registry_id": "FLOAT",
               "registry_key": "haywire-core:type:FLOAT",
               "label": "Input 6",
-              "description": "Decimal numberer",
+              "description": "A number fed to the Performance Testers inside",
               "class_name": "FLOAT",
               "module": "haywire.barn.builtin.types.specs",
               "default": {
@@ -102,7 +102,7 @@
               "registry_id": "FLOAT",
               "registry_key": "haywire-core:type:FLOAT",
               "label": "Input 7",
-              "description": "Decimal numberer",
+              "description": "A number fed to the Performance Testers inside",
               "class_name": "FLOAT",
               "module": "haywire.barn.builtin.types.specs",
               "default": {
@@ -129,7 +129,7 @@
               "registry_id": "FLOAT",
               "registry_key": "haywire-core:type:FLOAT",
               "label": "Input 8",
-              "description": "Decimal numberer",
+              "description": "A number fed to the Performance Testers inside",
               "class_name": "FLOAT",
               "module": "haywire.barn.builtin.types.specs",
               "default": {
@@ -156,7 +156,7 @@
               "registry_id": "FLOAT",
               "registry_key": "haywire-core:type:FLOAT",
               "label": "Input 9",
-              "description": "Decimal numberer",
+              "description": "A number fed to the Performance Testers inside",
               "class_name": "FLOAT",
               "module": "haywire.barn.builtin.types.specs",
               "default": {
@@ -183,7 +183,7 @@
               "registry_id": "EXEC",
               "registry_key": "haywire-core:type:EXEC",
               "label": "Execute",
-              "description": "Signal for controlling execution flow between nodes",
+              "description": "Runs the inner group's two Performance Testers, then one more",
               "class_name": "EXEC",
               "module": "haywire.barn.builtin.types.exec",
               "default": {
@@ -205,7 +205,7 @@
               "registry_id": "TEST_STRING",
               "registry_key": "haybale-testing:type:TEST_STRING",
               "label": "Str 0",
-              "description": "Text data",
+              "description": "Text passed to the Add Port Test probe inside",
               "class_name": "TEST_STRING",
               "module": "haybale_testing.types.test_types",
               "default": {
@@ -321,7 +321,7 @@
               "registry_id": "FLOAT",
               "registry_key": "haywire-core:type:FLOAT",
               "label": "Output 9",
-              "description": "Decimal numberer",
+              "description": "A number the last Performance Tester passes through",
               "class_name": "FLOAT",
               "module": "haywire.barn.builtin.types.specs",
               "default": {
@@ -347,7 +347,7 @@
               "registry_id": "FLOAT",
               "registry_key": "haywire-core:type:FLOAT",
               "label": "Output 0",
-              "description": "Decimal numberer",
+              "description": "A number the last Performance Tester passes through",
               "class_name": "FLOAT",
               "module": "haywire.barn.builtin.types.specs",
               "default": {
@@ -373,7 +373,7 @@
               "registry_id": "FLOAT",
               "registry_key": "haywire-core:type:FLOAT",
               "label": "Output 1",
-              "description": "Decimal numberer",
+              "description": "A number the last Performance Tester passes through",
               "class_name": "FLOAT",
               "module": "haywire.barn.builtin.types.specs",
               "default": {
@@ -399,7 +399,7 @@
               "registry_id": "FLOAT",
               "registry_key": "haywire-core:type:FLOAT",
               "label": "Output 2",
-              "description": "Decimal numberer",
+              "description": "A number the last Performance Tester passes through",
               "class_name": "FLOAT",
               "module": "haywire.barn.builtin.types.specs",
               "default": {
@@ -425,7 +425,7 @@
               "registry_id": "FLOAT",
               "registry_key": "haywire-core:type:FLOAT",
               "label": "Output 3",
-              "description": "Decimal numberer",
+              "description": "A number the last Performance Tester passes through",
               "class_name": "FLOAT",
               "module": "haywire.barn.builtin.types.specs",
               "default": {
@@ -451,7 +451,7 @@
               "registry_id": "FLOAT",
               "registry_key": "haywire-core:type:FLOAT",
               "label": "Output 4",
-              "description": "Decimal numberer",
+              "description": "A number the last Performance Tester passes through",
               "class_name": "FLOAT",
               "module": "haywire.barn.builtin.types.specs",
               "default": {
@@ -477,7 +477,7 @@
               "registry_id": "EXEC",
               "registry_key": "haywire-core:type:EXEC",
               "label": "Trigger",
-              "description": "Signal for controlling execution flow between nodes",
+              "description": "Fires when the last Performance Tester triggers",
               "class_name": "EXEC",
               "module": "haywire.barn.builtin.types.exec",
               "default": {

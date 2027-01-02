@@ -28,9 +28,11 @@ class FillDemoNode(BaseNode):
         # A CONFIG port: the fill is authored on the card, not fed by an edge.
         # FILL carries its own widget_key, so no `widget=` is needed here — the
         # FillWidget is chosen by the type.
-        self.add(FILL.as_config(id="fill", label="Fill"))
+        self.add(
+            FILL.as_config(id="fill", label="Fill", description="The solid, linear or radial fill to edit")
+        )
 
-        self.add(STRING.as_outlet(id="css", label="CSS"))
+        self.add(STRING.as_outlet(id="css", label="CSS", description="The fill as a CSS background value"))
 
     def worker(self, context: ExecutionContext, fill: FILL) -> str | None:
         # to_css() is total: every reachable field combination yields a valid

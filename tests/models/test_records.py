@@ -93,7 +93,9 @@ def test_records_follow_a_relocated_volume(models_env: VolumeStore, tmp_path: Pa
         "pytorch", "pth", None, sha, (url,), (ModelFile("", sha, None, (url,)),), cache="torchhub://w.pth"
     )
     job_id = queue.enqueue(FetchSpec(entry=entry, resource=resource), "tester")
-    wait_until(lambda: all(j.state not in ("queued", "running") for j in queue.jobs()))
+    assert wait_until(lambda: all(j.state not in ("queued", "running") for j in queue.jobs())), (
+        "the fetch ends"
+    )
     assert [j.state for j in queue.jobs() if j.id == job_id] == ["done"]
     old_root = volume_location(VOLUME, models_env)
     assert source.find("torchhub://w.pth") == old_root / "w.pth"

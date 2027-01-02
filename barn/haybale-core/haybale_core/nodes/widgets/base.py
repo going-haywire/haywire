@@ -166,13 +166,20 @@ class BaseWidgetNode(BaseNode):
     def init(self) -> None:
         inlet = self.inlet_type or self.value_type
         self.add(
-            inlet.as_inlet("in", label="In", show_widget=ShowWidgetStrategy.NEVER, on_change="_forward")
+            inlet.as_inlet(
+                "in",
+                label="In",
+                description="A value to show on the control and send on from Value",
+                show_widget=ShowWidgetStrategy.NEVER,
+                on_change="_forward",
+            )
         )
         properties = {**self.base_properties, **_present(self._widget_properties())}
         self.add(
             self.value_type.as_outlet(
                 "value",
                 label="Value",
+                description="The value set on the control, or the last one In brought",
                 default=self.default_value,
                 show_widget=ShowWidgetStrategy.ALWAYS,
                 widget={"key": self.widget_key, "config": {"properties": properties}},

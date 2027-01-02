@@ -110,8 +110,9 @@ def _open(page: Page, harness) -> str:
     # not cull it by itself; this is what actually drops it out of the DOM.
     # Culling switched on after the pan culls at once, so either order ends culled.
     _set_pan(page, *_PAN_AWAY)
-    wait_until(page, lambda: _is_culled(page, node_id))
-    assert _is_culled(page, node_id), "test setup: sink should be culled once panned away with culling armed"
+    assert wait_until(page, lambda: _is_culled(page, node_id)), (
+        "test setup: sink should be culled once panned away with culling armed"
+    )
     return node_id
 
 

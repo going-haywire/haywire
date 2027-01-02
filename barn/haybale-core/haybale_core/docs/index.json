@@ -327,6 +327,59 @@
         }
       ]
     },
+    "haybale-core:node:EmitterNodeTemplate": {
+      "ports": [
+        {
+          "data_type": [
+            "haywire-core:type:EXEC"
+          ],
+          "direction": "inlet",
+          "hidden": false,
+          "id": "execute",
+          "type": [
+            "haywire-core:type:EXEC"
+          ],
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:FLOAT"
+          ],
+          "direction": "inlet",
+          "hidden": false,
+          "id": "x",
+          "type": [
+            "haywire-core:type:FLOAT"
+          ],
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:CALLBACK"
+          ],
+          "direction": "inlet",
+          "hidden": false,
+          "id": "listeners",
+          "type": [
+            "haybale-core:type:POOLED",
+            "haywire-core:type:CALLBACK"
+          ],
+          "wire": "haywire-core:wire:CallbackWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:EXEC"
+          ],
+          "direction": "outlet",
+          "hidden": false,
+          "id": "exec",
+          "type": [
+            "haywire-core:type:EXEC"
+          ],
+          "wire": "haywire-core:wire:ControlWire"
+        }
+      ]
+    },
     "haybale-core:node:FloatNumberNode": {
       "ports": [
         {

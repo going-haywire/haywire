@@ -25,7 +25,7 @@ class SelectChannelNode(BaseNode):
     def init(self) -> None:
         from haybale_audio.types.audio import AUDIO
 
-        self.add(AUDIO.as_inlet("audio", label="Audio"))
+        self.add(AUDIO.as_inlet("audio", label="Audio", description="The block to take channels from"))
         self.add(
             STRING.as_config(
                 "channels",
@@ -34,7 +34,11 @@ class SelectChannelNode(BaseNode):
                 description="Channel numbers from 0, like 0, 2-3",
             )
         )
-        self.add(AUDIO.as_outlet("selected", label="Selected"))
+        self.add(
+            AUDIO.as_outlet(
+                "selected", label="Selected", description="The channels named in Channels, in that order"
+            )
+        )
 
     def worker(self, context: ExecutionContext, audio: AudioBlock | None, channels: str = "0, 1") -> None:
         if audio is None:

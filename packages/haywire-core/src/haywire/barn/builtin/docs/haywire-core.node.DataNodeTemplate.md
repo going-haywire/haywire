@@ -20,11 +20,11 @@ def worker(self, context, x: float = 0.0) -> None:
 
 ## Inlets
 
-- **X** · `FLOAT` — Decimal number
+- **X** · `FLOAT` — The number to compute from
 
 ## Outlets
 
-- **Result** · `FLOAT` — Decimal number
+- **Result** · `FLOAT` — The value computed from X
 
 ## Reference
 

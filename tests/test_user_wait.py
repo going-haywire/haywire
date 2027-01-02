@@ -1,8 +1,10 @@
-"""The NiceGUI tests' two waits (``tests/ui/user_wait.py``), and that every one of them is read.
+"""The NiceGUI tests' two waits (``tests/ui/user_wait.py``), and that every wait in the suite is read.
 
-``eventually`` and ``quiet`` return whether the test's condition held and raise nothing: the
+``eventually`` and ``quiet``, like the two ``wait_until`` (``tests/wait.py`` and
+``tests/ui/harness/nav.py``), return whether the test's condition held and raise nothing: the
 ``assert`` in front of the call fails the test, with its message. A call whose result is
-dropped is a fixed sleep that can't fail (CS-V9); 33 such calls stood in the suite (#753).
+dropped is a fixed sleep that can't fail (CS-V9); 33 such calls of the first two stood in the
+suite (#753), 32 of ``wait_until`` (#768).
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from tests.ui.user_wait import eventually, quiet
 pytestmark = pytest.mark.anyio
 
 _TESTS = Path(__file__).resolve().parent
-_WAITS = {"eventually", "quiet"}
+_WAITS = {"eventually", "quiet", "wait_until"}
 
 
 @pytest.fixture
@@ -63,22 +65,19 @@ async def test_quiet_is_false_when_the_condition_is_already_true():
 
 
 def _waits(source: str) -> tuple[int, list[int]]:
-    """How many ``await eventually(…)`` and ``await quiet(…)`` *source* holds; the lines of those dropped.
+    """How many calls of the waits in ``_WAITS`` *source* holds, and the lines of those it drops.
 
     A call is read when its result goes anywhere but away: an ``assert``, an ``if``, a
-    ``return``. It is dropped when the ``await`` is a statement of its own.
+    ``return``. It is dropped when the call, or the ``await`` of it, is a statement of its own.
     """
     tree = ast.parse(source)
-    dropped = {
-        id(node.value)
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Await)
-    }
+    statements = [node.value for node in ast.walk(tree) if isinstance(node, ast.Expr)]
+    dropped = {id(value.value if isinstance(value, ast.Await) else value) for value in statements}
     count, unread = 0, []
     for node in ast.walk(tree):
-        if not (isinstance(node, ast.Await) and isinstance(node.value, ast.Call)):
+        if not isinstance(node, ast.Call):
             continue
-        func = node.value.func
+        func = node.func
         name = (
             func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else None
         )
@@ -99,13 +98,20 @@ async def test_it(user):
     if not await quiet(lambda: user.moved, for_s=0.5):
         raise AssertionError
     return await eventually(lambda: user.done)
+
+def test_that(page):
+    wait_until(lambda: ran)
+    nav.wait_until(page, lambda: page.shown)
+    assert wait_until(lambda: ran)
+    if wait_until(lambda: ran, timeout_s=60):
+        dispatch()
 """
 
-    assert _waits(source) == (5, [3, 5])
+    assert _waits(source) == (9, [3, 5, 11, 12])
 
 
 def test_no_wait_in_the_suite_is_dropped():
-    """Each ``await eventually(…)`` or ``await quiet(…)`` under ``tests/`` reads its result.
+    """Each call of ``eventually``, ``quiet`` or ``wait_until`` under ``tests/`` reads its result.
 
     A scan of the suite's source for that one invariant (CS-V2 allows a scan for one): no run
     of a test shows a wait that returned ``False`` unread.
@@ -117,4 +123,4 @@ def test_no_wait_in_the_suite_is_dropped():
         dropped += [f"{path.relative_to(_TESTS.parent)}:{line}" for line in lines]
 
     assert total > 0, "the scan found the suite's waits"
-    assert dropped == [], "assert the wait, or use quiet for what must not happen"
+    assert dropped == [], "assert the wait or branch on it; use quiet for what must not happen"

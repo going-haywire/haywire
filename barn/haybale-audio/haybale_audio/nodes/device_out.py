@@ -225,11 +225,25 @@ class DeviceOutNode(BaseNode):
         from haybale_audio.types.audio import AUDIO
         from haybale_audio.types.audio_exec import AUDIO_EXEC
 
-        self.add(AUDIO_EXEC.as_inlet("write", label="Write"))
-        self.add(EXEC.as_inlet("stop", label="Stop"))
+        self.add(
+            AUDIO_EXEC.as_inlet(
+                "write",
+                label="Write",
+                description="Queues the block on Audio for the device, opening it if closed",
+            )
+        )
+        self.add(
+            EXEC.as_inlet(
+                "stop", label="Stop", description="Closes the device; the next Write opens it again"
+            )
+        )
         self.add(AUDIO.as_inlet("audio", label="Audio", description="Block to play"))
-        self.add(AUDIO_EXEC.as_outlet("next", label="Next"))
-        self.add(INT.as_outlet("depth", label="Depth"))
+        self.add(AUDIO_EXEC.as_outlet("next", label="Next", description="Fires after each queued block"))
+        self.add(
+            INT.as_outlet(
+                "depth", label="Depth", description="Frames queued for the device, written every 0.5 s"
+            )
+        )
 
     def post_init(self) -> None:
         self.hb_output: DeviceOutput | None = None

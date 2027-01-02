@@ -10,8 +10,8 @@ Outputs:
 
 ## Outlets
 
-- **Execute** · `EXEC` — Signal for controlling execution flow between nodes
-- **Start Time** · `FLOAT` — Decimal number
+- **Execute** · `EXEC` — Fires once when execution starts
+- **Start Time** · `FLOAT` — When execution started, in seconds since the epoch
 
 ## Reference
 

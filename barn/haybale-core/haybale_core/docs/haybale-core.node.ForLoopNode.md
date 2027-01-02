@@ -21,18 +21,18 @@ Outputs:
 
 ## Inlets
 
-- **Execute** · `EXEC` — Signal for controlling execution flow between nodes
-- **Start** · `INT` — Whole number
-- **End** · `INT` — Whole number
-- **Step** · `INT` — Whole number
-- **Break** · `EXEC` — Signal for controlling execution flow between nodes
+- **Execute** · `EXEC` — Starts the loop at Start
+- **Start** · `INT` — First index, inclusive
+- **End** · `INT` — Index the loop stops at, exclusive
+- **Step** · `INT` — Added to the index each pass; negative counts down, 0 ends the loop at once
+- **Break** · `EXEC` — Ends the loop and fires Stopped
 
 ## Outlets
 
-- **Loop Body** · `EXEC` — Signal for controlling execution flow between nodes
-- **Index** · `INT` — Whole number
-- **Completed** · `EXEC` — Signal the loop completed
-- **Stopped** · `EXEC` — Signal if the loop was interruted and was never completed
+- **Loop Body** · `EXEC` — Fires once per index; the next pass starts when the body's flow returns
+- **Index** · `INT` — The current index, written before each Loop Body
+- **Completed** · `EXEC` — Fires when the index reaches End
+- **Stopped** · `EXEC` — Fires when Break ended the loop before it reached End
 
 ## Reference
 

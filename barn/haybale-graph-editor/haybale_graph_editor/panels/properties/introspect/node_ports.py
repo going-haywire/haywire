@@ -25,6 +25,7 @@ from haywire.api.workbench import (
     set_hover_tip,
     stamp_requires,
 )
+from haywire.core.node.inspector import NodeInstanceInspector
 from haywire.ui.skin.pin_render import port_type_name
 from haywire.ui.utils import anchor_cleanup_to_element
 
@@ -60,17 +61,17 @@ def _split_lanes(ports: list) -> list[tuple[str, str, list]]:
     ]
 
 
-def _own_description(port: object) -> str:
-    """The port's description when the author wrote one, else ``""``.
+def _own_descriptions(node: Any) -> dict[str, str]:
+    """Each port's description when it has one of its own, else ``""``, by port id.
 
     A port with no description of its own carries its *type's*, which every
-    port of that type would repeat — noise rather than documentation, so it is
-    left out.
+    port of that type would repeat: noise rather than documentation, so the
+    panel leaves it out. ``PortInfo.has_own_description`` tells the two apart,
+    as the ``haywire docs`` coverage report does.
     """
-    description = getattr(port, "description", "") or ""
-    type_cls = getattr(port, "type_cls", None)
-    type_description = getattr(getattr(type_cls, "class_identity", None), "description", "")
-    return description if description != type_description else ""
+    return {
+        p.id: p.description if p.has_own_description else "" for p in NodeInstanceInspector(node).ports()
+    }
 
 
 @panel(
@@ -94,7 +95,9 @@ class NodePortsPanel(BasePanel):
     (``content.clear()``) and page close (``client.remove_all_elements``).
     """
 
-    def _render_port(self, port, node_id: str, widget_factory, context: SessionContext) -> None:
+    def _render_port(
+        self, port, description: str, node_id: str, widget_factory, context: SessionContext
+    ) -> None:
         """Render one port: its name and pen, over its live widget when one applies.
 
         Every row leads with the port's label, so the panel reads the same way
@@ -124,7 +127,7 @@ class NodePortsPanel(BasePanel):
         try:
             container = ui.column().classes("w-full gap-0 compact-fields")
             with container:
-                self._render_port_header(port, node_id, widget_factory, context)
+                self._render_port_header(port, description, node_id, widget_factory, context)
 
                 shows_widget = (
                     widget_factory is not None and port.widget_key is not None and port.should_show_widget()
@@ -146,15 +149,17 @@ class NodePortsPanel(BasePanel):
         except Exception:
             hui.error_label(f"Error rendering port '{getattr(port, 'id', '?')}'")
 
-    def _render_port_header(self, port, node_id: str, widget_factory, context: SessionContext) -> None:
-        """The port's name (its id, type and description on the hover tip), the pen and the eye."""
+    def _render_port_header(
+        self, port, description: str, node_id: str, widget_factory, context: SessionContext
+    ) -> None:
+        """The port's name (its id, type and own *description* on the hover tip), the pen and the eye."""
         with ui.row().classes("w-full items-center gap-1 no-wrap px-2 pt-1"):
             name = hui.hint(port.label or port.id).classes("truncate flex-1 min-w-0")
             set_hover_tip(
                 name,
                 str(port.id),
                 type_name=port_type_name(cast(Any, port)),
-                description=_own_description(port),
+                description=description,
             )
             self._render_pen(port, node_id, widget_factory, context)
             self._render_visibility(port, node_id, context)
@@ -257,6 +262,7 @@ class NodePortsPanel(BasePanel):
         # The panel does not redraw between drops, so this list — not the order
         # the rows were first rendered in — is what the next drop's indices mean.
         sibling_ids = [p.id for p in siblings]
+        descriptions = _own_descriptions(node)
 
         # One row per sibling, each paired with the block its children go in, so
         # a fold's children sit directly under it. The rows all belong to this
@@ -276,7 +282,9 @@ class NodePortsPanel(BasePanel):
                             if port.is_fold:
                                 hui.hint(port.label).classes("px-2 pt-1")
                             else:
-                                self._render_port(port, node_id, widget_factory, context)
+                                self._render_port(
+                                    port, descriptions.get(port.id, ""), node_id, widget_factory, context
+                                )
                     if port.is_fold:
                         child_slots.append((port, ui.column().classes("w-full gap-0")))
 
