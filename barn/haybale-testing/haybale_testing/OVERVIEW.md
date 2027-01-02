@@ -10,8 +10,10 @@ Test library for test support
 - **Array Exec Probe** — Test-only: an array-of-EXEC outlet and inlet on a control node.
 - **Begin Play Probe** — Test version of BeginPlay — triggered once when execution starts
 - **Bench Bare** — FROZEN: minimal no-port control node for measuring _execute dispatch overhead.
+- **Bench Control Sink** — FROZEN: control node with one data inlet, ending the branch.
 - **Bench Data Pass** — FROZEN: data node passing x + 1 on, for measuring data-flow evaluation.
 - **Bench Data Raise** — FROZEN: data node whose worker always raises, for measuring the failure path.
+- **Bench Dispatch** — FROZEN: control node with no data ports, for measuring _execute dispatch overhead.
 - **Bench Exec** — FROZEN: minimal EXEC in→out conduit for measuring control-edge payload forwarding.
 - **Bench Fan In** — FROZEN: data node adding two inputs, for measuring a fan-in in data-flow evaluation.
 - **Bench Loop Raise** — FROZEN: data node raising on odd input, for measuring a loop with failures.

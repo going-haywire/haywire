@@ -13,8 +13,9 @@ class NodeType(IntFlag):
     The types are mutually exclusive. What the structural validator enforces:
 
     - DATA: no pins on non-DATA ports, and at least one data outlet.
-    - CONTROL: at least one control inlet and at least one control outlet. A
-      control node may carry several control outlets — ``ControlSwitchNode`` has two.
+    - CONTROL: at least one control or callback inlet and at least one control
+      or callback outlet. A control node may carry several control outlets —
+      ``ControlSwitchNode`` has two.
     - EVENT: no inlets with pins, an ``event_subscription``, and at least one
       control outlet.
     - OUTPUT: a control node that ends a flow.
