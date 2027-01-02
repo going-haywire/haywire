@@ -12,7 +12,7 @@ from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.editor import Editor
 from haywire.core.graph.scheduler import SyncScheduler
 from haywire.core.undo.config import UndoConfig
-from tests.conftest import make_node
+from tests.conftest import make_edge, make_node
 
 pytestmark = pytest.mark.integration
 
@@ -173,6 +173,57 @@ def test_restore_keeps_a_port_the_user_grew(library_system):
     loaded_graph._validation.force_immediate_validation()
 
     assert wrapper.node.ports["grown"].label == "Grown"
+
+
+def _annotation_key() -> str:
+    from haywire.barn.builtin.nodes.annotation import AnnotationNode
+
+    return AnnotationNode.class_identity.registry_key
+
+
+def _linked_notes_saved_against_another_description() -> tuple[dict[str, Any], str]:
+    """Return a saved graph of two linked annotations, and the id of the one whose pin conflicts.
+
+    The file says the class described slot ``top_0`` otherwise. The link retyped the
+    first note's ``top_0`` from the slot to a resolved pin, so the node and the code both
+    changed that port: the note loads holding a previous setup (ADR 0078). It is the first
+    note, so the file's entry for the class is written from it.
+    """
+    graph = _graph()
+    first = make_node(graph, _annotation_key(), position=(0, 0))
+    second = make_node(graph, _annotation_key(), position=(400, 0))
+    make_edge(graph, second.node_id, "bottom_0", first.node_id, "top_0")
+    graph.force_validation()
+    saved = graph.to_dict()
+    saved["declarations"][_annotation_key()]["top_0"]["kwargs"]["description"] = "An older description"
+    return saved, first.node_id
+
+
+@pytest.mark.parametrize("verb", ["apply_previous_setup", "dismiss_previous_setup"])
+def test_a_node_restored_or_dismissed_saves_settled(library_system, ledger, verb):
+    """After Restore or Dismiss and a save, the node reopens without a previous setup (#795).
+
+    The save used to write the node's linked ports as its class's declaration, so every load
+    found a change the code never made and reset the node again.
+    """
+    saved, node_id = _linked_notes_saved_against_another_description()
+    graph, wrapper = _loaded(saved, node_id)
+    assert wrapper.previous_setup is not None
+    editor = Editor(
+        graph, library_system.get_node_factory(), undo_config=UndoConfig(enable_auto_grouping=False)
+    )
+
+    assert getattr(editor, verb)([node_id]) is True
+    again = graph.to_dict()
+
+    # What init() declares: the entry of a graph holding one fresh, unlinked note.
+    fresh = _graph("fresh")
+    make_node(fresh, _annotation_key())
+    assert again["declarations"][_annotation_key()] == fresh.to_dict()["declarations"][_annotation_key()]
+    since = ledger.current_seq
+    _reopened, same = _loaded(again, node_id)
+    assert same.previous_setup is None
+    assert ledger.query(since_seq=since).total == 0
 
 
 # ---------------------------------------------------------------------------
