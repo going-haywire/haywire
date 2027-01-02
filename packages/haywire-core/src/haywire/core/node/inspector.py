@@ -36,6 +36,8 @@ class PortInfo:
     stored_chain: tuple[str, ...] = ()
     """The type a value travels on an edge as, written out the same way: ``(ARRAY, STRING)``
     for that port, ``(INT,)`` for ``OPTIONAL[INT]``. Auto-wiring compares this one."""
+    has_own_description: bool = False
+    """Whether ``description`` is the port's own, written for it (see ``own_description``)."""
 
 
 @dataclass(frozen=True)
@@ -64,6 +66,18 @@ def _port_direction(port: Any) -> str:
     if port.is_outlet():
         return "outlet"
     return "config"
+
+
+def own_description(port: Any) -> str:
+    """Return the port's description when it has one of its own, else ``""``.
+
+    A port given no description takes its type's, which every port of that type
+    repeats: it tells a reader what the type is, not what the value means on this
+    node, so it does not count as the port's own.
+    """
+    description = getattr(port, "description", "") or ""
+    identity = getattr(getattr(port, "type_cls", None), "class_identity", None)
+    return description if description != getattr(identity, "description", "") else ""
 
 
 def _port_type_key(port: Any) -> str | None:
@@ -135,6 +149,7 @@ class NodeInstanceInspector:
                     deprecation=port.deprecation_warning or "",
                     type_chain=_type_chain(getattr(port, "type_cls", None)),
                     stored_chain=_stored_chain(port),
+                    has_own_description=bool(own_description(port)),
                 )
             )
         return rows

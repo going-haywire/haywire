@@ -105,6 +105,9 @@ template.
 
 ## Rules
 
+- **Every port has a description of its own.** One short sentence on what the value means
+  on this node, never empty and never its type's default; `haywire docs` lists the ports
+  that have none ([describing a port](../../guides/ports.md#describing-a-port)).
 - **`init()` declares ports, and only that.** It gives the same ports each time it runs
   and reads no value the user sets: on a load it runs first, and the saved node is laid
   over it ([ADR 0076](../../adr/0076-a-graph-file-stores-what-differs-from-the-code.md)).

@@ -30,7 +30,8 @@ def progress_field(label: str = "Progress", **kwargs: Any) -> setting[PROGRESS]:
     The bar is a row on the node card by default; the user can hide it with
     Demote, and it never becomes a pin. The graph saves whether the bar is shown,
     never its state. Further keyword arguments go to ``setting()``
-    (``description``, ``order``, ...).
+    (``description``, ``order``, ...); without a ``description`` the bar gets
+    one that names its *label*, so a node never writes one for it.
 
     Example::
 
@@ -38,6 +39,9 @@ def progress_field(label: str = "Progress", **kwargs: Any) -> setting[PROGRESS]:
             main = progress_field("Progress")
             sub = progress_field("Step", order=1)
     """
+    kwargs.setdefault(
+        "description", f"{label} bar: empty while the node is idle, else how far it is and what it is doing"
+    )
     return setting[PROGRESS](
         PROGRESS,
         label=label,

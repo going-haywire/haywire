@@ -79,7 +79,9 @@ The coverage report at the end of every `haywire docs` run (see
 [haybale canon](../haybale/haybale-canon.md), §10) also lists naming lines for
 the rules a program can check. They are reports only and never fail a run.
 Libraries in `[tool.haywire.docs].coverage_exempt` still get their naming lines.
-Node templates (N10) are not checked.
+Node templates (N10) are not checked. The report's other lines name what a component's
+documentation lacks: a description, a docstring, and the ports without a description of
+their own ([describing a port](../guides/ports.md#describing-a-port)).
 
 | Rule | Line reported when |
 |---|---|

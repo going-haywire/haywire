@@ -25,6 +25,7 @@ from haywire.api.workbench import (
     set_hover_tip,
     stamp_requires,
 )
+from haywire.core.node.inspector import own_description
 from haywire.ui.skin.pin_render import port_type_name
 from haywire.ui.utils import anchor_cleanup_to_element
 
@@ -58,19 +59,6 @@ def _split_lanes(ports: list) -> list[tuple[str, str, list]]:
         ("swinglet", "Swinglets", swinglets),
         ("outlet", "Outlets", [p for p in ports if p.is_outlet() and not p.is_swinglet()]),
     ]
-
-
-def _own_description(port: object) -> str:
-    """The port's description when the author wrote one, else ``""``.
-
-    A port with no description of its own carries its *type's*, which every
-    port of that type would repeat — noise rather than documentation, so it is
-    left out.
-    """
-    description = getattr(port, "description", "") or ""
-    type_cls = getattr(port, "type_cls", None)
-    type_description = getattr(getattr(type_cls, "class_identity", None), "description", "")
-    return description if description != type_description else ""
 
 
 @panel(
@@ -154,7 +142,7 @@ class NodePortsPanel(BasePanel):
                 name,
                 str(port.id),
                 type_name=port_type_name(cast(Any, port)),
-                description=_own_description(port),
+                description=own_description(port),
             )
             self._render_pen(port, node_id, widget_factory, context)
             self._render_visibility(port, node_id, context)
