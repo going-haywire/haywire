@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | planned 2027-01-02; decisions 1–8 asked |
+| Status | planned 2027-01-02; decisions answered 2027-01-02 (1 a, 2 a, 3 a, 4 a, 5 b, 6 a, 7 a, 8 a) |
 | Issue | [#683](https://github.com/going-haywire/haywire/issues/683) (S6 of its slices; the last slice closes it) |
 | Design | [2026-12-16-docs-review-editor.md](2026-12-16-docs-review-editor.md), *Slices* S6; *The design, as decided*; *Org libraries have no docs site* (in *What exists*); round 1, 2 b, 3 a, 5 a and 13 a; round 1b, 9.3 a; round 2, 17.1 a, 17.2 a, 18.1 a and 20 a |
 | Branch | going-haywire/haybale-docs-review `feat/s6-single-pages` (the code); core `docs/review-s6` (this plan, the design's table and its *Status*) |
@@ -287,6 +287,8 @@ each studio once its round is recorded.
    Recommended: a, the live check needs both halves, and S5's size was reviewed as one.
 
 Recommended: 1 a · 2 a · 3 a · 4 a · 5 b · 6 a · 7 a · 8 a.
+
+Answered by the owner 2027-01-02: **1 a · 2 a · 3 a · 4 a · 5 b · 6 a · 7 a · 8 a**.
 
 ## Tasks
 
