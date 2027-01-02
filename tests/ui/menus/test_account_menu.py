@@ -3,7 +3,7 @@
 The studio's real shell is drawn for a real session (``tests/studio/real_shell.py``), over the
 panels the barn's libraries register on ``AccountMenuSurface``. The user clicks the icon and then
 an entry, as the browser reports both; a reveal is answered by the shell, and a sign-out is the
-script the browser is sent. The principal's tier is the panel folder's ``tier`` fixture, the one
+script the browser is sent. The principal's tier is the ``tier`` fixture (``tests/ui/conftest.py``), the one
 thing of the access check outside the process (the roster, a file under ``~/.haywire``).
 
 An entry is known by what it does, never by its wording (CS-V6): each one is clicked in turn,
