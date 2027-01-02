@@ -131,8 +131,7 @@ def held_card(own_ambient_di):
 def test_a_forced_flush_leaves_no_content_change_behind(held_card):
     """A save flushes first; a graph-only mark it left queued made the saved file unsaved later (#786).
 
-    The flush may report the change or drop it, which is the owner's choice in #786, but never leave it
-    for a later batch.
+    The flush reports the change itself, so subscribers hear it, and leaves nothing for a later batch.
     """
     graph, card, interior = held_card
     seen = _record(graph)
@@ -144,10 +143,10 @@ def test_a_forced_flush_leaves_no_content_change_behind(held_card):
     graph.request_node_redraw(card.node_id)
     graph.force_validation()
 
-    assert [r.graph for r in flushed] in ([], [ChangeReason.GRAPH_CONTENT_CHANGED])
+    assert [r.graph for r in flushed] == [ChangeReason.GRAPH_CONTENT_CHANGED]
     repaint = seen[len(flushed) :]
     assert [r.nodes for r in repaint] == [{card.node_id: ChangeReason.NODE_REDRAW_REQUESTED}]
-    assert not any(r.requires_save() for r in repaint)
+    assert [r.graph for r in repaint] == [None]
 
 
 def test_growing_an_interface_reaches_the_card(card_over_a_subgraph):
